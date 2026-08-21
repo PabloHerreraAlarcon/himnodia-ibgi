@@ -14,7 +14,7 @@ const AUDIO_LIMIT = 50 * 1024 * 1024;
 const PDF_TYPES = new Set(['application/pdf']);
 const AUDIO_TYPES = new Set(['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/wav', 'audio/ogg']);
 const PARTICIPATION = new Set(['Músicos', 'Instrumentistas', 'Voces + piano']);
-const CATEGORIES = new Set(['hymn', 'praise']);
+const CATEGORIES = new Set(['hymn', 'worship', 'exaltation']);
 const RESOURCE_KINDS = new Set(['score', 'chords', 'audio']);
 const SEED_TITLES = ['Santo, Santo, Santo', 'Castillo fuerte es nuestro Dios', 'Oh, criaturas del Señor', 'En Cristo solamente'];
 const SEED_CONTRIBUTORS = ['Reginald Heber', 'Juan Bautista Cabrera', 'Martín Lutero', 'Federico Fliedner', 'Francisco de Asís', 'William H. Draper', 'Vicente Mendoza', 'Keith Getty', 'Stuart Townend', 'Equipo AVANCE'];
@@ -59,7 +59,7 @@ export async function GET() {
       scripture: hymn.scripture ?? '',
       history: hymn.history ?? '',
       lyric: hymn.lyrics.split(/\r?\n/).filter(Boolean),
-      category: hymn.category,
+      category: hymn.category === 'praise' ? 'worship' : hymn.category,
       youtubeUrl: hymn.youtubeUrl,
       resources: files.filter(file => file.kind !== 'video').map(file => ({
         label: file.label,
@@ -97,7 +97,7 @@ export async function POST(request: Request) {
   const translator = field(form, 'translator', 160, false);
   const year = optionalNumberField(form, 'year', 500, new Date().getFullYear() + 1);
   const requestedCategory = field(form, 'category', 20, false);
-  const category = (CATEGORIES.has(requestedCategory) ? requestedCategory : 'hymn') as 'hymn' | 'praise';
+  const category = (CATEGORIES.has(requestedCategory) ? requestedCategory : 'hymn') as 'hymn' | 'worship' | 'exaltation';
   const instrumentation = field(form, 'instrumentation', 40, false);
   const musicalKey = field(form, 'musicalKey', 12, false);
   const bpm = optionalNumberField(form, 'bpm', 30, 260);

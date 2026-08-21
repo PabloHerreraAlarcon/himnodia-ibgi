@@ -65,7 +65,7 @@ export default function HymnForm({ userName }: { userName: string }) {
             <TagPicker name="authors" label="Autoría" help="Puedes añadir varios autores. Las sugerencias evitan crear nombres duplicados." suggestions={catalogs.contributors}/>
             <label className="field"><span>Traducción</span><input name="translator" maxLength={160} list="existing-contributors" placeholder="Nombre del traductor o equipo"/><datalist id="existing-contributors">{catalogs.contributors.map(name=><option value={name} key={name}/>)}</datalist></label>
             <label className="field"><span>Año</span><input name="year" type="number" min="500" max={new Date().getFullYear()+1} placeholder="1826"/></label>
-            <label className="field"><span>Tipo</span><select name="category" defaultValue="hymn"><option value="hymn">Himno</option><option value="praise">Alabanza</option></select></label>
+            <label className="field"><span>Tipo</span><select name="category" defaultValue="hymn"><option value="hymn">Himno</option><option value="worship">Adoración</option><option value="exaltation">Exaltación</option></select></label>
             <label className="field"><span>Participación</span><select name="instrumentation" defaultValue=""><option value="">Sin especificar</option><option>Músicos</option><option>Instrumentistas</option><option>Voces + piano</option></select></label>
           </div></section>
 
