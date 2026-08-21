@@ -29,6 +29,13 @@
       "when": 1787351607569,
       "tag": "0003_burly_queen_noir",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1787354668118,
+      "tag": "0004_thin_masked_marvel",
+      "breakpoints": true
     }
   ]
 }

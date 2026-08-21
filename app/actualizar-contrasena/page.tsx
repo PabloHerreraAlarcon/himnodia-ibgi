@@ -1,0 +1,16 @@
+import { requireAuthUser } from '../auth/server';
+
+export const dynamic = 'force-dynamic';
+
+export default async function UpdatePasswordPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const user = await requireAuthUser('/actualizar-contrasena');
+  const error = (await searchParams).error;
+  return <main className="login-shell"><section className="login-card auth-card">
+    <img className="login-ibgi" src="/brand/ibgi.svg" alt="IBGI"/>
+    <p className="eyebrow">CUENTA VERIFICADA</p><h1>Crear contraseña</h1>
+    <p>Establece una contraseña para <strong>{user.email}</strong>.</p>
+    {error&&<div className="auth-alert" role="alert">Usa al menos 10 caracteres y confirma exactamente la misma contraseña.</div>}
+    <form className="auth-form" action="/auth/update-password" method="post"><label><span>Nueva contraseña</span><input name="password" type="password" autoComplete="new-password" required minLength={10} maxLength={200}/></label><label><span>Confirmar contraseña</span><input name="confirmation" type="password" autoComplete="new-password" required minLength={10} maxLength={200}/></label><button className="primary login-button" type="submit">Guardar contraseña</button></form>
+    <small>Recomendamos una frase larga y única que no utilices en otros servicios.</small>
+  </section></main>;
+}

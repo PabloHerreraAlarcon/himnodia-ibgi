@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   const createdAt = new Date();
   const id = `invite:${crypto.randomUUID()}`;
   await db.insert(users).values({ id, email, firstName, lastName, role: role as 'admin' | 'coordinator' | 'musician', status: 'invited', createdAt }).run();
-  await db.insert(auditLog).values({ actorId: access.user.userId, action: 'user.invited', entityType: 'user', entityId: id, details: JSON.stringify({ email, role }), createdAt }).run();
+  await db.insert(auditLog).values({ actorId: access.member!.id, action: 'user.invited', entityType: 'user', entityId: id, details: JSON.stringify({ email, role }), createdAt }).run();
   return NextResponse.json({ user: serialize({ id, email, firstName, lastName, role, status: 'invited', lastLoginAt: null }) }, { status: 201 });
 }
 
@@ -48,7 +48,7 @@ export async function PATCH(request: Request) {
   const role = String(body?.role ?? '');
   const status = String(body?.status ?? '');
   if (!id || !ROLES.has(role) || !STATUSES.has(status)) return NextResponse.json({ error: 'El cambio solicitado no es válido.' }, { status: 422 });
-  if (id === access.user.userId && (role !== 'admin' || status !== 'active')) {
+  if (id === access.member!.id && (role !== 'admin' || status !== 'active')) {
     return NextResponse.json({ error: 'No puedes quitar tu propio acceso administrativo.' }, { status: 409 });
   }
 
@@ -56,7 +56,7 @@ export async function PATCH(request: Request) {
   const existing = await db.select().from(users).where(eq(users.id, id)).get();
   if (!existing) return NextResponse.json({ error: 'Usuario no encontrado.' }, { status: 404 });
   await db.update(users).set({ role: role as 'admin' | 'coordinator' | 'musician', status: status as 'active' | 'invited' | 'suspended' }).where(eq(users.id, id)).run();
-  await db.insert(auditLog).values({ actorId: access.user.userId, action: 'user.permissions_updated', entityType: 'user', entityId: id, details: JSON.stringify({ previousRole: existing.role, role, previousStatus: existing.status, status }), createdAt: new Date() }).run();
+  await db.insert(auditLog).values({ actorId: access.member!.id, action: 'user.permissions_updated', entityType: 'user', entityId: id, details: JSON.stringify({ previousRole: existing.role, role, previousStatus: existing.status, status }), createdAt: new Date() }).run();
   return NextResponse.json({ ok: true });
 }
 

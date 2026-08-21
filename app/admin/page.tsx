@@ -1,9 +1,10 @@
 import { desc, sql } from 'drizzle-orm';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getDb } from '../../db';
 import { ensureCatalogSchema } from '../../db/ensure-schema';
 import { resources, songs, users } from '../../db/schema';
-import { chatGPTSignOutPath, requireChatGPTUser } from '../chatgpt-auth';
+import { logoutPath, requireAuthUser } from '../auth/server';
 import { getAccessContext } from '../permissions';
 import UserAdmin, { type ManagedUser } from './user-admin';
 
@@ -13,7 +14,7 @@ type AdminSection = 'summary' | 'users' | 'security';
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ section?: string }> }) {
   const section = normalizeSection((await searchParams).section);
-  const user = await requireChatGPTUser('/admin');
+  const user = await requireAuthUser('/admin');
   const access = await getAccessContext();
   if (!access.isAdmin) redirect('/?acceso=sin-permiso');
   await ensureCatalogSchema();
@@ -38,10 +39,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const heading = section==='users'?'Usuarios y roles':section==='security'?'Seguridad':'Panel general';
   const description = section==='users'?'Añade integrantes y controla sus permisos de acceso.':section==='security'?'Revisa cómo se protege la información pública y privada.':'Gestiona el acceso y la salud de Himnodia IBGI.';
   return <main className="admin-shell">
-    <aside className="admin-rail"><a href="/" className="brand church-brand" aria-label="IBGI, volver a la biblioteca"><img src="/brand/ibgi.svg" alt="IBGI"/></a><nav><a className={section==='summary'?'active':''} href="/admin?section=summary">Resumen</a><a className={section==='users'?'active':''} href="/admin?section=users">Usuarios y roles</a><a className={section==='security'?'active':''} href="/admin?section=security">Seguridad</a><a href="/">← Volver a la biblioteca</a></nav></aside>
-    <section className="admin-main"><header className="admin-header"><div><p className="eyebrow">ADMINISTRACIÓN</p><h1>{heading}</h1><p>{description}</p></div><div className="signed-user"><span>{user.displayName.slice(0,2).toUpperCase()}</span><div><b>{user.displayName}</b><small>Administrador</small></div><a href={chatGPTSignOutPath('/')}>Salir</a></div></header>
+    <aside className="admin-rail"><Link href="/" className="brand church-brand" aria-label="IBGI, volver a la biblioteca"><img src="/brand/ibgi.svg" alt="IBGI"/></Link><nav><a className={section==='summary'?'active':''} href="/admin?section=summary">Resumen</a><a className={section==='users'?'active':''} href="/admin?section=users">Usuarios y roles</a><a className={section==='security'?'active':''} href="/admin?section=security">Seguridad</a><Link href="/">← Volver a la biblioteca</Link></nav></aside>
+    <section className="admin-main"><header className="admin-header"><div><p className="eyebrow">ADMINISTRACIÓN</p><h1>{heading}</h1><p>{description}</p></div><div className="signed-user"><span>{user.displayName.slice(0,2).toUpperCase()}</span><div><b>{user.displayName}</b><small>Administrador</small></div><a href={logoutPath('/')}>Cerrar sesión</a></div></header>
       {section==='summary'&&<><div className="stat-grid"><article><small>USUARIOS ACTIVOS</small><strong>{activeCount}</strong><p>{invitedCount} {invitedCount===1?'invitación pendiente':'invitaciones pendientes'}</p></article><article><small>REPERTORIO</small><strong>{songCount?.count??0}</strong><p>Himnos registrados</p></article><article><small>ARCHIVOS</small><strong>{resourceCount?.count??0}</strong><p>Recursos públicos y privados</p></article><article><small>MODELO DE ACCESO</small><strong>4</strong><p>Público, músicos, coordinación y administración</p></article></div><section className="admin-card admin-overview"><div><p className="eyebrow">ACCESOS RÁPIDOS</p><h2>Administración de Himnodia</h2><p>Estas áreas ya funcionan de manera independiente.</p></div><div className="admin-shortcuts"><a href="/admin?section=users"><b>Usuarios y roles</b><span>Invitar integrantes y administrar permisos →</span></a><a href="/admin?section=security"><b>Seguridad</b><span>Revisar visibilidad y protección del sistema →</span></a></div></section></>}
-      {section==='users'&&<UserAdmin initialUsers={managedUsers} currentUserId={user.userId}/>}
+      {section==='users'&&<UserAdmin initialUsers={managedUsers} currentUserId={access.member!.id}/>}
       {section==='security'&&<section className="security-controls"><article><span>01</span><div><h2>Biblioteca pública</h2><p>Las letras, historias y recursos marcados como públicos pueden consultarse sin iniciar sesión.</p></div><strong>Activa</strong></article><article><span>02</span><div><h2>Recursos privados</h2><p>Solo se entregan a integrantes activos del equipo, coordinadores y administradores autenticados.</p></div><strong>Protegidos</strong></article><article><span>03</span><div><h2>Notas del director</h2><p>No forman parte de la respuesta pública y aparecen únicamente dentro de sesiones autorizadas.</p></div><strong>Privadas</strong></article><article><span>04</span><div><h2>Administración</h2><p>Solo un administrador puede invitar usuarios, cambiar roles o suspender accesos.</p></div><strong>Restringida</strong></article><article><span>05</span><div><h2>Registro de acciones</h2><p>Las invitaciones, cambios de permisos y publicaciones sensibles quedan registradas para auditoría.</p></div><strong>Activo</strong></article></section>}
     </section>
   </main>;

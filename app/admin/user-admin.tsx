@@ -17,29 +17,42 @@ export default function UserAdmin({ initialUsers, currentUserId }: { initialUser
   const [showInvite,setShowInvite]=useState(false);
   const [savingId,setSavingId]=useState<string|null>(null);
   const [error,setError]=useState('');
+  const [notice,setNotice]=useState('');
 
   const invite=async(event:React.FormEvent<HTMLFormElement>)=>{
-    event.preventDefault();setError('');const form=event.currentTarget;const data=new FormData(form);
+    event.preventDefault();setError('');setNotice('');const form=event.currentTarget;const data=new FormData(form);
     const payload={firstName:String(data.get('firstName')??''),lastName:String(data.get('lastName')??''),email:String(data.get('email')??''),role:String(data.get('role')??'musician')};
     const response=await fetch('/api/admin/users',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload)});
     const result=await response.json().catch(()=>({error:'Respuesta inesperada.'})) as {error?:string;user?:ManagedUser};
     if(!response.ok||!result.user){setError(result.error||'No pudimos añadir al usuario.');return;}
-    setMembers(current=>[result.user!,...current]);form.reset();setShowInvite(false);
+    setMembers(current=>[result.user!,...current]);form.reset();setShowInvite(false);setNotice('Usuario añadido. Ya puedes enviarle su enlace de activación.');
   };
 
   const update=async(member:ManagedUser,patch:Partial<Pick<ManagedUser,'role'|'status'>>)=>{
-    const next={...member,...patch};setSavingId(member.id);setError('');
+    const next={...member,...patch};setSavingId(member.id);setError('');setNotice('');
     const response=await fetch('/api/admin/users',{method:'PATCH',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({id:member.id,role:next.role,status:next.status})});
     const result=await response.json().catch(()=>({error:'Respuesta inesperada.'})) as {error?:string};
     if(!response.ok){setError(result.error||'No pudimos actualizar los permisos.');setSavingId(null);return;}
     setMembers(current=>current.map(item=>item.id===member.id?next:item));setSavingId(null);
   };
 
+  const sendAccountEmail=async(member:ManagedUser)=>{
+    setSavingId(`recovery:${member.id}`);setError('');setNotice('');
+    const activation=member.status==='invited';
+    const response=activation
+      ?await fetch('/auth/activate',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json'},body:new URLSearchParams({email:member.email})})
+      :await fetch('/api/admin/users/recovery',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({id:member.id})});
+    const result=await response.json().catch(()=>({error:'Respuesta inesperada.'})) as {error?:string};
+    if(!response.ok){setError(result.error||'No pudimos enviar el enlace de recuperación.');setSavingId(null);return;}
+    setSavingId(null);setNotice(activation?'Enlace de activación enviado.':'Enlace para recuperar la contraseña enviado.');
+  };
+
   return <section className="admin-card" id="usuarios">
     <div className="card-title"><div><p className="eyebrow">EQUIPO</p><h2>Usuarios y permisos</h2></div><button className="primary" type="button" onClick={()=>setShowInvite(value=>!value)}>{showInvite?'Cancelar':'＋ Añadir usuario'}</button></div>
     {showInvite&&<form className="invite-form" onSubmit={invite}><label><span>Nombre</span><input name="firstName" required maxLength={80}/></label><label><span>Apellido</span><input name="lastName" required maxLength={120}/></label><label><span>Correo</span><input name="email" type="email" required maxLength={254}/></label><label><span>Rol</span><select name="role" defaultValue="musician"><option value="musician">Equipo de alabanza</option><option value="coordinator">Coordinador</option><option value="admin">Administrador</option></select></label><button className="primary" type="submit">Guardar invitación</button></form>}
     {error&&<div className="form-alert" role="alert">{error}</div>}
-    <div className="user-table"><div className="user-row user-head"><span>USUARIO</span><span>ROL</span><span>ESTADO</span><span>ÚLTIMO ACCESO</span><span></span></div>{members.map(member=><div className="user-row" key={member.id}><span className="user-name"><i>{`${member.firstName[0]??''}${member.lastName[0]??''}`}</i><span><b>{member.firstName} {member.lastName}</b><small>{member.email}</small></span></span><span><select className="role-pill" value={member.role} disabled={savingId===member.id||member.id===currentUserId} onChange={event=>update(member,{role:event.target.value as ManagedUser['role']})}><option value="musician">Equipo de alabanza</option><option value="coordinator">Coordinador</option><option value="admin">Administrador</option></select></span><span><select className="status-select" value={member.status} disabled={savingId===member.id||member.id===currentUserId} onChange={event=>update(member,{status:event.target.value as ManagedUser['status']})}><option value="active">Activo</option><option value="invited">Invitado</option><option value="suspended">Suspendido</option></select></span><span>{member.lastLoginAt?new Intl.DateTimeFormat('es-CL',{dateStyle:'medium'}).format(new Date(member.lastLoginAt)):'Sin ingreso'}</span><span className="saving-state">{savingId===member.id?'Guardando…':''}</span></div>)}</div>
+    {notice&&<div className="form-notice" role="status">{notice}</div>}
+    <div className="user-table"><div className="user-row user-head"><span>USUARIO</span><span>ROL</span><span>ESTADO</span><span>ÚLTIMO ACCESO</span><span>CUENTA</span></div>{members.map(member=><div className="user-row" key={member.id}><span className="user-name"><i>{`${member.firstName[0]??''}${member.lastName[0]??''}`}</i><span><b>{member.firstName} {member.lastName}</b><small>{member.email}</small></span></span><span><select className="role-pill" value={member.role} disabled={savingId===member.id||member.id===currentUserId} onChange={event=>update(member,{role:event.target.value as ManagedUser['role']})}><option value="musician">Equipo de alabanza</option><option value="coordinator">Coordinador</option><option value="admin">Administrador</option></select></span><span><select className="status-select" value={member.status} disabled={savingId===member.id||member.id===currentUserId} onChange={event=>update(member,{status:event.target.value as ManagedUser['status']})}><option value="active">Activo</option><option value="invited">Invitado</option><option value="suspended">Suspendido</option></select></span><span>{member.lastLoginAt?new Intl.DateTimeFormat('es-CL',{dateStyle:'medium'}).format(new Date(member.lastLoginAt)):'Sin ingreso'}</span><span><button className="recovery-button" type="button" disabled={savingId!==null||member.status==='suspended'} onClick={()=>sendAccountEmail(member)}>{savingId===`recovery:${member.id}`?'Enviando…':member.status==='invited'?'Enviar activación':'Recuperar contraseña'}</button></span></div>)}</div>
     <p className="permission-help">Los visitantes públicos no requieren una cuenta. Los usuarios añadidos aquí obtienen acceso privado al iniciar sesión con el mismo correo.</p>
   </section>;
 }

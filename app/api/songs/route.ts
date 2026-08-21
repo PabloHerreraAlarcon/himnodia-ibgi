@@ -1,7 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { asc, desc, eq, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
-import { getChatGPTUser } from '../../chatgpt-auth';
 import { getAccessContext } from '../../permissions';
 import { getDb } from '../../../db';
 import { ensureCatalogSchema } from '../../../db/ensure-schema';
@@ -90,14 +89,13 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const user = await getChatGPTUser();
-  if (!user) return NextResponse.json({ error: 'Debes iniciar sesión.' }, { status: 401 });
   const origin = request.headers.get('origin');
   if (origin && origin !== new URL(request.url).origin) return NextResponse.json({ error: 'Origen de solicitud no permitido.' }, { status: 403 });
 
   await ensureCatalogSchema();
   const db = getDb();
   const access = await getAccessContext();
+  if (!access.user) return NextResponse.json({ error: 'Debes iniciar sesión.' }, { status: 401 });
   if (!access.canEdit) return NextResponse.json({ error: 'Tu rol no permite crear o editar himnos.' }, { status: 403 });
 
   let form: FormData;
@@ -164,7 +162,7 @@ export async function POST(request: Request) {
   const inserted = await db.insert(songs).values({
     title, originalTitle: originalTitle || null, yearWritten: year, author: authorNames.join(', '), translator: translator || null,
     category, theme: themeNames.join(', '), history, directorNotes, instrumentation, scripture, musicalKey, bpm, lyrics,
-    youtubeUrl, published: true, createdBy: user.userId, createdAt,
+    youtubeUrl, published: true, createdBy: access.member!.id, createdAt,
   }).returning({ id: songs.id }).get();
 
   const objectKeys: string[] = [];
@@ -181,7 +179,7 @@ export async function POST(request: Request) {
       await db.insert(resources).values({ songId: inserted.id, kind: meta.kind, label: clean(meta.label, 120), visibility: meta.visibility, objectKey, mimeType: file.type, createdAt }).run();
     }
     for (const resource of driveResources) await db.insert(resources).values({ songId: inserted.id, kind: resource.kind, label: resource.label, visibility: resource.visibility, externalUrl: resource.url, mimeType: resource.kind === 'audio' ? 'audio/mpeg' : 'application/pdf', createdAt }).run();
-    await db.insert(auditLog).values({ actorId: user.userId, action: 'song.created', entityType: 'song', entityId: String(inserted.id), details: JSON.stringify({ title, uploadedResources: files.length, driveResources: driveResources.length }), createdAt }).run();
+    await db.insert(auditLog).values({ actorId: access.member!.id, action: 'song.created', entityType: 'song', entityId: String(inserted.id), details: JSON.stringify({ title, uploadedResources: files.length, driveResources: driveResources.length }), createdAt }).run();
   } catch (error) {
     await Promise.allSettled(objectKeys.map(key => env.FILES.delete(key)));
     await db.delete(songs).where(eq(songs.id, inserted.id)).run();

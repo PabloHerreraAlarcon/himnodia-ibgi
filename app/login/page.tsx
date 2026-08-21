@@ -1,3 +1,37 @@
-import { chatGPTSignInPath, getChatGPTUser } from '../chatgpt-auth';
-export const dynamic='force-dynamic';
-export default async function LoginPage(){const user=await getChatGPTUser();return <main className="login-shell"><section className="login-card"><img className="login-ibgi" src="/brand/ibgi.svg" alt="IBGI"/><p className="eyebrow">HIMNODIA IBGI</p><h1>Repertorio congregacional</h1><p>Ingresa de forma segura para acceder al repertorio, partituras y recursos de tu equipo.</p>{user?<a className="primary login-button" href="/">Continuar como {user.displayName}</a>:<a className="primary login-button" href={chatGPTSignInPath('/')}>Iniciar sesión</a>}<small>El acceso es administrado por tu organización. Himnodia IBGI nunca almacena tu contraseña.</small></section></main>}
+import { getAuthUser, getSupabaseConfig, safeReturnPath } from '../auth/server';
+
+export const dynamic = 'force-dynamic';
+
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; return_to?: string }> }) {
+  const params = await searchParams;
+  const user = await getAuthUser();
+  const returnTo = safeReturnPath(params.return_to);
+  const error = errorMessage(params.error);
+
+  return <main className="login-shell"><section className="login-card auth-card">
+    <img className="login-ibgi" src="/brand/ibgi.svg" alt="IBGI"/>
+    <p className="eyebrow">HIMNODIA IBGI</p>
+    <h1>Iniciar sesión</h1>
+    <p>Accede al repertorio y a los recursos privados de tu equipo de alabanza.</p>
+    {user?<a className="primary login-button" href={returnTo}>Continuar como {user.displayName}</a>:<>
+      {error&&<div className="auth-alert" role="alert">{error}</div>}
+      {!getSupabaseConfig()&&<div className="auth-alert" role="alert">El acceso todavía no está conectado. Inténtalo nuevamente en unos minutos.</div>}
+      <form className="auth-form" action="/auth/login" method="post">
+        <input type="hidden" name="return_to" value={returnTo}/>
+        <label><span>Correo electrónico</span><input name="email" type="email" autoComplete="email" inputMode="email" required maxLength={254}/></label>
+        <label><span>Contraseña</span><input name="password" type="password" autoComplete="current-password" required maxLength={200}/></label>
+        <button className="primary login-button" type="submit">Iniciar sesión</button>
+      </form>
+      <div className="auth-links"><a href="/recuperar-contrasena">¿Olvidaste tu contraseña?</a><a href="/activar-cuenta">Activar una invitación</a></div>
+    </>}
+    <small>La contraseña se gestiona de forma segura y nunca se almacena en Himnodia IBGI.</small>
+  </section></main>;
+}
+
+function errorMessage(value?: string) {
+  if (value === 'credenciales') return 'El correo o la contraseña no son correctos.';
+  if (value === 'enlace') return 'El enlace ya no es válido. Solicita uno nuevo.';
+  if (value === 'sesion') return 'Tu sesión venció. Inicia sesión nuevamente.';
+  if (value === 'configuracion') return 'El acceso todavía no está disponible. Inténtalo nuevamente más tarde.';
+  return '';
+}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 
 type Visibility = 'public' | 'private';
 type Upload = { id: string; file: File; label: string; kind: 'score' | 'chords' | 'audio'; visibility: Visibility };
@@ -58,9 +59,9 @@ export default function HymnForm({ userName }: { userName: string }) {
   };
 
   return <main className="composer-shell">
-    <header className="composer-header"><a href="/" className="composer-brand" aria-label="Volver a Himnodia IBGI"><img src="/brand/ibgi.svg" alt="IBGI"/></a><div className="composer-account"><span>Creando como</span><b>{userName}</b></div></header>
+    <header className="composer-header"><Link href="/" className="composer-brand" aria-label="Volver a Himnodia IBGI"><img src="/brand/ibgi.svg" alt="IBGI"/></Link><div className="composer-account"><span>Creando como</span><b>{userName}</b></div></header>
     <div className="composer-layout">
-      <aside className="composer-guide"><a href="/" className="back-link">← Volver a la biblioteca</a><p className="eyebrow">NUEVO REGISTRO</p><h1>Añadir himno</h1><p>Completa la ficha una sola vez. Al publicarla aparecerá inmediatamente en la Himnodia IBGI.</p><nav aria-label="Secciones del formulario"><a href="#identidad"><span>1</span>Identidad</a><a href="#musica"><span>2</span>Música y teología</a><a href="#contenido"><span>3</span>Letra e historia</a><a href="#recursos"><span>4</span>Recursos</a></nav><div className="security-note"><b>Publicación protegida</b><p>Los datos se validan antes de guardarse y los archivos permanecen dentro del repositorio privado.</p></div></aside>
+      <aside className="composer-guide"><Link href="/" className="back-link">← Volver a la biblioteca</Link><p className="eyebrow">NUEVO REGISTRO</p><h1>Añadir himno</h1><p>Completa la ficha una sola vez. Al publicarla aparecerá inmediatamente en la Himnodia IBGI.</p><nav aria-label="Secciones del formulario"><a href="#identidad"><span>1</span>Identidad</a><a href="#musica"><span>2</span>Música y teología</a><a href="#contenido"><span>3</span>Letra e historia</a><a href="#recursos"><span>4</span>Recursos</a></nav><div className="security-note"><b>Publicación protegida</b><p>Los datos se validan antes de guardarse y los archivos permanecen dentro del repositorio privado.</p></div></aside>
       <section className="composer-main">
         <div className="composer-title"><div><p className="eyebrow">HIMNODIA IBGI</p><h2>Ficha del himno</h2><p>Solo el nombre del himno es obligatorio. Completa el resto cuando la información esté disponible.</p></div><span className="draft-pill">Borrador sin guardar</span></div>
         {error&&<div className="form-alert" role="alert"><b>No pudimos completar la publicación</b><span>{error}</span></div>}
@@ -97,7 +98,7 @@ export default function HymnForm({ userName }: { userName: string }) {
             <p className="resource-summary span-2">{resourceSummary}</p>
           </div></section>
 
-          <footer className="form-actions"><a href="/" className="secondary">Cancelar</a><div><small>Los recursos públicos y privados conservarán la visibilidad seleccionada.</small><button className="primary" type="submit" disabled={saving}>{saving?'Publicando…':'Publicar himno'}</button></div></footer>
+          <footer className="form-actions"><Link href="/" className="secondary">Cancelar</Link><div><small>Los recursos públicos y privados conservarán la visibilidad seleccionada.</small><button className="primary" type="submit" disabled={saving}>{saving?'Publicando…':'Publicar himno'}</button></div></footer>
         </form>
       </section>
     </div>

@@ -2,12 +2,12 @@ import { eq, sql } from 'drizzle-orm';
 import { getDb } from '../db';
 import { ensureCatalogSchema } from '../db/ensure-schema';
 import { users } from '../db/schema';
-import { getChatGPTUser } from './chatgpt-auth';
+import { getAuthUser } from './auth/server';
 
 export type AppRole = 'admin' | 'coordinator' | 'musician';
 
 export type AccessContext = {
-  user: Awaited<ReturnType<typeof getChatGPTUser>>;
+  user: Awaited<ReturnType<typeof getAuthUser>>;
   member: typeof users.$inferSelect | null;
   role: AppRole | null;
   canViewPrivate: boolean;
@@ -16,23 +16,23 @@ export type AccessContext = {
 };
 
 export async function getAccessContext({ claimInvite = true } = {}): Promise<AccessContext> {
-  const user = await getChatGPTUser();
+  const user = await getAuthUser();
   if (!user) return emptyAccess(null);
   await ensureCatalogSchema();
   const db = getDb();
-  let member = await db.select().from(users).where(eq(users.id, user.userId)).get() ?? null;
+  let member = await db.select().from(users).where(eq(users.authSubject, user.userId)).get() ?? null;
 
   if (!member && claimInvite) {
     const invited = await db.select().from(users)
-      .where(sql`lower(trim(${users.email})) = ${user.email.trim().toLowerCase()} AND ${users.status} = 'invited'`)
+      .where(sql`lower(trim(${users.email})) = ${user.email.trim().toLowerCase()} AND (${users.authSubject} IS NULL OR ${users.authSubject} = ${user.userId})`)
       .get();
     if (invited) {
       try {
-        await db.update(users).set({ id: user.userId, status: 'active', lastLoginAt: new Date() }).where(eq(users.id, invited.id)).run();
+        await db.update(users).set({ authSubject: user.userId, status: invited.status === 'invited' ? 'active' : invited.status, lastLoginAt: new Date() }).where(eq(users.id, invited.id)).run();
       } catch {
-        // Una activación concurrente puede completar primero; releemos por el identificador estable.
+        // Una activación concurrente puede completar primero; releemos el vínculo estable.
       }
-      member = await db.select().from(users).where(eq(users.id, user.userId)).get() ?? null;
+      member = await db.select().from(users).where(eq(users.authSubject, user.userId)).get() ?? null;
     }
   }
 
