@@ -3,6 +3,7 @@ import { asc, desc, eq, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { getChatGPTUser } from '../../chatgpt-auth';
 import { getDb } from '../../../db';
+import { ensureCatalogSchema } from '../../../db/ensure-schema';
 import { auditLog, contributors, resources, songContributors, songs, songThemes, themes, users } from '../../../db/schema';
 
 export const dynamic = 'force-dynamic';
@@ -25,6 +26,7 @@ export async function GET() {
   const user = await getChatGPTUser();
   if (!user) return NextResponse.json({ error: 'Debes iniciar sesión.' }, { status: 401 });
 
+  await ensureCatalogSchema();
   const db = getDb();
   const [hymnRows, contributorRows, themeRows] = await Promise.all([
     db.select().from(songs).where(eq(songs.published, true)).orderBy(desc(songs.createdAt)).all(),
@@ -80,6 +82,7 @@ export async function POST(request: Request) {
   const origin = request.headers.get('origin');
   if (origin && origin !== new URL(request.url).origin) return NextResponse.json({ error: 'Origen de solicitud no permitido.' }, { status: 403 });
 
+  await ensureCatalogSchema();
   const db = getDb();
   const authorization = await ensureEditor(user);
   if (!authorization.ok) return NextResponse.json({ error: authorization.error }, { status: 403 });

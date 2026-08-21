@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { eq } from 'drizzle-orm';
 import { getChatGPTUser } from '../../../chatgpt-auth';
 import { getDb } from '../../../../db';
+import { ensureCatalogSchema } from '../../../../db/ensure-schema';
 import { resources } from '../../../../db/schema';
 
 export const dynamic = 'force-dynamic';
@@ -12,6 +13,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const { id: rawId } = await context.params;
   const id = Number(rawId);
   if (!Number.isInteger(id) || id < 1) return new Response('Recurso no válido', { status: 400 });
+  await ensureCatalogSchema();
   const resource = await getDb().select().from(resources).where(eq(resources.id, id)).get();
   if (!resource?.objectKey) return new Response('Recurso no encontrado', { status: 404 });
   const object = await env.FILES.get(resource.objectKey);
