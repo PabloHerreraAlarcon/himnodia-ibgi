@@ -9,6 +9,7 @@ import { auditLog, contributors, resources, songContributors, songs, songThemes,
 export const dynamic = 'force-dynamic';
 
 const MAX_FILES = 8;
+const MAX_DRIVE_RESOURCES = 24;
 const PDF_LIMIT = 15 * 1024 * 1024;
 const AUDIO_LIMIT = 50 * 1024 * 1024;
 const PDF_TYPES = new Set(['application/pdf']);
@@ -21,6 +22,7 @@ const SEED_CONTRIBUTORS = ['Reginald Heber', 'Juan Bautista Cabrera', 'Martín L
 const SEED_THEMES = ['Santidad de Dios', 'Trinidad', 'Adoración', 'Confianza', 'Soberanía de Dios', 'Perseverancia', 'Creación', 'Alabanza', 'Providencia', 'Evangelio', 'Cristología', 'Gracia'];
 
 type UploadMeta = { label: string; kind: 'score' | 'chords' | 'audio' };
+type DriveResourceMeta = UploadMeta & { url: string };
 
 export async function GET() {
   const user = await getChatGPTUser();
@@ -121,6 +123,10 @@ export async function POST(request: Request) {
   let uploadMeta: UploadMeta[] = [];
   try { uploadMeta = JSON.parse(String(form.get('resourceMeta') ?? '[]')); }
   catch { return NextResponse.json({ error: 'Los datos de los recursos no son válidos.' }, { status: 422 }); }
+  let requestedDriveResources: DriveResourceMeta[] = [];
+  try { requestedDriveResources = JSON.parse(String(form.get('driveResources') ?? '[]')); }
+  catch { return NextResponse.json({ error: 'Los enlaces de Google Drive no son válidos.' }, { status: 422 }); }
+  if (!Array.isArray(uploadMeta) || !Array.isArray(requestedDriveResources)) return NextResponse.json({ error: 'Los datos de los recursos no son válidos.' }, { status: 422 });
   if (files.length > MAX_FILES || files.length !== uploadMeta.length) return NextResponse.json({ error: `Puedes subir hasta ${MAX_FILES} recursos por himno.` }, { status: 422 });
   for (let index = 0; index < files.length; index++) {
     const file = files[index]; const meta = uploadMeta[index];
@@ -129,6 +135,17 @@ export async function POST(request: Request) {
     if (isAudio ? !AUDIO_TYPES.has(file.type) || file.size > AUDIO_LIMIT : !PDF_TYPES.has(file.type) || file.size > PDF_LIMIT) {
       return NextResponse.json({ error: `El archivo “${file.name}” no tiene un formato o tamaño permitido.` }, { status: 422 });
     }
+  }
+  if (requestedDriveResources.length > MAX_DRIVE_RESOURCES) return NextResponse.json({ error: `Puedes añadir hasta ${MAX_DRIVE_RESOURCES} enlaces de Google Drive por himno.` }, { status: 422 });
+  const driveResources: DriveResourceMeta[] = [];
+  const driveIds = new Set<string>();
+  for (const item of requestedDriveResources) {
+    const label = clean(String(item?.label ?? ''), 120);
+    const kind = String(item?.kind ?? '') as DriveResourceMeta['kind'];
+    const drive = safeDriveFileUrl(String(item?.url ?? ''));
+    if (!label || !RESOURCE_KINDS.has(kind) || !drive) return NextResponse.json({ error: 'Revisa el nombre, tipo y enlace de cada recurso de Google Drive.' }, { status: 422 });
+    if (driveIds.has(drive.id)) return NextResponse.json({ error: `El archivo de Drive “${label}” está repetido.` }, { status: 422 });
+    driveIds.add(drive.id); driveResources.push({ label, kind, url: drive.url });
   }
 
   const createdAt = new Date();
@@ -151,7 +168,8 @@ export async function POST(request: Request) {
       objectKeys.push(objectKey);
       await db.insert(resources).values({ songId: inserted.id, kind: meta.kind, label: clean(meta.label, 120), objectKey, mimeType: file.type, createdAt }).run();
     }
-    await db.insert(auditLog).values({ actorId: user.userId, action: 'song.created', entityType: 'song', entityId: String(inserted.id), details: JSON.stringify({ title, resources: files.length }), createdAt }).run();
+    for (const resource of driveResources) await db.insert(resources).values({ songId: inserted.id, kind: resource.kind, label: resource.label, externalUrl: resource.url, mimeType: resource.kind === 'audio' ? 'audio/mpeg' : 'application/pdf', createdAt }).run();
+    await db.insert(auditLog).values({ actorId: user.userId, action: 'song.created', entityType: 'song', entityId: String(inserted.id), details: JSON.stringify({ title, uploadedResources: files.length, driveResources: driveResources.length }), createdAt }).run();
   } catch (error) {
     await Promise.allSettled(objectKeys.map(key => env.FILES.delete(key)));
     await db.delete(songs).where(eq(songs.id, inserted.id)).run();
@@ -204,4 +222,5 @@ function normalizeForComparison(value: string) { return value.normalize('NFD').r
 function slugify(value: string) { return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 100); }
 function splitList(value: string) { return value.split(',').map(item => item.trim()).filter(Boolean); }
 function safeYouTubeUrl(value: string) { if (!value) return null; try { const url = new URL(value); return url.protocol === 'https:' && ['youtube.com', 'www.youtube.com', 'youtu.be'].includes(url.hostname) ? url.toString() : null; } catch { return null; } }
+function safeDriveFileUrl(value: string) { try { const url = new URL(value); if (url.protocol !== 'https:' || url.hostname !== 'drive.google.com') return null; const match = url.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})(?:\/|$)/); const id = match?.[1] ?? url.searchParams.get('id'); if (!id || !/^[A-Za-z0-9_-]{10,}$/.test(id)) return null; return { id, url: `https://drive.google.com/file/d/${id}/view` }; } catch { return null; } }
 function keyName(value: string) { const names: Record<string, string> = { C: 'DO', 'C♯': 'DO SOSTENIDO', D: 'RE', 'E♭': 'MI BEMOL', E: 'MI', F: 'FA', 'F♯': 'FA SOSTENIDO', G: 'SOL', 'A♭': 'LA BEMOL', A: 'LA', 'B♭': 'SI BEMOL', B: 'SI' }; return names[value] ?? value; }

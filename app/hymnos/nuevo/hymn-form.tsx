@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 type Upload = { id: string; file: File; label: string; kind: 'score' | 'chords' | 'audio' };
+type DriveResource = { id: string; url: string; label: string; kind: 'score' | 'chords' | 'audio' };
 
 const keys = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 const initialCatalogs={titles:['Santo, Santo, Santo','Castillo fuerte es nuestro Dios','Oh, criaturas del Señor','En Cristo solamente'],contributors:['Reginald Heber','Juan Bautista Cabrera','Martín Lutero','Federico Fliedner','Francisco de Asís','William H. Draper','Vicente Mendoza','Keith Getty','Stuart Townend','Equipo AVANCE'],themes:['Santidad de Dios','Trinidad','Adoración','Confianza','Soberanía de Dios','Perseverancia','Creación','Alabanza','Providencia','Evangelio','Cristología','Gracia']};
@@ -15,11 +16,12 @@ function TagPicker({name,label,help,suggestions}:{name:string;label:string;help:
 
 export default function HymnForm({ userName }: { userName: string }) {
   const [uploads,setUploads]=useState<Upload[]>([]);
+  const [driveResources,setDriveResources]=useState<DriveResource[]>([]);
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState('');
   const [catalogs,setCatalogs]=useState(initialCatalogs);
   const formRef=useRef<HTMLFormElement>(null);
-  const resourceSummary=useMemo(()=>uploads.length ? `${uploads.length} de 8 recursos preparados` : 'Puedes continuar sin archivos y añadirlos después.',[uploads.length]);
+  const resourceSummary=useMemo(()=>{const parts=[];if(uploads.length)parts.push(`${uploads.length} ${uploads.length===1?'archivo subido':'archivos subidos'}`);if(driveResources.length)parts.push(`${driveResources.length} ${driveResources.length===1?'enlace de Drive':'enlaces de Drive'}`);return parts.length?`${parts.join(' · ')} preparados`:'Puedes continuar sin recursos y añadirlos después.';},[driveResources.length,uploads.length]);
   useEffect(()=>{fetch('/api/songs',{headers:{Accept:'application/json'}}).then(response=>response.ok?response.json():Promise.reject()).then(payload=>{const data=payload as {catalogs?:typeof initialCatalogs};if(data.catalogs)setCatalogs(data.catalogs);}).catch(()=>{});},[]);
 
   const addFiles=(files:FileList|null)=>{
@@ -32,6 +34,8 @@ export default function HymnForm({ userName }: { userName: string }) {
   };
 
   const updateUpload=(id:string,patch:Partial<Pick<Upload,'label'|'kind'>>)=>setUploads(current=>current.map(upload=>upload.id===id?{...upload,...patch}:upload));
+  const addDriveResource=()=>{if(driveResources.length>=24){setError('Puedes añadir hasta 24 enlaces de Google Drive por himno.');return;}setDriveResources(current=>[...current,{id:crypto.randomUUID(),url:'',label:'',kind:'score'}]);};
+  const updateDriveResource=(id:string,patch:Partial<Pick<DriveResource,'url'|'label'|'kind'>>)=>setDriveResources(current=>current.map(resource=>resource.id===id?{...resource,...patch}:resource));
 
   const submit=async(event:React.FormEvent<HTMLFormElement>)=>{
     event.preventDefault(); setError('');
@@ -43,6 +47,7 @@ export default function HymnForm({ userName }: { userName: string }) {
       data.delete('files');
       uploads.forEach(upload=>data.append('files',upload.file,upload.file.name));
       data.set('resourceMeta',JSON.stringify(uploads.map(({label,kind})=>({label:label.trim(),kind}))));
+      data.set('driveResources',JSON.stringify(driveResources.map(({url,label,kind})=>({url:url.trim(),label:label.trim(),kind}))));
       const response=await fetch('/api/songs',{method:'POST',body:data,headers:{Accept:'application/json'}});
       const result=await response.json().catch(()=>({error:'Respuesta inesperada del servidor.'})) as {error?:string;id?:string};
       if(!response.ok)throw new Error(result.error||'No pudimos publicar el himno.');
@@ -77,7 +82,7 @@ export default function HymnForm({ userName }: { userName: string }) {
           </div></section>
 
           <section className="form-section" id="contenido"><div className="section-heading"><span>03</span><div><h3>Letra e historia</h3><p>Conserva saltos de línea y estrofas para que la lectura congregacional sea clara.</p></div></div><div className="form-grid">
-            <label className="field span-2"><span>Letra completa</span><textarea name="lyrics" maxLength={20000} rows={12} placeholder={'ESTROFA 1\nEscribe aquí la letra…\n\nCORO\nEscribe aquí el coro…'}/><small>Puedes incluir títulos como ESTROFA, CORO o PUENTE.</small></label>
+            <label className="field span-2"><span>Letra completa</span><textarea name="lyrics" maxLength={20000} rows={12} placeholder={'VERSO 1\nEscribe aquí la letra…\n\nCORO\nEscribe aquí el coro…'}/><small>AVANCE reconoce automáticamente VERSO, ESTROFA, CORO, PUENTE, INTRO, FINAL y CODA, y separa visualmente cada sección.</small></label>
             <label className="field span-2"><span>Historicidad del himno</span><textarea name="history" maxLength={12000} rows={7} placeholder="Origen, contexto, primera publicación y valor para la adoración congregacional…"/></label>
           </div></section>
 
@@ -85,6 +90,8 @@ export default function HymnForm({ userName }: { userName: string }) {
             <label className="field span-2"><span>Referencia en YouTube</span><input name="youtubeUrl" type="url" inputMode="url" maxLength={500} placeholder="https://www.youtube.com/watch?v=…"/><small>Solo se aceptan enlaces HTTPS de YouTube.</small></label>
             <div className="upload-area span-2"><div><b>Añadir partituras o demos</b><p>PDF hasta 15 MB; MP3, M4A, WAV u OGG hasta 50 MB.</p></div><label className="upload-button">＋ Seleccionar archivos<input name="files" type="file" multiple accept="application/pdf,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg" onChange={event=>{addFiles(event.target.files);event.target.value='';}}/></label></div>
             {uploads.length>0&&<div className="upload-list span-2">{uploads.map(upload=><article key={upload.id}><span className={`file-kind ${upload.kind==='audio'?'audio':''}`}>{upload.kind==='audio'?'▶':'PDF'}</span><label><span>Nombre visible</span><input value={upload.label} maxLength={120} required onChange={event=>updateUpload(upload.id,{label:event.target.value})}/></label><label><span>Tipo</span><select value={upload.kind} onChange={event=>updateUpload(upload.id,{kind:event.target.value as Upload['kind']})}><option value="score">Partitura</option><option value="chords">Cifrado / acordes</option><option value="audio">Audio</option></select></label><button type="button" onClick={()=>setUploads(current=>current.filter(item=>item.id!==upload.id))} aria-label={`Quitar ${upload.label}`}>×</button></article>)}</div>}
+            <div className="drive-link-area span-2"><div><b>Usar archivo de Google Drive</b><p>El recurso se verá dentro de AVANCE, pero continuará alojado y administrado en Drive.</p></div><button type="button" onClick={addDriveResource} disabled={driveResources.length>=24}>＋ Añadir enlace</button></div>
+            {driveResources.length>0&&<div className="drive-link-list span-2">{driveResources.map(resource=><article key={resource.id}><span className={`file-kind ${resource.kind==='audio'?'audio':''}`}>{resource.kind==='audio'?'▶':'PDF'}</span><div className="drive-link-fields"><label><span>Nombre visible</span><input value={resource.label} maxLength={120} required placeholder="Ej. Acordes o Demo general" onChange={event=>updateDriveResource(resource.id,{label:event.target.value})}/></label><label><span>Enlace de Google Drive</span><input value={resource.url} type="url" inputMode="url" required placeholder="https://drive.google.com/file/d/…/view" onChange={event=>updateDriveResource(resource.id,{url:event.target.value})}/></label></div><label><span>Tipo</span><select value={resource.kind} onChange={event=>updateDriveResource(resource.id,{kind:event.target.value as DriveResource['kind']})}><option value="score">Partitura / letra</option><option value="chords">Cifrado / acordes</option><option value="audio">Audio</option></select></label><button type="button" onClick={()=>setDriveResources(current=>current.filter(item=>item.id!==resource.id))} aria-label={`Quitar ${resource.label||'enlace de Drive'}`}>×</button></article>)}</div>}
             <p className="resource-summary span-2">{resourceSummary}</p>
           </div></section>
 
