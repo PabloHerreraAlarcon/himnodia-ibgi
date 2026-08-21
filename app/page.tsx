@@ -42,7 +42,7 @@ export default function Home() {
 
   return <main className="app-shell">
     <aside className="sidebar">
-      <a href="#biblioteca" className="brand" aria-label="AVANCE, inicio"><span className="brand-mark">A</span><span><b>AVANCE</b><small>Adoración congregacional</small></span></a>
+      <a href="#biblioteca" className="brand church-brand" aria-label="IBGI, inicio"><img src="/brand/ibgi.svg" alt="IBGI" /></a>
       <nav className="nav" aria-label="Navegación principal"><a className="active" href="#biblioteca"><Icon>⌂</Icon> Biblioteca</a><a href="#colecciones"><Icon>◇</Icon> Colecciones</a><a href="#favoritos"><Icon>♡</Icon> Favoritos</a><span className="nav-label">ADMINISTRACIÓN</span><a href="/admin"><Icon>◎</Icon> Panel general</a><a href="/admin#usuarios"><Icon>♙</Icon> Usuarios y roles</a></nav>
       <div className="profile-card"><span className="avatar">PM</span><span><b>Pablo Martínez</b><small>Administrador</small></span><button aria-label="Opciones de cuenta">•••</button></div>
     </aside>
@@ -56,7 +56,7 @@ export default function Home() {
           <p className="result-count">{filtered.length} de {songs.length} alabanzas</p>
         </section>
         <aside className="detail-panel" aria-label={`Detalle de ${selected.title}`}>
-          <div className="detail-heading"><span className="hymn-mark">✦</span><div><p className="eyebrow">HIMNO</p><h2>{selected.title}</h2><p>{selected.authors.join(' · ')}</p></div><button className="more" aria-label="Más opciones">•••</button></div>
+          <div className="detail-heading"><img className="hymn-logo" src="/brand/sgv.svg" alt="SGV"/><div><p className="eyebrow">HIMNO</p><h2>{selected.title}</h2><p>{selected.authors.join(' · ')}</p></div><button className="more" aria-label="Más opciones">•••</button></div>
           <div className="facts"><span><small>TONALIDAD</small><b>{selected.key} ({selected.keyName})</b></span><span><small>TEMPO</small><b>{selected.bpm} BPM</b></span><span><small>REFERENCIA</small><b>{selected.scripture}</b></span></div>
           <dl className="hymn-identity"><div><dt>AUTORÍA</dt><dd>{selected.authors.map(author=><button key={author} onClick={()=>filterBy(author)}>{author}</button>)}</dd></div><div><dt>AÑO</dt><dd>{selected.year}</dd></div><div><dt>TÍTULO ORIGINAL</dt><dd>{selected.originalTitle}</dd></div><div><dt>TRADUCCIÓN</dt><dd>{selected.translator}</dd></div></dl>
           <div className="theme-block"><small>TEMÁTICAS</small><div>{selected.themes.map(theme=><button key={theme} onClick={()=>filterBy(theme)}>{theme}</button>)}</div></div>
