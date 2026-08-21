@@ -2,9 +2,10 @@ import { env } from 'cloudflare:workers';
 import { asc, desc, eq, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { getChatGPTUser } from '../../chatgpt-auth';
+import { getAccessContext } from '../../permissions';
 import { getDb } from '../../../db';
 import { ensureCatalogSchema } from '../../../db/ensure-schema';
-import { auditLog, contributors, resources, songContributors, songs, songThemes, themes, users } from '../../../db/schema';
+import { auditLog, contributors, resources, songContributors, songs, songThemes, themes } from '../../../db/schema';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,13 +22,13 @@ const SEED_TITLES = ['Santo, Santo, Santo', 'Castillo fuerte es nuestro Dios', '
 const SEED_CONTRIBUTORS = ['Reginald Heber', 'Juan Bautista Cabrera', 'Martín Lutero', 'Federico Fliedner', 'Francisco de Asís', 'William H. Draper', 'Vicente Mendoza', 'Keith Getty', 'Stuart Townend', 'Equipo Himnodia IBGI'];
 const SEED_THEMES = ['Santidad de Dios', 'Trinidad', 'Adoración', 'Confianza', 'Soberanía de Dios', 'Perseverancia', 'Creación', 'Alabanza', 'Providencia', 'Evangelio', 'Cristología', 'Gracia'];
 
-type UploadMeta = { label: string; kind: 'score' | 'chords' | 'audio' };
+type ResourceVisibility = 'public' | 'private';
+type UploadMeta = { label: string; kind: 'score' | 'chords' | 'audio'; visibility: ResourceVisibility };
 type DriveResourceMeta = UploadMeta & { url: string };
+const RESOURCE_VISIBILITY = new Set<ResourceVisibility>(['public', 'private']);
 
 export async function GET() {
-  const user = await getChatGPTUser();
-  if (!user) return NextResponse.json({ error: 'Debes iniciar sesión.' }, { status: 401 });
-
+  const access = await getAccessContext();
   await ensureCatalogSchema();
   const db = getDb();
   const [hymnRows, contributorRows, themeRows] = await Promise.all([
@@ -60,19 +61,28 @@ export async function GET() {
       musicians: hymn.instrumentation ?? '',
       scripture: hymn.scripture ?? '',
       history: hymn.history ?? '',
+      directorNotes: access.canViewPrivate ? hymn.directorNotes ?? '' : '',
       lyric: hymn.lyrics.split(/\r?\n/).filter(Boolean),
       category: hymn.category === 'praise' ? 'worship' : hymn.category,
       youtubeUrl: hymn.youtubeUrl,
-      resources: files.filter(file => file.kind !== 'video').map(file => ({
+      resources: files.filter(file => file.kind !== 'video' && (access.canViewPrivate || file.visibility === 'public')).map(file => ({
         label: file.label,
         kind: file.kind === 'audio' ? 'AUDIO' : 'PDF',
+        visibility: file.visibility === 'private' ? 'private' : 'public',
         meta: file.externalUrl ? (file.kind === 'audio' ? 'Audio en Google Drive' : 'Archivo en Google Drive') : file.kind === 'audio' ? 'Audio subido' : file.kind === 'chords' ? 'Cifrado o acordes' : 'Partitura PDF',
         url: file.objectKey ? `/api/resources/${file.id}` : file.externalUrl,
         external: Boolean(file.externalUrl && !file.objectKey),
       })),
     };
   }));
-  return NextResponse.json({ songs: result, catalogs: {
+  return NextResponse.json({ songs: result, viewer: {
+    signedIn: Boolean(access.user),
+    member: access.canViewPrivate,
+    role: access.role,
+    displayName: access.user?.displayName ?? null,
+    canEdit: access.canEdit,
+    isAdmin: access.isAdmin,
+  }, catalogs: {
     titles: uniqueCaseInsensitive([...SEED_TITLES, ...hymnRows.map(hymn => hymn.title)]),
     contributors: uniqueCaseInsensitive([...SEED_CONTRIBUTORS, ...contributorRows.map(row => row.name)]),
     themes: uniqueCaseInsensitive([...SEED_THEMES, ...themeRows.map(row => row.name)]),
@@ -87,8 +97,8 @@ export async function POST(request: Request) {
 
   await ensureCatalogSchema();
   const db = getDb();
-  const authorization = await ensureEditor(user);
-  if (!authorization.ok) return NextResponse.json({ error: authorization.error }, { status: 403 });
+  const access = await getAccessContext();
+  if (!access.canEdit) return NextResponse.json({ error: 'Tu rol no permite crear o editar himnos.' }, { status: 403 });
 
   let form: FormData;
   try { form = await request.formData(); }
@@ -108,6 +118,7 @@ export async function POST(request: Request) {
   const themeNames = uniqueList(field(form, 'themes', 500, false));
   const lyrics = field(form, 'lyrics', 20000, false);
   const history = field(form, 'history', 12000, false);
+  const directorNotes = field(form, 'directorNotes', 8000, false);
   const youtubeUrl = safeYouTubeUrl(field(form, 'youtubeUrl', 500, false));
   if (!title) return NextResponse.json({ error: 'Escribe el nombre del himno.' }, { status: 422 });
   if (year === 'invalid' || bpm === 'invalid') return NextResponse.json({ error: 'Revisa el año y el tempo; deben ser números dentro del rango indicado.' }, { status: 422 });
@@ -130,7 +141,7 @@ export async function POST(request: Request) {
   if (files.length > MAX_FILES || files.length !== uploadMeta.length) return NextResponse.json({ error: `Puedes subir hasta ${MAX_FILES} recursos por himno.` }, { status: 422 });
   for (let index = 0; index < files.length; index++) {
     const file = files[index]; const meta = uploadMeta[index];
-    if (!meta || !RESOURCE_KINDS.has(meta.kind) || !clean(meta.label, 120)) return NextResponse.json({ error: 'Revisa el nombre y tipo de cada recurso.' }, { status: 422 });
+    if (!meta || !RESOURCE_KINDS.has(meta.kind) || !RESOURCE_VISIBILITY.has(meta.visibility) || !clean(meta.label, 120)) return NextResponse.json({ error: 'Revisa el nombre, tipo y visibilidad de cada recurso.' }, { status: 422 });
     const isAudio = meta.kind === 'audio';
     if (isAudio ? !AUDIO_TYPES.has(file.type) || file.size > AUDIO_LIMIT : !PDF_TYPES.has(file.type) || file.size > PDF_LIMIT) {
       return NextResponse.json({ error: `El archivo “${file.name}” no tiene un formato o tamaño permitido.` }, { status: 422 });
@@ -142,16 +153,17 @@ export async function POST(request: Request) {
   for (const item of requestedDriveResources) {
     const label = clean(String(item?.label ?? ''), 120);
     const kind = String(item?.kind ?? '') as DriveResourceMeta['kind'];
+    const visibility = String(item?.visibility ?? '') as ResourceVisibility;
     const drive = safeDriveFileUrl(String(item?.url ?? ''));
-    if (!label || !RESOURCE_KINDS.has(kind) || !drive) return NextResponse.json({ error: 'Revisa el nombre, tipo y enlace de cada recurso de Google Drive.' }, { status: 422 });
+    if (!label || !RESOURCE_KINDS.has(kind) || !RESOURCE_VISIBILITY.has(visibility) || !drive) return NextResponse.json({ error: 'Revisa el nombre, tipo, visibilidad y enlace de cada recurso de Google Drive.' }, { status: 422 });
     if (driveIds.has(drive.id)) return NextResponse.json({ error: `El archivo de Drive “${label}” está repetido.` }, { status: 422 });
-    driveIds.add(drive.id); driveResources.push({ label, kind, url: drive.url });
+    driveIds.add(drive.id); driveResources.push({ label, kind, visibility, url: drive.url });
   }
 
   const createdAt = new Date();
   const inserted = await db.insert(songs).values({
     title, originalTitle: originalTitle || null, yearWritten: year, author: authorNames.join(', '), translator: translator || null,
-    category, theme: themeNames.join(', '), history, instrumentation, scripture, musicalKey, bpm, lyrics,
+    category, theme: themeNames.join(', '), history, directorNotes, instrumentation, scripture, musicalKey, bpm, lyrics,
     youtubeUrl, published: true, createdBy: user.userId, createdAt,
   }).returning({ id: songs.id }).get();
 
@@ -166,9 +178,9 @@ export async function POST(request: Request) {
       const objectKey = `hymns/${inserted.id}/${crypto.randomUUID()}`;
       await env.FILES.put(objectKey, file.stream(), { httpMetadata: { contentType: file.type }, customMetadata: { originalName: file.name } });
       objectKeys.push(objectKey);
-      await db.insert(resources).values({ songId: inserted.id, kind: meta.kind, label: clean(meta.label, 120), objectKey, mimeType: file.type, createdAt }).run();
+      await db.insert(resources).values({ songId: inserted.id, kind: meta.kind, label: clean(meta.label, 120), visibility: meta.visibility, objectKey, mimeType: file.type, createdAt }).run();
     }
-    for (const resource of driveResources) await db.insert(resources).values({ songId: inserted.id, kind: resource.kind, label: resource.label, externalUrl: resource.url, mimeType: resource.kind === 'audio' ? 'audio/mpeg' : 'application/pdf', createdAt }).run();
+    for (const resource of driveResources) await db.insert(resources).values({ songId: inserted.id, kind: resource.kind, label: resource.label, visibility: resource.visibility, externalUrl: resource.url, mimeType: resource.kind === 'audio' ? 'audio/mpeg' : 'application/pdf', createdAt }).run();
     await db.insert(auditLog).values({ actorId: user.userId, action: 'song.created', entityType: 'song', entityId: String(inserted.id), details: JSON.stringify({ title, uploadedResources: files.length, driveResources: driveResources.length }), createdAt }).run();
   } catch (error) {
     await Promise.allSettled(objectKeys.map(key => env.FILES.delete(key)));
@@ -197,20 +209,6 @@ export async function POST(request: Request) {
     if (!theme) throw new Error('Theme was not persisted');
     await db.insert(songThemes).values({ songId, themeId: theme.id }).onConflictDoNothing().run();
   }
-}
-
-async function ensureEditor(user: { userId: string; email: string; displayName: string }) {
-  const db = getDb();
-  let record = await db.select().from(users).where(eq(users.id, user.userId)).get();
-  if (!record) {
-    const anyUser = await db.select({ id: users.id }).from(users).limit(1).get();
-    if (anyUser) return { ok: false, error: 'Tu cuenta todavía no tiene permiso para crear himnos.' };
-    const names = user.displayName.trim().split(/\s+/);
-    await db.insert(users).values({ id: user.userId, email: user.email, firstName: names[0] || 'Administrador', lastName: names.slice(1).join(' ') || 'IBGI', status: 'active', role: 'admin', createdAt: new Date(), lastLoginAt: new Date() }).run();
-    record = await db.select().from(users).where(eq(users.id, user.userId)).get();
-  }
-  const allowed = record?.status === 'active' && (record.role === 'admin' || record.role === 'leader');
-  return allowed ? { ok: true as const } : { ok: false as const, error: 'Tu rol no permite crear himnos.' };
 }
 
 function field(form: FormData, name: string, max: number, required = true) { const value = clean(String(form.get(name) ?? ''), max); return required && !value ? '' : value; }

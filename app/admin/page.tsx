@@ -1,22 +1,43 @@
-import { requireChatGPTUser, chatGPTSignOutPath } from '../chatgpt-auth';
+import { desc, sql } from 'drizzle-orm';
+import { redirect } from 'next/navigation';
+import { getDb } from '../../db';
+import { ensureCatalogSchema } from '../../db/ensure-schema';
+import { resources, songs, users } from '../../db/schema';
+import { chatGPTSignOutPath, requireChatGPTUser } from '../chatgpt-auth';
+import { getAccessContext } from '../permissions';
+import UserAdmin, { type ManagedUser } from './user-admin';
 
 export const dynamic = 'force-dynamic';
 
-const members = [
-  { name:'Pablo Martínez', email:'pablo@ibgi.cl', role:'Administrador', status:'Activo', last:'Ahora' },
-  { name:'Camila Rojas', email:'camila@ibgi.cl', role:'Líder de equipo', status:'Activo', last:'Hace 2 horas' },
-  { name:'Tomás Silva', email:'tomas@ibgi.cl', role:'Músico', status:'Activo', last:'Ayer' },
-  { name:'Sofía Contreras', email:'sofia@ibgi.cl', role:'Músico', status:'Invitado', last:'Sin ingreso' },
-];
+export default async function AdminPage() {
+  const user = await requireChatGPTUser('/admin');
+  const access = await getAccessContext();
+  if (!access.isAdmin) redirect('/?acceso=sin-permiso');
+  await ensureCatalogSchema();
+  const db = getDb();
+  const [memberRows, songCount, resourceCount] = await Promise.all([
+    db.select().from(users).orderBy(desc(users.createdAt)).all(),
+    db.select({ count: sql<number>`count(*)` }).from(songs).get(),
+    db.select({ count: sql<number>`count(*)` }).from(resources).get(),
+  ]);
+  const managedUsers: ManagedUser[] = memberRows.map(member => ({
+    id: member.id,
+    email: member.email,
+    firstName: member.firstName,
+    lastName: member.lastName,
+    role: member.role === 'leader' ? 'coordinator' : member.role === 'admin' || member.role === 'coordinator' || member.role === 'musician' ? member.role : 'musician',
+    status: member.status,
+    lastLoginAt: member.lastLoginAt?.toISOString() ?? null,
+  }));
+  const activeCount = managedUsers.filter(member => member.status === 'active').length;
+  const invitedCount = managedUsers.filter(member => member.status === 'invited').length;
 
-export default async function AdminPage(){
-  const user=await requireChatGPTUser('/admin');
   return <main className="admin-shell">
     <aside className="admin-rail"><a href="/" className="brand church-brand" aria-label="IBGI, volver a la biblioteca"><img src="/brand/ibgi.svg" alt="IBGI"/></a><nav><a className="active" href="/admin">Resumen</a><a href="#usuarios">Usuarios y roles</a><a href="#seguridad">Seguridad</a><a href="/">← Volver a la biblioteca</a></nav></aside>
-    <section className="admin-main"><header className="admin-header"><div><p className="eyebrow">ADMINISTRACIÓN</p><h1>Panel general</h1><p>Gestiona el acceso y la salud del repertorio.</p></div><div className="signed-user"><span>{user.displayName.slice(0,2).toUpperCase()}</span><div><b>{user.displayName}</b><small>Sesión protegida</small></div><a href={chatGPTSignOutPath('/')}>Salir</a></div></header>
-      <div className="stat-grid"><article><small>USUARIOS ACTIVOS</small><strong>18</strong><p>2 invitaciones pendientes</p></article><article><small>REPERTORIO</small><strong>42</strong><p>36 publicaciones visibles</p></article><article><small>ARCHIVOS</small><strong>164</strong><p>Partituras y pistas</p></article><article><small>ÚLTIMOS 30 DÍAS</small><strong>286</strong><p>Accesos verificados</p></article></div>
-      <section className="admin-card" id="usuarios"><div className="card-title"><div><p className="eyebrow">EQUIPO</p><h2>Usuarios y permisos</h2></div><button className="primary">＋ Invitar usuario</button></div><div className="user-table"><div className="user-row user-head"><span>USUARIO</span><span>ROL</span><span>ESTADO</span><span>ÚLTIMO ACCESO</span><span></span></div>{members.map(member=><div className="user-row" key={member.email}><span className="user-name"><i>{member.name.split(' ').map(n=>n[0]).slice(0,2).join('')}</i><span><b>{member.name}</b><small>{member.email}</small></span></span><span><button className="role-pill">{member.role}⌄</button></span><span><em className={member.status==='Invitado'?'pending':''}>● {member.status}</em></span><span>{member.last}</span><button className="more">•••</button></div>)}</div></section>
-      <section className="security-card" id="seguridad"><span>✓</span><div><h3>Protección activa</h3><p>Inicio de sesión administrado, permisos por rol, archivos privados y registro de acciones sensibles.</p></div><a href="#security">Ver controles</a></section>
+    <section className="admin-main"><header className="admin-header"><div><p className="eyebrow">ADMINISTRACIÓN</p><h1>Panel general</h1><p>Gestiona el acceso y la salud de Himnodia IBGI.</p></div><div className="signed-user"><span>{user.displayName.slice(0,2).toUpperCase()}</span><div><b>{user.displayName}</b><small>Administrador</small></div><a href={chatGPTSignOutPath('/')}>Salir</a></div></header>
+      <div className="stat-grid"><article><small>USUARIOS ACTIVOS</small><strong>{activeCount}</strong><p>{invitedCount} {invitedCount===1?'invitación pendiente':'invitaciones pendientes'}</p></article><article><small>REPERTORIO</small><strong>{songCount?.count??0}</strong><p>Himnos registrados</p></article><article><small>ARCHIVOS</small><strong>{resourceCount?.count??0}</strong><p>Recursos públicos y privados</p></article><article><small>MODELO DE ACCESO</small><strong>4</strong><p>Público, músicos, coordinación y administración</p></article></div>
+      <UserAdmin initialUsers={managedUsers} currentUserId={user.userId}/>
+      <section className="security-card" id="seguridad"><span>✓</span><div><h3>Protección activa</h3><p>Los permisos se validan en el servidor. Los recursos privados y las notas del director solo se entregan a integrantes autorizados.</p></div></section>
     </section>
-  </main>
+  </main>;
 }
