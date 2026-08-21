@@ -1,17 +1,26 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 type Upload = { id: string; file: File; label: string; kind: 'score' | 'chords' | 'audio' };
 
 const keys = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+const initialCatalogs={titles:['Santo, Santo, Santo','Castillo fuerte es nuestro Dios','Oh, criaturas del Señor','En Cristo solamente'],contributors:['Reginald Heber','Juan Bautista Cabrera','Martín Lutero','Federico Fliedner','Francisco de Asís','William H. Draper','Vicente Mendoza','Keith Getty','Stuart Townend','Equipo AVANCE'],themes:['Santidad de Dios','Trinidad','Adoración','Confianza','Soberanía de Dios','Perseverancia','Creación','Alabanza','Providencia','Evangelio','Cristología','Gracia']};
+
+function TagPicker({name,label,help,suggestions}:{name:string;label:string;help:string;suggestions:string[]}){
+  const [items,setItems]=useState<string[]>([]);const [draft,setDraft]=useState('');const listId=useId();
+  const add=()=>{const value=draft.trim().replace(/[,;]+$/,'');if(!value)return;setItems(current=>current.some(item=>item.localeCompare(value,'es',{sensitivity:'base'})===0)?current:[...current,value]);setDraft('');};
+  return <div className="field span-2"><span>{label}</span><div className="tag-editor">{items.map(item=><span className="tag-chip" key={item}>{item}<button type="button" onClick={()=>setItems(current=>current.filter(value=>value!==item))} aria-label={`Quitar ${item}`}>×</button></span>)}<div className="tag-entry"><input value={draft} list={listId} onChange={event=>setDraft(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'||event.key===','){event.preventDefault();add();}}} onBlur={()=>{if(draft.trim())add();}} placeholder={items.length?'Añadir otro…':'Escribe o selecciona…'}/><button type="button" onMouseDown={event=>event.preventDefault()} onClick={add}>Añadir</button></div></div><datalist id={listId}>{suggestions.filter(suggestion=>!items.some(item=>item.localeCompare(suggestion,'es',{sensitivity:'base'})===0)).map(suggestion=><option value={suggestion} key={suggestion}/>)}</datalist><input type="hidden" name={name} value={items.join(', ')}/><small>{help}</small></div>;
+}
 
 export default function HymnForm({ userName }: { userName: string }) {
   const [uploads,setUploads]=useState<Upload[]>([]);
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState('');
+  const [catalogs,setCatalogs]=useState(initialCatalogs);
   const formRef=useRef<HTMLFormElement>(null);
   const resourceSummary=useMemo(()=>uploads.length ? `${uploads.length} de 8 recursos preparados` : 'Puedes continuar sin archivos y añadirlos después.',[uploads.length]);
+  useEffect(()=>{fetch('/api/songs',{headers:{Accept:'application/json'}}).then(response=>response.ok?response.json():Promise.reject()).then(payload=>{const data=payload as {catalogs?:typeof initialCatalogs};if(data.catalogs)setCatalogs(data.catalogs);}).catch(()=>{});},[]);
 
   const addFiles=(files:FileList|null)=>{
     if(!files)return;
@@ -47,29 +56,29 @@ export default function HymnForm({ userName }: { userName: string }) {
     <div className="composer-layout">
       <aside className="composer-guide"><a href="/" className="back-link">← Volver a la biblioteca</a><p className="eyebrow">NUEVO REGISTRO</p><h1>Añadir himno</h1><p>Completa la ficha una sola vez. Al publicarla aparecerá inmediatamente en la Himnodia IBGI.</p><nav aria-label="Secciones del formulario"><a href="#identidad"><span>1</span>Identidad</a><a href="#musica"><span>2</span>Música y teología</a><a href="#contenido"><span>3</span>Letra e historia</a><a href="#recursos"><span>4</span>Recursos</a></nav><div className="security-note"><b>Publicación protegida</b><p>Los datos se validan antes de guardarse y los archivos permanecen dentro del repositorio privado.</p></div></aside>
       <section className="composer-main">
-        <div className="composer-title"><div><p className="eyebrow">HIMNODIA IBGI</p><h2>Ficha del himno</h2><p>Los campos marcados con * son obligatorios.</p></div><span className="draft-pill">Borrador sin guardar</span></div>
+        <div className="composer-title"><div><p className="eyebrow">HIMNODIA IBGI</p><h2>Ficha del himno</h2><p>Solo el nombre del himno es obligatorio. Completa el resto cuando la información esté disponible.</p></div><span className="draft-pill">Borrador sin guardar</span></div>
         {error&&<div className="form-alert" role="alert"><b>No pudimos completar la publicación</b><span>{error}</span></div>}
         <form ref={formRef} onSubmit={submit} className="hymn-form">
           <section className="form-section" id="identidad"><div className="section-heading"><span>01</span><div><h3>Identidad del himno</h3><p>Información bibliográfica que permite encontrarlo y relacionarlo con otros autores.</p></div></div><div className="form-grid">
-            <label className="field span-2"><span>Título en español *</span><input name="title" required maxLength={160} autoFocus placeholder="Ej. Grande es tu fidelidad"/></label>
+            <label className="field span-2"><span>Nombre del himno *</span><input name="title" required maxLength={160} autoFocus list="existing-hymn-titles" placeholder="Ej. Grande es tu fidelidad"/><datalist id="existing-hymn-titles">{catalogs.titles.map(title=><option value={title} key={title}/>)}</datalist><small>Busca primero en la lista. No se permitirá publicar un nombre duplicado.</small></label>
             <label className="field span-2"><span>Título original</span><input name="originalTitle" maxLength={180} placeholder="Ej. Great Is Thy Faithfulness"/></label>
-            <label className="field span-2"><span>Autoría *</span><input name="authors" required maxLength={500} placeholder="Separa varios autores con comas"/><small>Los autores se guardarán como filtros reutilizables.</small></label>
-            <label className="field"><span>Traducción</span><input name="translator" maxLength={160} placeholder="Nombre del traductor o equipo"/></label>
-            <label className="field"><span>Año *</span><input name="year" type="number" required min="500" max={new Date().getFullYear()+1} placeholder="1826"/></label>
-            <label className="field"><span>Tipo *</span><select name="category" required defaultValue="hymn"><option value="hymn">Himno</option><option value="praise">Alabanza</option></select></label>
-            <label className="field"><span>Participación *</span><select name="instrumentation" required defaultValue="Músicos"><option>Músicos</option><option>Instrumentistas</option><option>Voces + piano</option></select></label>
+            <TagPicker name="authors" label="Autoría" help="Puedes añadir varios autores. Las sugerencias evitan crear nombres duplicados." suggestions={catalogs.contributors}/>
+            <label className="field"><span>Traducción</span><input name="translator" maxLength={160} list="existing-contributors" placeholder="Nombre del traductor o equipo"/><datalist id="existing-contributors">{catalogs.contributors.map(name=><option value={name} key={name}/>)}</datalist></label>
+            <label className="field"><span>Año</span><input name="year" type="number" min="500" max={new Date().getFullYear()+1} placeholder="1826"/></label>
+            <label className="field"><span>Tipo</span><select name="category" defaultValue="hymn"><option value="hymn">Himno</option><option value="praise">Alabanza</option></select></label>
+            <label className="field"><span>Participación</span><select name="instrumentation" defaultValue=""><option value="">Sin especificar</option><option>Músicos</option><option>Instrumentistas</option><option>Voces + piano</option></select></label>
           </div></section>
 
           <section className="form-section" id="musica"><div className="section-heading"><span>02</span><div><h3>Música y teología</h3><p>Datos prácticos para el ensayo y criterios que conectan el repertorio.</p></div></div><div className="form-grid">
-            <label className="field"><span>Tonalidad *</span><select name="musicalKey" required defaultValue="D">{keys.map(key=><option key={key}>{key}</option>)}</select></label>
-            <label className="field"><span>Tempo (BPM) *</span><input name="bpm" type="number" required min="30" max="260" defaultValue="72"/></label>
-            <label className="field span-2"><span>Referencia bíblica *</span><input name="scripture" required maxLength={180} placeholder="Ej. Apocalipsis 4:8"/></label>
-            <label className="field span-2"><span>Temáticas *</span><input name="themes" required maxLength={500} placeholder="Ej. Santidad de Dios, Trinidad, Adoración"/><small>Separa las temáticas con comas. Cada una quedará disponible como filtro.</small></label>
+            <label className="field"><span>Tonalidad</span><select name="musicalKey" defaultValue=""><option value="">Sin especificar</option>{keys.map(key=><option key={key}>{key}</option>)}</select></label>
+            <label className="field"><span>Tempo (BPM)</span><input name="bpm" type="number" min="30" max="260" placeholder="72"/></label>
+            <label className="field span-2"><span>Referencia bíblica</span><input name="scripture" maxLength={180} placeholder="Ej. Apocalipsis 4:8"/></label>
+            <TagPicker name="themes" label="Temáticas" help="Selecciona temáticas existentes o crea una nueva solamente cuando sea necesario." suggestions={catalogs.themes}/>
           </div></section>
 
           <section className="form-section" id="contenido"><div className="section-heading"><span>03</span><div><h3>Letra e historia</h3><p>Conserva saltos de línea y estrofas para que la lectura congregacional sea clara.</p></div></div><div className="form-grid">
-            <label className="field span-2"><span>Letra completa *</span><textarea name="lyrics" required maxLength={20000} rows={12} placeholder={'ESTROFA 1\nEscribe aquí la letra…\n\nCORO\nEscribe aquí el coro…'}/><small>Puedes incluir títulos como ESTROFA, CORO o PUENTE.</small></label>
-            <label className="field span-2"><span>Historicidad del himno *</span><textarea name="history" required maxLength={12000} rows={7} placeholder="Origen, contexto, primera publicación y valor para la adoración congregacional…"/></label>
+            <label className="field span-2"><span>Letra completa</span><textarea name="lyrics" maxLength={20000} rows={12} placeholder={'ESTROFA 1\nEscribe aquí la letra…\n\nCORO\nEscribe aquí el coro…'}/><small>Puedes incluir títulos como ESTROFA, CORO o PUENTE.</small></label>
+            <label className="field span-2"><span>Historicidad del himno</span><textarea name="history" maxLength={12000} rows={7} placeholder="Origen, contexto, primera publicación y valor para la adoración congregacional…"/></label>
           </div></section>
 
           <section className="form-section" id="recursos"><div className="section-heading"><span>04</span><div><h3>Recursos y referencia</h3><p>Sube partituras y audios con un nombre que el equipo reconozca rápidamente.</p></div></div><div className="form-grid">
