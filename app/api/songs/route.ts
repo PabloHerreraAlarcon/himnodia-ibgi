@@ -64,8 +64,9 @@ export async function GET() {
       resources: files.filter(file => file.kind !== 'video').map(file => ({
         label: file.label,
         kind: file.kind === 'audio' ? 'AUDIO' : 'PDF',
-        meta: file.kind === 'audio' ? 'Audio subido' : file.kind === 'chords' ? 'Cifrado o acordes' : 'Partitura PDF',
+        meta: file.externalUrl ? (file.kind === 'audio' ? 'Audio en Google Drive' : 'Archivo en Google Drive') : file.kind === 'audio' ? 'Audio subido' : file.kind === 'chords' ? 'Cifrado o acordes' : 'Partitura PDF',
         url: file.objectKey ? `/api/resources/${file.id}` : file.externalUrl,
+        external: Boolean(file.externalUrl && !file.objectKey),
       })),
     };
   }));
