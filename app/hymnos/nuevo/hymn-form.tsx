@@ -1,0 +1,87 @@
+'use client';
+
+import { useMemo, useRef, useState } from 'react';
+
+type Upload = { id: string; file: File; label: string; kind: 'score' | 'chords' | 'audio' };
+
+const keys = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+
+export default function HymnForm({ userName }: { userName: string }) {
+  const [uploads,setUploads]=useState<Upload[]>([]);
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState('');
+  const formRef=useRef<HTMLFormElement>(null);
+  const resourceSummary=useMemo(()=>uploads.length ? `${uploads.length} de 8 recursos preparados` : 'Puedes continuar sin archivos y añadirlos después.',[uploads.length]);
+
+  const addFiles=(files:FileList|null)=>{
+    if(!files)return;
+    setError('');
+    const available=Math.max(0,8-uploads.length);
+    const next=Array.from(files).slice(0,available).map(file=>({id:crypto.randomUUID(),file,label:file.name.replace(/\.[^.]+$/,''),kind:file.type.startsWith('audio/')?'audio' as const:'score' as const}));
+    setUploads(current=>[...current,...next]);
+    if(files.length>available)setError('El máximo es de 8 recursos por himno.');
+  };
+
+  const updateUpload=(id:string,patch:Partial<Pick<Upload,'label'|'kind'>>)=>setUploads(current=>current.map(upload=>upload.id===id?{...upload,...patch}:upload));
+
+  const submit=async(event:React.FormEvent<HTMLFormElement>)=>{
+    event.preventDefault(); setError('');
+    const form=event.currentTarget;
+    if(!form.reportValidity())return;
+    setSaving(true);
+    try{
+      const data=new FormData(form);
+      data.delete('files');
+      uploads.forEach(upload=>data.append('files',upload.file,upload.file.name));
+      data.set('resourceMeta',JSON.stringify(uploads.map(({label,kind})=>({label:label.trim(),kind}))));
+      const response=await fetch('/api/songs',{method:'POST',body:data,headers:{Accept:'application/json'}});
+      const result=await response.json().catch(()=>({error:'Respuesta inesperada del servidor.'})) as {error?:string;id?:string};
+      if(!response.ok)throw new Error(result.error||'No pudimos publicar el himno.');
+      if(!result.id)throw new Error('El himno se guardó sin un identificador válido.');
+      window.location.assign(`/?song=${encodeURIComponent(result.id)}#biblioteca`);
+    }catch(reason){setError(reason instanceof Error?reason.message:'No pudimos publicar el himno.');setSaving(false);window.scrollTo({top:0,behavior:'smooth'});}
+  };
+
+  return <main className="composer-shell">
+    <header className="composer-header"><a href="/" className="composer-brand" aria-label="Volver a Himnodia IBGI"><img src="/brand/ibgi.svg" alt="IBGI"/></a><div className="composer-account"><span>Creando como</span><b>{userName}</b></div></header>
+    <div className="composer-layout">
+      <aside className="composer-guide"><a href="/" className="back-link">← Volver a la biblioteca</a><p className="eyebrow">NUEVO REGISTRO</p><h1>Añadir himno</h1><p>Completa la ficha una sola vez. Al publicarla aparecerá inmediatamente en la Himnodia IBGI.</p><nav aria-label="Secciones del formulario"><a href="#identidad"><span>1</span>Identidad</a><a href="#musica"><span>2</span>Música y teología</a><a href="#contenido"><span>3</span>Letra e historia</a><a href="#recursos"><span>4</span>Recursos</a></nav><div className="security-note"><b>Publicación protegida</b><p>Los datos se validan antes de guardarse y los archivos permanecen dentro del repositorio privado.</p></div></aside>
+      <section className="composer-main">
+        <div className="composer-title"><div><p className="eyebrow">HIMNODIA IBGI</p><h2>Ficha del himno</h2><p>Los campos marcados con * son obligatorios.</p></div><span className="draft-pill">Borrador sin guardar</span></div>
+        {error&&<div className="form-alert" role="alert"><b>No pudimos completar la publicación</b><span>{error}</span></div>}
+        <form ref={formRef} onSubmit={submit} className="hymn-form">
+          <section className="form-section" id="identidad"><div className="section-heading"><span>01</span><div><h3>Identidad del himno</h3><p>Información bibliográfica que permite encontrarlo y relacionarlo con otros autores.</p></div></div><div className="form-grid">
+            <label className="field span-2"><span>Título en español *</span><input name="title" required maxLength={160} autoFocus placeholder="Ej. Grande es tu fidelidad"/></label>
+            <label className="field span-2"><span>Título original</span><input name="originalTitle" maxLength={180} placeholder="Ej. Great Is Thy Faithfulness"/></label>
+            <label className="field span-2"><span>Autoría *</span><input name="authors" required maxLength={500} placeholder="Separa varios autores con comas"/><small>Los autores se guardarán como filtros reutilizables.</small></label>
+            <label className="field"><span>Traducción</span><input name="translator" maxLength={160} placeholder="Nombre del traductor o equipo"/></label>
+            <label className="field"><span>Año *</span><input name="year" type="number" required min="500" max={new Date().getFullYear()+1} placeholder="1826"/></label>
+            <label className="field"><span>Tipo *</span><select name="category" required defaultValue="hymn"><option value="hymn">Himno</option><option value="praise">Alabanza</option></select></label>
+            <label className="field"><span>Participación *</span><select name="instrumentation" required defaultValue="Músicos"><option>Músicos</option><option>Instrumentistas</option><option>Voces + piano</option></select></label>
+          </div></section>
+
+          <section className="form-section" id="musica"><div className="section-heading"><span>02</span><div><h3>Música y teología</h3><p>Datos prácticos para el ensayo y criterios que conectan el repertorio.</p></div></div><div className="form-grid">
+            <label className="field"><span>Tonalidad *</span><select name="musicalKey" required defaultValue="D">{keys.map(key=><option key={key}>{key}</option>)}</select></label>
+            <label className="field"><span>Tempo (BPM) *</span><input name="bpm" type="number" required min="30" max="260" defaultValue="72"/></label>
+            <label className="field span-2"><span>Referencia bíblica *</span><input name="scripture" required maxLength={180} placeholder="Ej. Apocalipsis 4:8"/></label>
+            <label className="field span-2"><span>Temáticas *</span><input name="themes" required maxLength={500} placeholder="Ej. Santidad de Dios, Trinidad, Adoración"/><small>Separa las temáticas con comas. Cada una quedará disponible como filtro.</small></label>
+          </div></section>
+
+          <section className="form-section" id="contenido"><div className="section-heading"><span>03</span><div><h3>Letra e historia</h3><p>Conserva saltos de línea y estrofas para que la lectura congregacional sea clara.</p></div></div><div className="form-grid">
+            <label className="field span-2"><span>Letra completa *</span><textarea name="lyrics" required maxLength={20000} rows={12} placeholder={'ESTROFA 1\nEscribe aquí la letra…\n\nCORO\nEscribe aquí el coro…'}/><small>Puedes incluir títulos como ESTROFA, CORO o PUENTE.</small></label>
+            <label className="field span-2"><span>Historicidad del himno *</span><textarea name="history" required maxLength={12000} rows={7} placeholder="Origen, contexto, primera publicación y valor para la adoración congregacional…"/></label>
+          </div></section>
+
+          <section className="form-section" id="recursos"><div className="section-heading"><span>04</span><div><h3>Recursos y referencia</h3><p>Sube partituras y audios con un nombre que el equipo reconozca rápidamente.</p></div></div><div className="form-grid">
+            <label className="field span-2"><span>Referencia en YouTube</span><input name="youtubeUrl" type="url" inputMode="url" maxLength={500} placeholder="https://www.youtube.com/watch?v=…"/><small>Solo se aceptan enlaces HTTPS de YouTube.</small></label>
+            <div className="upload-area span-2"><div><b>Añadir partituras o demos</b><p>PDF hasta 15 MB; MP3, M4A, WAV u OGG hasta 50 MB.</p></div><label className="upload-button">＋ Seleccionar archivos<input name="files" type="file" multiple accept="application/pdf,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg" onChange={event=>{addFiles(event.target.files);event.target.value='';}}/></label></div>
+            {uploads.length>0&&<div className="upload-list span-2">{uploads.map(upload=><article key={upload.id}><span className={`file-kind ${upload.kind==='audio'?'audio':''}`}>{upload.kind==='audio'?'▶':'PDF'}</span><label><span>Nombre visible</span><input value={upload.label} maxLength={120} required onChange={event=>updateUpload(upload.id,{label:event.target.value})}/></label><label><span>Tipo</span><select value={upload.kind} onChange={event=>updateUpload(upload.id,{kind:event.target.value as Upload['kind']})}><option value="score">Partitura</option><option value="chords">Cifrado / acordes</option><option value="audio">Audio</option></select></label><button type="button" onClick={()=>setUploads(current=>current.filter(item=>item.id!==upload.id))} aria-label={`Quitar ${upload.label}`}>×</button></article>)}</div>}
+            <p className="resource-summary span-2">{resourceSummary}</p>
+          </div></section>
+
+          <footer className="form-actions"><a href="/" className="secondary">Cancelar</a><div><small>Se publicará en la biblioteca para todo usuario autorizado.</small><button className="primary" type="submit" disabled={saving}>{saving?'Publicando…':'Publicar himno'}</button></div></footer>
+        </form>
+      </section>
+    </div>
+  </main>;
+}
