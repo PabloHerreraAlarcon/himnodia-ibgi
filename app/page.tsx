@@ -32,6 +32,16 @@ const seedSongs: Song[] = [
 
 const Icon = ({ children }: { children: React.ReactNode }) => <span className="icon" aria-hidden="true">{children}</span>;
 const structureLabel = /^(?:VERSO|ESTROFA|CORO|PUENTE|PRE[- ]?CORO|INTRO|INTERLUDIO|FINAL|CODA)(?:\s+\d+)?(?:\s*\([^)]*\))?$/i;
+const drivePreviewUrl = (url?: string | null) => {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname !== 'drive.google.com') return null;
+    const pathMatch = parsed.pathname.match(/\/file\/d\/([^/]+)/);
+    const id = pathMatch?.[1] ?? parsed.searchParams.get('id');
+    return id ? `https://drive.google.com/file/d/${encodeURIComponent(id)}/preview` : null;
+  } catch { return null; }
+};
 
 export default function Home() {
   const [songs,setSongs]=useState<Song[]>(seedSongs);
@@ -40,6 +50,7 @@ export default function Home() {
   const [selectedId,setSelectedId]=useState('seed-1');
   const [tab,setTab]=useState<'letra'|'historia'|'recursos'>('letra');
   const [playing,setPlaying]=useState<string|null>(null);
+  const [previewResource,setPreviewResource]=useState<Resource|null>(null);
   const audioRef=useRef<HTMLAudioElement|null>(null);
   useEffect(()=>{let active=true;fetch('/api/songs',{headers:{Accept:'application/json'}}).then(response=>response.ok?response.json():Promise.reject()).then(payload=>{const data=payload as {songs?:Song[]};if(!active||!Array.isArray(data.songs))return;const remote=data.songs;setSongs([...seedSongs,...remote]);const requested=new URLSearchParams(window.location.search).get('song');if(requested&&remote.some(song=>song.id===requested)){setSelectedId(requested);setTab('letra');}}).catch(()=>{});return()=>{active=false;audioRef.current?.pause();};},[]);
   const filtered=useMemo(()=>{const q=query.toLocaleLowerCase('es');return songs.filter(s=>(categoryFilter==='all'||s.category===categoryFilter)&&`${s.title} ${s.originalTitle} ${s.authors.join(' ')} ${s.themes.join(' ')} ${s.musicians}`.toLocaleLowerCase('es').includes(q));},[categoryFilter,query,songs]);
@@ -47,6 +58,7 @@ export default function Home() {
 
   const filterBy=(value:string)=>{setQuery(value);document.querySelector('.library-panel')?.scrollIntoView({behavior:'smooth',block:'start'});};
   const playResource=(resource:Resource)=>{if(playing===resource.label){audioRef.current?.pause();setPlaying(null);return;}audioRef.current?.pause();if(resource.url){const audio=new Audio(resource.url);audioRef.current=audio;audio.onended=()=>setPlaying(null);audio.play().then(()=>setPlaying(resource.label)).catch(()=>setPlaying(null));}else setPlaying(resource.label);};
+  useEffect(()=>{if(!previewResource)return;const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setPreviewResource(null);};document.body.style.overflow='hidden';window.addEventListener('keydown',close);return()=>{document.body.style.overflow='';window.removeEventListener('keydown',close);};},[previewResource]);
 
   return <main className="app-shell">
     <aside className="sidebar">
@@ -71,11 +83,12 @@ export default function Home() {
           <div className="tabs" role="tablist"><button role="tab" aria-selected={tab==='letra'} onClick={()=>setTab('letra')} className={tab==='letra'?'active':''}>Letra</button><button role="tab" aria-selected={tab==='historia'} onClick={()=>setTab('historia')} className={tab==='historia'?'active':''}>Historia</button><button role="tab" aria-selected={tab==='recursos'} onClick={()=>setTab('recursos')} className={tab==='recursos'?'active':''}>Recursos <span>{selected.resources.length+(selected.youtubeUrl?1:0)}</span></button></div>
           {tab==='letra'&&<div className="lyrics">{selected.lyric.length?selected.lyric.map((line,index)=>structureLabel.test(line.trim())?<small className="section-label" key={`${line}-${index}`}>{line}</small>:<p key={`${line}-${index}`}>{line}</p>):<p className="pending-copy">-</p>}</div>}
           {tab==='historia'&&<article className="history"><p className="eyebrow">HISTORICIDAD DEL HIMNO</p><h3>Origen y uso congregacional</h3><p>{selected.history||'-'}</p><dl><div><dt>Texto original</dt><dd>{selected.authors.join(', ')||'-'}</dd></div><div><dt>Traducción utilizada</dt><dd>{selected.translator||'-'}</dd></div><div><dt>Primera publicación</dt><dd>{selected.year??'-'}</dd></div></dl></article>}
-          {tab==='recursos'&&<div className="resource-list">{selected.resources.map(r=>r.url&&(r.kind==='PDF'||r.external)?<a key={r.label} className="resource" href={r.url} target="_blank" rel="noreferrer"><span className={`file-kind ${r.kind==='AUDIO'?'audio':''}`}>{r.kind==='AUDIO'?'▶':'PDF'}</span><span><b>{r.label}</b><small>{r.meta}</small></span><span className="download">↗</span></a>:<button key={r.label} className="resource" onClick={()=>r.kind==='AUDIO'&&playResource(r)}><span className={`file-kind ${r.kind==='AUDIO'?'audio':''}`}>{r.kind==='AUDIO'?(playing===r.label?'Ⅱ':'▶'):'PDF'}</span><span><b>{r.label}</b><small>{r.meta}</small></span><span className="download">{r.kind==='PDF'?'↓':'···'}</span></button>)}{selected.youtubeUrl&&<a className="resource youtube-row" href={selected.youtubeUrl} target="_blank" rel="noreferrer" aria-label="Ver referencia en YouTube, abre en otra pestaña"><span className="file-kind youtube-kind">▶</span><span><b>Ver referencia en YouTube</b><small>Video de referencia · YouTube</small></span><span className="download">↗</span></a>}{!selected.resources.length&&!selected.youtubeUrl&&<p className="empty-resource">Todavía no hay recursos cargados para este himno.</p>}</div>}
+          {tab==='recursos'&&<div className="resource-list">{selected.resources.map(r=>r.external?<button key={r.label} className="resource" onClick={()=>setPreviewResource(r)} aria-label={`Ver ${r.label} dentro de AVANCE`}><span className={`file-kind ${r.kind==='AUDIO'?'audio':''}`}>{r.kind==='AUDIO'?'▶':'PDF'}</span><span><b>{r.label}</b><small>{r.meta}</small></span><span className="resource-view">Ver</span></button>:r.kind==='PDF'&&r.url?<a key={r.label} className="resource" href={r.url} target="_blank" rel="noreferrer"><span className="file-kind">PDF</span><span><b>{r.label}</b><small>{r.meta}</small></span><span className="download">↗</span></a>:<button key={r.label} className="resource" onClick={()=>r.kind==='AUDIO'&&playResource(r)}><span className={`file-kind ${r.kind==='AUDIO'?'audio':''}`}>{r.kind==='AUDIO'?(playing===r.label?'Ⅱ':'▶'):'PDF'}</span><span><b>{r.label}</b><small>{r.meta}</small></span><span className="download">{r.kind==='PDF'?'↓':'···'}</span></button>)}{selected.youtubeUrl&&<a className="resource youtube-row" href={selected.youtubeUrl} target="_blank" rel="noreferrer" aria-label="Ver referencia en YouTube, abre en otra pestaña"><span className="file-kind youtube-kind">▶</span><span><b>Ver referencia en YouTube</b><small>Video de referencia · YouTube</small></span><span className="download">↗</span></a>}{!selected.resources.length&&!selected.youtubeUrl&&<p className="empty-resource">Todavía no hay recursos cargados para este himno.</p>}</div>}
           <div className="detail-actions"><button className="secondary">Vista de ensayo</button><button className="primary">Preparar alabanza</button></div>
         </aside>
       </div>
     </section>
+    {previewResource&&<div className="drive-viewer-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setPreviewResource(null);}}><section className="drive-viewer" role="dialog" aria-modal="true" aria-labelledby="drive-viewer-title"><header><div><span>{previewResource.kind==='AUDIO'?'AUDIO · GOOGLE DRIVE':'PDF · GOOGLE DRIVE'}</span><h2 id="drive-viewer-title">{previewResource.label}</h2></div><button type="button" onClick={()=>setPreviewResource(null)} aria-label="Cerrar visor">×</button></header><div className="drive-viewer-frame">{drivePreviewUrl(previewResource.url)?<iframe src={drivePreviewUrl(previewResource.url)!} title={`Vista previa de ${previewResource.label}`} allow="autoplay"/>:<div className="drive-viewer-fallback"><b>No pudimos generar la vista integrada.</b><p>El archivo sigue disponible de forma segura en Google Drive.</p></div>}</div><footer><span>El archivo se reproduce desde Google Drive y no se copia a AVANCE.</span><div><button type="button" className="secondary" onClick={()=>setPreviewResource(null)}>Cerrar</button>{previewResource.url&&<a className="primary" href={previewResource.url} target="_blank" rel="noreferrer">Abrir en Drive ↗</a>}</div></footer></section></div>}
     <nav className="mobile-nav" aria-label="Navegación móvil"><a className="active" href="#biblioteca"><span>⌂</span>Biblioteca</a><a href="#colecciones"><span>◇</span>Colecciones</a><a href="#favoritos"><span>♡</span>Favoritos</a><a href="/admin"><span>◎</span>Admin</a></nav>
   </main>;
 }
