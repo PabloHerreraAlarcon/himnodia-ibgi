@@ -42,12 +42,12 @@ export default function Home() {
 
   return <main className="app-shell">
     <aside className="sidebar">
-      <a href="#biblioteca" className="brand church-brand" aria-label="IBGI, inicio"><img src="/brand/ibgi.svg" alt="IBGI" /></a>
+      <a href="#biblioteca" className="brand church-brand" aria-label="IBGI, Adoración congregacional, inicio"><img src="/brand/ibgi.svg" alt="IBGI" /><small>Adoración congregacional</small></a>
       <nav className="nav" aria-label="Navegación principal"><a className="active" href="#biblioteca"><Icon>⌂</Icon> Biblioteca</a><a href="#colecciones"><Icon>◇</Icon> Colecciones</a><a href="#favoritos"><Icon>♡</Icon> Favoritos</a><span className="nav-label">ADMINISTRACIÓN</span><a href="/admin"><Icon>◎</Icon> Panel general</a><a href="/admin#usuarios"><Icon>♙</Icon> Usuarios y roles</a></nav>
       <div className="profile-card"><span className="avatar">PM</span><span><b>Pablo Martínez</b><small>Administrador</small></span><button aria-label="Opciones de cuenta">•••</button></div>
     </aside>
     <section className="workspace" id="biblioteca">
-      <header className="topbar"><div><p className="eyebrow">REPERTORIO</p><h1>Biblioteca congregacional</h1></div><div className="top-actions"><button className="primary">＋ Añadir himno</button></div></header>
+      <header className="topbar"><div><p className="eyebrow">REPERTORIO</p><h1>Himnodia IBGI</h1></div><div className="top-actions"><button className="primary">＋ Añadir himno</button></div></header>
       <div className="content-grid fixed-grid">
         <section className="library-panel" aria-label="Listado de repertorio">
           <div className="library-search"><label className="search"><span>⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar himno, autor, tema o músicos…" aria-label="Buscar repertorio"/><kbd>⌘ K</kbd></label></div>
