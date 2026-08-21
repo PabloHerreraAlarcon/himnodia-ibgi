@@ -1,5 +1,5 @@
 -- Drive remains the source for manually linked documents. These links are
--- intentionally independent from AVANCE's private upload storage.
+-- intentionally independent from Himnodia IBGI's private upload storage.
 UPDATE `resources`
 SET `object_key` = NULL,
     `external_url` = 'https://drive.google.com/file/d/1z8EfUL5chrhqudwzFoKTlEsW-jb7ONQM/view'

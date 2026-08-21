@@ -18,7 +18,7 @@ const PARTICIPATION = new Set(['Músicos', 'Instrumentistas', 'Voces + piano']);
 const CATEGORIES = new Set(['hymn', 'worship', 'exaltation']);
 const RESOURCE_KINDS = new Set(['score', 'chords', 'audio']);
 const SEED_TITLES = ['Santo, Santo, Santo', 'Castillo fuerte es nuestro Dios', 'Oh, criaturas del Señor', 'En Cristo solamente'];
-const SEED_CONTRIBUTORS = ['Reginald Heber', 'Juan Bautista Cabrera', 'Martín Lutero', 'Federico Fliedner', 'Francisco de Asís', 'William H. Draper', 'Vicente Mendoza', 'Keith Getty', 'Stuart Townend', 'Equipo AVANCE'];
+const SEED_CONTRIBUTORS = ['Reginald Heber', 'Juan Bautista Cabrera', 'Martín Lutero', 'Federico Fliedner', 'Francisco de Asís', 'William H. Draper', 'Vicente Mendoza', 'Keith Getty', 'Stuart Townend', 'Equipo Himnodia IBGI'];
 const SEED_THEMES = ['Santidad de Dios', 'Trinidad', 'Adoración', 'Confianza', 'Soberanía de Dios', 'Perseverancia', 'Creación', 'Alabanza', 'Providencia', 'Evangelio', 'Cristología', 'Gracia'];
 
 type UploadMeta = { label: string; kind: 'score' | 'chords' | 'audio' };

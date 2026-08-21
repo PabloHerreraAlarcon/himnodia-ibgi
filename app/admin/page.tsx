@@ -3,10 +3,10 @@ import { requireChatGPTUser, chatGPTSignOutPath } from '../chatgpt-auth';
 export const dynamic = 'force-dynamic';
 
 const members = [
-  { name:'Pablo Martínez', email:'pablo@avance.cl', role:'Administrador', status:'Activo', last:'Ahora' },
-  { name:'Camila Rojas', email:'camila@avance.cl', role:'Líder de equipo', status:'Activo', last:'Hace 2 horas' },
-  { name:'Tomás Silva', email:'tomas@avance.cl', role:'Músico', status:'Activo', last:'Ayer' },
-  { name:'Sofía Contreras', email:'sofia@avance.cl', role:'Músico', status:'Invitado', last:'Sin ingreso' },
+  { name:'Pablo Martínez', email:'pablo@ibgi.cl', role:'Administrador', status:'Activo', last:'Ahora' },
+  { name:'Camila Rojas', email:'camila@ibgi.cl', role:'Líder de equipo', status:'Activo', last:'Hace 2 horas' },
+  { name:'Tomás Silva', email:'tomas@ibgi.cl', role:'Músico', status:'Activo', last:'Ayer' },
+  { name:'Sofía Contreras', email:'sofia@ibgi.cl', role:'Músico', status:'Invitado', last:'Sin ingreso' },
 ];
 
 export default async function AdminPage(){

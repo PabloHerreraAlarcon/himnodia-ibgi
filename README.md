@@ -1,4 +1,4 @@
-# AVANCE
+# Himnodia IBGI
 
 Sistema mobile-first para gestionar repertorio de adoración congregacional, letras, partituras, pistas de ensayo, enlaces de YouTube y permisos de equipo.
 
@@ -7,12 +7,12 @@ Sistema mobile-first para gestionar repertorio de adoración congregacional, let
 - React 19 + TypeScript y renderizado compatible con Cloudflare Workers.
 - D1/SQLite para usuarios, roles, repertorio y auditoría.
 - R2 para partituras y demos de audio.
-- Inicio de sesión administrado; AVANCE no almacena contraseñas.
+- Inicio de sesión administrado; Himnodia IBGI no almacena contraseñas.
 - Arquitectura headless: la interfaz puede consumir en el futuro WordPress REST API o GraphQL sin rehacer la experiencia visual.
 
 ## Integración futura con WordPress
 
-La opción recomendada es mantener AVANCE como aplicación independiente y usar WordPress como CMS headless mediante un plugin propio. El plugin expondrá tipos `song` y `resource`, validará capacidades de WordPress y emitirá URLs firmadas para archivos privados. Insertar toda la aplicación dentro del tema de WordPress no es recomendable porque acopla seguridad, despliegue y UX al ciclo del tema.
+La opción recomendada es mantener Himnodia IBGI como aplicación independiente y usar WordPress como CMS headless mediante un plugin propio. El plugin expondrá tipos `song` y `resource`, validará capacidades de WordPress y emitirá URLs firmadas para archivos privados. Insertar toda la aplicación dentro del tema de WordPress no es recomendable porque acopla seguridad, despliegue y UX al ciclo del tema.
 
 ## Seguridad
 
