@@ -32,16 +32,17 @@ const seedSongs: Song[] = [
 
 const Icon = ({ children }: { children: React.ReactNode }) => <span className="icon" aria-hidden="true">{children}</span>;
 const structureLabel = /^(?:VERSO|ESTROFA|CORO|PUENTE|PRE[- ]?CORO|INTRO|INTERLUDIO|FINAL|CODA)(?:\s+\d+)?(?:\s*\([^)]*\))?$/i;
-const drivePreviewUrl = (url?: string | null) => {
+const driveFileId = (url?: string | null) => {
   if (!url) return null;
   try {
     const parsed = new URL(url);
     if (parsed.hostname !== 'drive.google.com') return null;
     const pathMatch = parsed.pathname.match(/\/file\/d\/([^/]+)/);
-    const id = pathMatch?.[1] ?? parsed.searchParams.get('id');
-    return id ? `https://drive.google.com/file/d/${encodeURIComponent(id)}/preview` : null;
+    return pathMatch?.[1] ?? parsed.searchParams.get('id');
   } catch { return null; }
 };
+const drivePreviewUrl = (url?: string | null) => { const id=driveFileId(url); return id?`https://drive.google.com/file/d/${encodeURIComponent(id)}/preview`:null; };
+const driveDownloadUrl = (url?: string | null) => { const id=driveFileId(url); return id?`https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`:null; };
 
 export default function Home() {
   const [songs,setSongs]=useState<Song[]>(seedSongs);
@@ -88,7 +89,7 @@ export default function Home() {
         </aside>
       </div>
     </section>
-    {previewResource&&<div className="drive-viewer-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setPreviewResource(null);}}><section className="drive-viewer" role="dialog" aria-modal="true" aria-labelledby="drive-viewer-title"><header><div><span>{previewResource.kind==='AUDIO'?'AUDIO · GOOGLE DRIVE':'PDF · GOOGLE DRIVE'}</span><h2 id="drive-viewer-title">{previewResource.label}</h2></div><button type="button" onClick={()=>setPreviewResource(null)} aria-label="Cerrar visor">×</button></header><div className="drive-viewer-frame">{drivePreviewUrl(previewResource.url)?<iframe src={drivePreviewUrl(previewResource.url)!} title={`Vista previa de ${previewResource.label}`} allow="autoplay"/>:<div className="drive-viewer-fallback"><b>No pudimos generar la vista integrada.</b><p>El archivo sigue disponible de forma segura en Google Drive.</p></div>}</div><footer><span>El archivo se reproduce desde Google Drive y no se copia a AVANCE.</span><div><button type="button" className="secondary" onClick={()=>setPreviewResource(null)}>Cerrar</button>{previewResource.url&&<a className="primary" href={previewResource.url} target="_blank" rel="noreferrer">Abrir en Drive ↗</a>}</div></footer></section></div>}
+    {previewResource&&<div className="drive-viewer-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setPreviewResource(null);}}><section className="drive-viewer" role="dialog" aria-modal="true" aria-labelledby="drive-viewer-title"><header><div><span>{previewResource.kind==='AUDIO'?'AUDIO · GOOGLE DRIVE':'PDF · GOOGLE DRIVE'}</span><h2 id="drive-viewer-title">{previewResource.label}</h2></div><div className="drive-viewer-header-actions">{driveDownloadUrl(previewResource.url)&&<a href={driveDownloadUrl(previewResource.url)!} target="_blank" rel="noreferrer" aria-label={`Descargar ${previewResource.label} desde Google Drive`} title="Descargar desde Google Drive">↓</a>}<button type="button" onClick={()=>setPreviewResource(null)} aria-label="Cerrar visor">×</button></div></header><div className="drive-viewer-frame">{drivePreviewUrl(previewResource.url)?<iframe src={drivePreviewUrl(previewResource.url)!} title={`Vista previa de ${previewResource.label}`} allow="autoplay"/>:<div className="drive-viewer-fallback"><b>No pudimos generar la vista integrada.</b><p>El archivo sigue disponible de forma segura en Google Drive.</p></div>}</div><footer><span>El archivo se reproduce desde Google Drive y no se copia a AVANCE.</span><div><button type="button" className="secondary" onClick={()=>setPreviewResource(null)}>Cerrar</button>{previewResource.url&&<a className="primary" href={previewResource.url} target="_blank" rel="noreferrer">Abrir en Drive ↗</a>}</div></footer></section></div>}
     <nav className="mobile-nav" aria-label="Navegación móvil"><a className="active" href="#biblioteca"><span>⌂</span>Biblioteca</a><a href="#colecciones"><span>◇</span>Colecciones</a><a href="#favoritos"><span>♡</span>Favoritos</a><a href="/admin"><span>◎</span>Admin</a></nav>
   </main>;
 }
