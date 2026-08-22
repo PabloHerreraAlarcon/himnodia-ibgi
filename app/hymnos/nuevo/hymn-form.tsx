@@ -12,10 +12,10 @@ export type EditableHymn = { id:string;title:string;originalTitle:string;authors
 const keys = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 const initialCatalogs={titles:['Santo, Santo, Santo','Castillo fuerte es nuestro Dios','Oh, criaturas del Señor','En Cristo solamente'],contributors:['Reginald Heber','Juan Bautista Cabrera','Martín Lutero','Federico Fliedner','Francisco de Asís','William H. Draper','Vicente Mendoza','Keith Getty','Stuart Townend','Equipo Himnodia IBGI'],themes:['Santidad de Dios','Trinidad','Adoración','Confianza','Soberanía de Dios','Perseverancia','Creación','Alabanza','Providencia','Evangelio','Cristología','Gracia']};
 
-function TagPicker({name,label,help,suggestions,initialItems=[]}:{name:string;label:string;help:string;suggestions:string[];initialItems?:string[]}){
+function TagPicker({name,label,help,suggestions,initialItems=[],onDirty}:{name:string;label:string;help:string;suggestions:string[];initialItems?:string[];onDirty:()=>void}){
   const [items,setItems]=useState<string[]>(initialItems);const [draft,setDraft]=useState('');const listId=useId();
-  const add=()=>{const value=draft.trim().replace(/[,;]+$/,'');if(!value)return;setItems(current=>current.some(item=>item.localeCompare(value,'es',{sensitivity:'base'})===0)?current:[...current,value]);setDraft('');};
-  return <div className="field span-2"><span>{label}</span><div className="tag-editor">{items.map(item=><span className="tag-chip" key={item}>{item}<button type="button" onClick={()=>setItems(current=>current.filter(value=>value!==item))} aria-label={`Quitar ${item}`}>×</button></span>)}<div className="tag-entry"><input value={draft} list={listId} onChange={event=>setDraft(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'||event.key===','){event.preventDefault();add();}}} onBlur={()=>{if(draft.trim())add();}} placeholder={items.length?'Añadir otro…':'Escribe o selecciona…'}/><button type="button" onMouseDown={event=>event.preventDefault()} onClick={add}>Añadir</button></div></div><datalist id={listId}>{suggestions.filter(suggestion=>!items.some(item=>item.localeCompare(suggestion,'es',{sensitivity:'base'})===0)).map(suggestion=><option value={suggestion} key={suggestion}/>)}</datalist><input type="hidden" name={name} value={items.join(', ')}/><small>{help}</small></div>;
+  const add=()=>{const value=draft.trim().replace(/[,;]+$/,'');if(!value)return;setItems(current=>current.some(item=>item.localeCompare(value,'es',{sensitivity:'base'})===0)?current:[...current,value]);setDraft('');onDirty();};
+  return <div className="field span-2"><span>{label}</span><div className="tag-editor">{items.map(item=><span className="tag-chip" key={item}>{item}<button type="button" onClick={()=>{setItems(current=>current.filter(value=>value!==item));onDirty();}} aria-label={`Quitar ${item}`}>×</button></span>)}<div className="tag-entry"><input value={draft} list={listId} onChange={event=>setDraft(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'||event.key===','){event.preventDefault();add();}}} onBlur={()=>{if(draft.trim())add();}} placeholder={items.length?'Añadir otro…':'Escribe o selecciona…'}/><button type="button" onMouseDown={event=>event.preventDefault()} onClick={add}>Añadir</button></div></div><datalist id={listId}>{suggestions.filter(suggestion=>!items.some(item=>item.localeCompare(suggestion,'es',{sensitivity:'base'})===0)).map(suggestion=><option value={suggestion} key={suggestion}/>)}</datalist><input type="hidden" name={name} value={items.join(', ')}/><small>{help}</small></div>;
 }
 
 export default function HymnForm({ userName, initialSong }: { userName: string; initialSong?: EditableHymn }) {
@@ -23,11 +23,21 @@ export default function HymnForm({ userName, initialSong }: { userName: string; 
   const [driveResources,setDriveResources]=useState<DriveResource[]>([]);
   const [existingResources,setExistingResources]=useState<ExistingResource[]>(initialSong?.resources??[]);
   const [saving,setSaving]=useState(false);
+  const [dirty,setDirty]=useState(false);
   const [error,setError]=useState('');
   const [catalogs,setCatalogs]=useState(initialCatalogs);
   const formRef=useRef<HTMLFormElement>(null);
+  const dirtyRef=useRef(false);
+  const returnUrl=initialSong?`/?song=${encodeURIComponent(initialSong.id)}#biblioteca`:'/';
+  const markDirty=()=>{dirtyRef.current=true;setDirty(true);};
+  const leaveForm=()=>{
+    if(dirtyRef.current&&!window.confirm('Tienes cambios sin guardar. ¿Quieres salir y descartarlos?'))return;
+    dirtyRef.current=false;
+    window.location.assign(returnUrl);
+  };
   const resourceSummary=useMemo(()=>{const parts=[];if(uploads.length)parts.push(`${uploads.length} ${uploads.length===1?'archivo subido':'archivos subidos'}`);if(driveResources.length)parts.push(`${driveResources.length} ${driveResources.length===1?'enlace de Drive':'enlaces de Drive'}`);return parts.length?`${parts.join(' · ')} preparados`:'Puedes continuar sin recursos y añadirlos después.';},[driveResources.length,uploads.length]);
   useEffect(()=>{fetch('/api/songs',{headers:{Accept:'application/json'}}).then(response=>response.ok?response.json():Promise.reject()).then(payload=>{const data=payload as {catalogs?:typeof initialCatalogs};if(data.catalogs)setCatalogs(data.catalogs);}).catch(()=>{});},[]);
+  useEffect(()=>{const warn=(event:BeforeUnloadEvent)=>{if(!dirtyRef.current)return;event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[]);
 
   const addFiles=(files:FileList|null)=>{
     if(!files)return;
@@ -58,6 +68,7 @@ export default function HymnForm({ userName, initialSong }: { userName: string; 
       const result=await response.json().catch(()=>({error:'Respuesta inesperada del servidor.'})) as {error?:string;id?:string};
       if(!response.ok)throw new Error(result.error||'No pudimos publicar el himno.');
       if(!result.id)throw new Error('El himno se guardó sin un identificador válido.');
+      dirtyRef.current=false;
       window.location.assign(`/?song=${encodeURIComponent(result.id)}#biblioteca`);
     }catch(reason){setError(reason instanceof Error?reason.message:'No pudimos publicar el himno.');setSaving(false);window.scrollTo({top:0,behavior:'smooth'});}
   };
@@ -65,15 +76,15 @@ export default function HymnForm({ userName, initialSong }: { userName: string; 
   return <main className="composer-shell">
     <header className="composer-header"><Link href="/" className="composer-brand" aria-label="Volver a Himnodia IBGI"><img src="/brand/ibgi.svg" alt="IBGI"/></Link><div className="composer-account"><span>{initialSong?'Editando como':'Creando como'}</span><b>{userName}</b></div></header>
     <div className="composer-layout">
-      <aside className="composer-guide"><Link href={initialSong?`/?song=${encodeURIComponent(initialSong.id)}#biblioteca`:'/'} className="back-link">← Volver a la biblioteca</Link><p className="eyebrow">{initialSong?'EDICIÓN':'NUEVO REGISTRO'}</p><h1>{initialSong?'Editar himno':'Añadir himno'}</h1><p>{initialSong?'Actualiza únicamente lo necesario. Los cambios se reflejarán en la biblioteca al guardar.':'Completa la ficha una sola vez. Al publicarla aparecerá inmediatamente en la Himnodia IBGI.'}</p><nav aria-label="Secciones del formulario"><a href="#identidad"><span>1</span>Identidad</a><a href="#musica"><span>2</span>Música y teología</a><a href="#contenido"><span>3</span>Letra e historia</a><a href="#recursos"><span>4</span>Recursos</a></nav><div className="security-note"><b>{initialSong?'Edición protegida':'Publicación protegida'}</b><p>Los datos se validan antes de guardarse y los archivos permanecen dentro del repositorio privado.</p></div></aside>
+      <aside className="composer-guide"><button type="button" onClick={leaveForm} className="back-link">← Volver a la biblioteca</button><p className="eyebrow">{initialSong?'EDICIÓN':'NUEVO REGISTRO'}</p><h1>{initialSong?'Editar himno':'Añadir himno'}</h1><p>{initialSong?'Actualiza únicamente lo necesario. Los cambios se reflejarán en la biblioteca al guardar.':'Completa la ficha una sola vez. Al publicarla aparecerá inmediatamente en la Himnodia IBGI.'}</p><nav aria-label="Secciones del formulario"><a href="#identidad"><span>1</span>Identidad</a><a href="#musica"><span>2</span>Música y teología</a><a href="#contenido"><span>3</span>Letra e historia</a><a href="#recursos"><span>4</span>Recursos</a></nav><div className="security-note"><b>{initialSong?'Edición protegida':'Publicación protegida'}</b><p>Los datos se validan antes de guardarse y los archivos permanecen dentro del repositorio privado.</p></div></aside>
       <section className="composer-main">
-        <div className="composer-title"><div><p className="eyebrow">HIMNODIA IBGI</p><h2>Ficha del himno</h2><p>Solo el nombre del himno es obligatorio. Completa el resto cuando la información esté disponible.</p></div><span className="draft-pill">{initialSong?'Cambios sin guardar':'Borrador sin guardar'}</span></div>
+        <div className="composer-title"><div><p className="eyebrow">HIMNODIA IBGI</p><h2>Ficha del himno</h2><p>Solo el nombre del himno es obligatorio. Completa el resto cuando la información esté disponible.</p></div><span className="draft-pill">{dirty?(initialSong?'Cambios sin guardar':'Borrador sin guardar'):'Sin cambios pendientes'}</span></div>
         {error&&<div className="form-alert" role="alert"><b>No pudimos completar la publicación</b><span>{error}</span></div>}
-        <form ref={formRef} onSubmit={submit} className="hymn-form">
+        <form ref={formRef} onSubmit={submit} onChange={markDirty} onClick={event=>{const button=(event.target as HTMLElement).closest('button[type="button"]');if(button&&!button.classList.contains('secondary'))markDirty();}} className="hymn-form">
           <section className="form-section" id="identidad"><div className="section-heading"><span>01</span><div><h3>Identidad del himno</h3><p>Información bibliográfica que permite encontrarlo y relacionarlo con otros autores.</p></div></div><div className="form-grid">
             <label className="field span-2"><span>Nombre del himno *</span><input name="title" required maxLength={160} autoFocus list="existing-hymn-titles" defaultValue={initialSong?.title} placeholder="Ej. Grande es tu fidelidad"/><datalist id="existing-hymn-titles">{catalogs.titles.map(title=><option value={title} key={title}/>)}</datalist><small>Busca primero en la lista. No se permitirá publicar un nombre duplicado.</small></label>
             <label className="field span-2"><span>Título original</span><input name="originalTitle" maxLength={180} defaultValue={initialSong?.originalTitle} placeholder="Ej. Great Is Thy Faithfulness"/></label>
-            <TagPicker name="authors" label="Autoría" help="Puedes añadir varios autores. Las sugerencias evitan crear nombres duplicados." suggestions={catalogs.contributors} initialItems={initialSong?.authors}/>
+            <TagPicker name="authors" label="Autoría" help="Puedes añadir varios autores. Las sugerencias evitan crear nombres duplicados." suggestions={catalogs.contributors} initialItems={initialSong?.authors} onDirty={markDirty}/>
             <label className="field"><span>Traducción</span><input name="translator" maxLength={160} list="existing-contributors" defaultValue={initialSong?.translator} placeholder="Nombre del traductor o equipo"/><datalist id="existing-contributors">{catalogs.contributors.map(name=><option value={name} key={name}/>)}</datalist></label>
             <label className="field"><span>Año</span><input name="year" type="number" min="500" max={new Date().getFullYear()+1} defaultValue={initialSong?.year??''} placeholder="1826"/></label>
             <label className="field"><span>Tipo</span><select name="category" defaultValue={initialSong?.category??'hymn'}><option value="hymn">Himno</option><option value="worship">Adoración</option><option value="exaltation">Exaltación</option></select></label>
@@ -84,7 +95,7 @@ export default function HymnForm({ userName, initialSong }: { userName: string; 
             <label className="field"><span>Tonalidad</span><select name="musicalKey" defaultValue={initialSong?.musicalKey??''}><option value="">Sin especificar</option>{keys.map(key=><option key={key}>{key}</option>)}</select></label>
             <label className="field"><span>Tempo (BPM)</span><input name="bpm" type="number" min="30" max="260" defaultValue={initialSong?.bpm??''} placeholder="72"/></label>
             <label className="field span-2"><span>Referencia bíblica</span><input name="scripture" maxLength={180} defaultValue={initialSong?.scripture} placeholder="Ej. Apocalipsis 4:8"/></label>
-            <TagPicker name="themes" label="Temáticas" help="Selecciona temáticas existentes o crea una nueva solamente cuando sea necesario." suggestions={catalogs.themes} initialItems={initialSong?.themes}/>
+            <TagPicker name="themes" label="Temáticas" help="Selecciona temáticas existentes o crea una nueva solamente cuando sea necesario." suggestions={catalogs.themes} initialItems={initialSong?.themes} onDirty={markDirty}/>
           </div></section>
 
           <section className="form-section" id="contenido"><div className="section-heading"><span>03</span><div><h3>Letra e historia</h3><p>Conserva saltos de línea y estrofas para que la lectura congregacional sea clara.</p></div></div><div className="form-grid">
@@ -103,7 +114,7 @@ export default function HymnForm({ userName, initialSong }: { userName: string; 
             <p className="resource-summary span-2">{resourceSummary}</p>
           </div></section>
 
-          <footer className="form-actions"><Link href={initialSong?`/?song=${encodeURIComponent(initialSong.id)}#biblioteca`:'/'} className="secondary">Cancelar</Link><div><small>Los recursos públicos y privados conservarán la visibilidad seleccionada.</small><button className="primary" type="submit" disabled={saving}>{saving?(initialSong?'Guardando…':'Publicando…'):(initialSong?'Guardar cambios':'Publicar himno')}</button></div></footer>
+          <footer className="form-actions"><button type="button" onClick={leaveForm} className="secondary">Cancelar</button><div><small>Los recursos públicos y privados conservarán la visibilidad seleccionada.</small><button className="primary" type="submit" disabled={saving}>{saving?(initialSong?'Guardando…':'Publicando…'):(initialSong?'Guardar cambios':'Publicar himno')}</button></div></footer>
         </form>
       </section>
     </div>
