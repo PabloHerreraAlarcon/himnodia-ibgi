@@ -78,6 +78,9 @@
 .auth-card>a:first-child{display:block}
 @media(max-width:820px){.fixed-grid .song-row.public-song-row{grid-template-columns:30px minmax(120px,1fr) 12px}}
 @media(max-width:520px){.fixed-grid .song-row.public-song-row{grid-template-columns:26px minmax(105px,1fr) 10px}.sort-control select{max-width:132px}}
+.key-filter-row{display:flex;align-items:end;gap:8px;margin:-6px 0 16px;padding:10px;border:1px solid #dfe3d9;border-radius:9px;background:var(--olive-soft)}
+.key-filter-row label{display:grid;gap:5px;flex:1}.key-filter-row label>span{color:#697064;font-size:8px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}.key-filter-row select{width:100%;height:36px;padding:0 10px;border:1px solid #d5dbcf;border-radius:7px;background:#fff;color:var(--ink);font-size:11px;outline:0}.key-filter-row select:focus-visible{border-color:#7c8974;box-shadow:0 0 0 3px #7c897419}.key-filter-row button{height:36px;padding:0 11px;border:0;background:transparent;color:var(--olive-dark);font-size:9px;font-weight:700;cursor:pointer;white-space:nowrap}
+@media(max-width:520px){.key-filter-row{align-items:stretch;flex-direction:column}.key-filter-row button{align-self:flex-end;height:28px}}
 
 /* Navegación segura del formulario */
 .composer-guide .back-link{padding:0;border:0;background:transparent;font-family:inherit;text-align:left;cursor:pointer}
