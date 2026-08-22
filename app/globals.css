@@ -84,6 +84,7 @@
 
 /* Navegación segura del formulario */
 .composer-guide .back-link{padding:0;border:0;background:transparent;font-family:inherit;text-align:left;cursor:pointer}
+.nav .nav-disabled{display:flex;gap:12px;align-items:center;padding:11px 12px;border-radius:9px;color:#9a9d95;font-size:13px}.nav .nav-disabled>small{margin-left:auto;font-size:7px;letter-spacing:.04em}.mobile-nav>.disabled{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#b2b4ae;font-size:9px}.mobile-nav>.disabled>span{font-size:18px}
 
 /* Desktop catalog pagination keeps the detail panel within reach. */
 .song-list .song-row:not(.desktop-page-visible){display:none}

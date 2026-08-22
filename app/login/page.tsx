@@ -14,7 +14,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <p className="eyebrow">HIMNODIA IBGI</p>
     <h1>Iniciar sesión</h1>
     <p>Accede al repertorio y a los recursos privados de tu equipo de alabanza.</p>
-    {user?<a className="primary login-button" href={returnTo}>Continuar como {user.displayName}</a>:<>
+    {user?<Link className="primary login-button" href={returnTo}>Continuar como {user.displayName}</Link>:<>
       {error&&<div className="auth-alert" role="alert">{error}</div>}
       {!getSupabaseConfig()&&<div className="auth-alert" role="alert">El acceso todavía no está conectado. Inténtalo nuevamente en unos minutos.</div>}
       <form className="auth-form" action="/auth/login" method="post">
@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <label><span>Contraseña</span><input name="password" type="password" autoComplete="current-password" required maxLength={200}/></label>
         <button className="primary login-button" type="submit">Iniciar sesión</button>
       </form>
-      <div className="auth-links"><a href="/recuperar-contrasena">¿Olvidaste tu contraseña?</a><a href="/activar-cuenta">Activar una invitación</a></div>
+      <div className="auth-links"><Link href="/recuperar-contrasena">¿Olvidaste tu contraseña?</Link><Link href="/activar-cuenta">Activar una invitación</Link></div>
     </>}
     <small>La contraseña se gestiona de forma segura y nunca se almacena en Himnodia IBGI.</small>
   </section></main>;

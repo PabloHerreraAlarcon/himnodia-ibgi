@@ -11,7 +11,7 @@ export default async function ActivatePage({ searchParams }: { searchParams: Pro
     <p>{sent?'Si tu correo tiene acceso autorizado, recibirás un enlace para verificarlo y crear tu contraseña.':'Usa el mismo correo que el administrador registró en Himnodia IBGI.'}</p>
     {params.error==='configuracion'&&<div className="auth-alert" role="alert">La activación todavía no está disponible. Inténtalo nuevamente más tarde.</div>}
     {!sent&&<form className="auth-form" action="/auth/activate" method="post"><label><span>Correo electrónico</span><input name="email" type="email" autoComplete="email" inputMode="email" required maxLength={254}/></label><button className="primary login-button" type="submit">Enviar enlace de activación</button></form>}
-    <div className="auth-links single"><a href="/login">← Volver a iniciar sesión</a></div>
+    <div className="auth-links single"><Link href="/login">← Volver a iniciar sesión</Link></div>
     <small>Solo los correos autorizados por un administrador pueden activar acceso privado.</small>
   </section></main>;
 }

@@ -3,7 +3,7 @@ import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { getDb } from '../../../../db';
 import { ensureCatalogSchema } from '../../../../db/ensure-schema';
-import { auditLog, contributors, resources, songContributors, songs, songThemes, themes } from '../../../../db/schema';
+import { contributors, resources, songs, themes } from '../../../../db/schema';
 import { getAccessContext } from '../../../permissions';
 import { musicalKeyValues } from '../../../../lib/musical-keys';
 
