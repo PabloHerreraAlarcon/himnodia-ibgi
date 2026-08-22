@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { musicalKeyOptions } from '../../../lib/musical-keys';
 
 type Visibility = 'public' | 'private';
 type Upload = { id: string; file: File; label: string; kind: 'score' | 'chords' | 'audio'; visibility: Visibility };
@@ -9,7 +10,6 @@ type DriveResource = { id: string; url: string; label: string; kind: 'score' | '
 export type ExistingResource = { id: number; label: string; kind: 'score' | 'chords' | 'audio'; visibility: Visibility; source: 'drive' | 'upload' };
 export type EditableHymn = { id:string;title:string;originalTitle:string;authors:string[];translator:string;year:number|null;category:'hymn'|'worship'|'exaltation';instrumentation:string;musicalKey:string;bpm:number|null;scripture:string;themes:string[];lyrics:string;history:string;directorNotes:string;youtubeUrl:string;resources:ExistingResource[] };
 
-const keys = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 const initialCatalogs={titles:['Santo, Santo, Santo','Castillo fuerte es nuestro Dios','Oh, criaturas del Señor','En Cristo solamente'],contributors:['Reginald Heber','Juan Bautista Cabrera','Martín Lutero','Federico Fliedner','Francisco de Asís','William H. Draper','Vicente Mendoza','Keith Getty','Stuart Townend','Equipo Himnodia IBGI'],themes:['Santidad de Dios','Trinidad','Adoración','Confianza','Soberanía de Dios','Perseverancia','Creación','Alabanza','Providencia','Evangelio','Cristología','Gracia']};
 
 function TagPicker({name,label,help,suggestions,initialItems=[],onDirty}:{name:string;label:string;help:string;suggestions:string[];initialItems?:string[];onDirty:()=>void}){
@@ -92,7 +92,7 @@ export default function HymnForm({ userName, initialSong }: { userName: string; 
           </div></section>
 
           <section className="form-section" id="musica"><div className="section-heading"><span>02</span><div><h3>Música y teología</h3><p>Datos prácticos para el ensayo y criterios que conectan el repertorio.</p></div></div><div className="form-grid">
-            <label className="field"><span>Tonalidad</span><select name="musicalKey" defaultValue={initialSong?.musicalKey??''}><option value="">Sin especificar</option>{keys.map(key=><option key={key}>{key}</option>)}</select></label>
+            <label className="field"><span>Tonalidad</span><select name="musicalKey" defaultValue={initialSong?.musicalKey??''}><option value="">Sin especificar</option><optgroup label="Tonalidades mayores">{musicalKeyOptions.filter(([value])=>!value.endsWith('m')).map(([value,label])=><option value={value} key={value}>{label}</option>)}</optgroup><optgroup label="Tonalidades menores">{musicalKeyOptions.filter(([value])=>value.endsWith('m')).map(([value,label])=><option value={value} key={value}>{label}</option>)}</optgroup></select></label>
             <label className="field"><span>Tempo (BPM)</span><input name="bpm" type="number" min="30" max="260" defaultValue={initialSong?.bpm??''} placeholder="72"/></label>
             <label className="field span-2"><span>Referencia bíblica</span><input name="scripture" maxLength={180} defaultValue={initialSong?.scripture} placeholder="Ej. Apocalipsis 4:8"/></label>
             <TagPicker name="themes" label="Temáticas" help="Selecciona temáticas existentes o crea una nueva solamente cuando sea necesario." suggestions={catalogs.themes} initialItems={initialSong?.themes} onDirty={markDirty}/>

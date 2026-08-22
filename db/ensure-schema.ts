@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { seedSongs } from '../lib/seed-songs';
+import { driveTonalityBackfill } from '../lib/drive-tonality-backfill';
 
 let ready: Promise<void> | null = null;
 
@@ -65,6 +66,22 @@ async function initialize() {
       }
     }
     await db.prepare("INSERT INTO app_meta (key, value) VALUES ('catalog_seed_v1', 'complete')").run();
+  }
+  const tonalitiesApplied = await db.prepare("SELECT value FROM app_meta WHERE key = 'drive_tonalities_v1'").first<{ value: string }>();
+  if (!tonalitiesApplied) {
+    const updatedAt = Math.floor(Date.now() / 1000);
+    let updated = 0;
+    for (const [id, title, musicalKey] of driveTonalityBackfill) {
+      const result = await db.prepare("UPDATE songs SET musical_key = ?, updated_at = ? WHERE id = ? AND title = ? AND trim(coalesce(musical_key, '')) = ''")
+        .bind(musicalKey, updatedAt, id, title)
+        .run();
+      updated += Number(result.meta.changes ?? 0);
+    }
+    const details = JSON.stringify({ reviewed: 103, verified: driveTonalityBackfill.length, updated, unresolved: ['Soy sano'], source: 'google_drive_read_only' });
+    await db.batch([
+      db.prepare("INSERT INTO app_meta (key, value) VALUES ('drive_tonalities_v1', ?)").bind(details),
+      db.prepare("INSERT INTO audit_log (actor_id, action, entity_type, entity_id, details, created_at) VALUES (NULL, 'drive.tonality.backfill', 'catalog', NULL, ?, ?)").bind(details, updatedAt),
+    ]);
   }
   await db.prepare('PRAGMA optimize').run();
 }

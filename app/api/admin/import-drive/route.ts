@@ -2,6 +2,8 @@ import { env } from 'cloudflare:workers';
 import { NextResponse } from 'next/server';
 import { ensureCatalogSchema } from '../../../../db/ensure-schema';
 import { getAccessContext } from '../../../permissions';
+import { musicalKeyValues } from '../../../../lib/musical-keys';
+import { driveTonalityBackfill } from '../../../../lib/drive-tonality-backfill';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,7 +11,7 @@ const categories = new Set(['hymn', 'worship', 'exaltation']);
 const participation = new Set(['Músicos', 'Instrumentistas']);
 const resourceKinds = new Set(['score', 'chords', 'audio']);
 const visibilities = new Set(['public', 'private']);
-const musicalKeys = new Set(['', 'C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']);
+const verifiedKeysByTitle = new Map(driveTonalityBackfill.map(([, title, musicalKey]) => [title.toLocaleLowerCase('es'), musicalKey]));
 
 type ImportResource = { label: string; kind: 'score'|'chords'|'audio'; visibility: 'public'|'private'; url: string };
 type ImportSong = { sourceFileId: string; title: string; category: 'hymn'|'worship'|'exaltation'; instrumentation: 'Músicos'|'Instrumentistas'; musicalKey?: string; lyrics: string; resources: ImportResource[] };
@@ -34,9 +36,9 @@ export async function POST(request: Request) {
     const title=clean(String(value.title??''),160);
     const category=String(value.category??'');
     const instrumentation=String(value.instrumentation??'');
-    const musicalKey=clean(String(value.musicalKey??''),12);
+    const musicalKey=clean(String(value.musicalKey??''),12)||verifiedKeysByTitle.get(title.toLocaleLowerCase('es'))||'';
     const lyrics=clean(String(value.lyrics??''),20000);
-    if(!/^[A-Za-z0-9_-]{10,}$/.test(sourceFileId)||sourceIds.has(sourceFileId)||!title||!categories.has(category)||!participation.has(instrumentation)||!musicalKeys.has(musicalKey)||!lyrics) return NextResponse.json({error:`El registro “${title||'sin nombre'}” no es válido.`},{status:422});
+    if(!/^[A-Za-z0-9_-]{10,}$/.test(sourceFileId)||sourceIds.has(sourceFileId)||!title||!categories.has(category)||!participation.has(instrumentation)||!(musicalKey===''||musicalKeyValues.has(musicalKey))||!lyrics) return NextResponse.json({error:`El registro “${title||'sin nombre'}” no es válido.`},{status:422});
     sourceIds.add(sourceFileId);
     if(!Array.isArray(value.resources)||value.resources.length===0||value.resources.length>24) return NextResponse.json({error:`Revisa los recursos de “${title}”.`},{status:422});
     const resources: ImportResource[]=[]; const driveIds=new Set<string>();

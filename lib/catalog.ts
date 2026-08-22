@@ -3,6 +3,7 @@ import { getDb } from '../db';
 import { ensureCatalogSchema } from '../db/ensure-schema';
 import { contributors, resources, songContributors, songs, songThemes, themes } from '../db/schema';
 import { getAccessContext } from '../app/permissions';
+import { musicalKeyName } from './musical-keys';
 
 export type CatalogResource={label:string;kind:'PDF'|'AUDIO';meta:string;visibility?:'public'|'private';url?:string|null;external?:boolean};
 export type CatalogViewer={signedIn:boolean;member:boolean;role:'admin'|'coordinator'|'musician'|null;displayName:string|null;canEdit:boolean;isAdmin:boolean};
@@ -40,7 +41,7 @@ export async function loadCatalogPayload():Promise<CatalogPayload>{
     const translator=people.find(person=>person.role==='translator')?.name??hymn.translator??'';
     return {
       id:`db-${hymn.id}`,title:hymn.title,originalTitle:hymn.originalTitle??'',authors:authors.length?authors:splitList(hymn.author),translator,
-      year:hymn.yearWritten,key:hymn.musicalKey??'',keyName:hymn.musicalKey?keyName(hymn.musicalKey):'',bpm:hymn.bpm,
+      year:hymn.yearWritten,key:hymn.musicalKey??'',keyName:hymn.musicalKey?musicalKeyName(hymn.musicalKey):'',bpm:hymn.bpm,
       themes:hymnThemes.length?hymnThemes.map(theme=>theme.name):splitList(hymn.theme??''),musicians:hymn.instrumentation??'',scripture:hymn.scripture??'',
       history:hymn.history??'',directorNotes:access.canViewPrivate?hymn.directorNotes??'':'',lyric:hymn.lyrics.split(/\r?\n/).filter(Boolean),
       category:hymn.category==='praise'?'worship':hymn.category as CatalogSong['category'],youtubeUrl:hymn.youtubeUrl,
@@ -61,4 +62,3 @@ export async function loadCatalogPayload():Promise<CatalogPayload>{
 function groupBy<T,K>(rows:T[],key:(row:T)=>K){const grouped=new Map<K,T[]>();for(const row of rows){const value=key(row);const list=grouped.get(value);if(list)list.push(row);else grouped.set(value,[row]);}return grouped;}
 function splitList(value:string){return value.split(',').map(item=>item.trim()).filter(Boolean);}
 function uniqueCaseInsensitive(values:string[]){const seen=new Set<string>();return values.filter(value=>{const key=value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleLowerCase('es');if(!key||seen.has(key))return false;seen.add(key);return true;});}
-function keyName(value:string){const names:Record<string,string>={C:'DO','C♯':'DO SOSTENIDO',D:'RE','E♭':'MI BEMOL',E:'MI',F:'FA','F♯':'FA SOSTENIDO',G:'SOL','A♭':'LA BEMOL',A:'LA','B♭':'SI BEMOL',B:'SI'};return names[value]??value;}

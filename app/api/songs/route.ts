@@ -6,6 +6,7 @@ import { getDb } from '../../../db';
 import { ensureCatalogSchema } from '../../../db/ensure-schema';
 import { auditLog, contributors, resources, songContributors, songs, songThemes, themes } from '../../../db/schema';
 import { loadCatalogPayload } from '../../../lib/catalog';
+import { musicalKeyValues } from '../../../lib/musical-keys';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,6 +61,7 @@ export async function POST(request: Request) {
   if (!title) return NextResponse.json({ error: 'Escribe el nombre del himno.' }, { status: 422 });
   if (year === 'invalid' || bpm === 'invalid') return NextResponse.json({ error: 'Revisa el año y el tempo; deben ser números dentro del rango indicado.' }, { status: 422 });
   if (instrumentation && !PARTICIPATION.has(instrumentation)) return NextResponse.json({ error: 'La participación seleccionada no es válida.' }, { status: 422 });
+  if (musicalKey && !musicalKeyValues.has(musicalKey)) return NextResponse.json({ error: 'La tonalidad seleccionada no es válida.' }, { status: 422 });
   if (form.get('youtubeUrl') && !youtubeUrl) return NextResponse.json({ error: 'La referencia debe ser un enlace válido de YouTube.' }, { status: 422 });
 
   const normalizedTitle = normalizeForComparison(title);

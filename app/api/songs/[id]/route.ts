@@ -5,6 +5,7 @@ import { getDb } from '../../../../db';
 import { ensureCatalogSchema } from '../../../../db/ensure-schema';
 import { auditLog, contributors, resources, songContributors, songs, songThemes, themes } from '../../../../db/schema';
 import { getAccessContext } from '../../../permissions';
+import { musicalKeyValues } from '../../../../lib/musical-keys';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +43,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (!title) return NextResponse.json({ error:'Escribe el nombre del himno.' },{ status:422 });
   if (year==='invalid'||bpm==='invalid') return NextResponse.json({ error:'Revisa el año y el tempo.' },{ status:422 });
   if (instrumentation&&!participation.has(instrumentation)) return NextResponse.json({ error:'La participación no es válida.' },{ status:422 });
+  if (musicalKey&&!musicalKeyValues.has(musicalKey)) return NextResponse.json({ error:'La tonalidad seleccionada no es válida.' },{ status:422 });
   if (rawYoutube&&!youtubeUrl) return NextResponse.json({ error:'La referencia debe ser un enlace válido de YouTube.' },{ status:422 });
   const duplicate=await db.select({id:songs.id}).from(songs).where(and(ne(songs.id,id),isNull(songs.deletedAt),sql`lower(trim(${songs.title})) = ${title.toLowerCase()}`)).get();
   if (duplicate) return NextResponse.json({ error:'Ya existe otro himno con este nombre.' },{ status:409 });
