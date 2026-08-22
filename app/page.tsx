@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
+import { seedSongs as catalogSeedSongs } from '../lib/seed-songs';
 
 type Resource = { label: string; kind: 'PDF' | 'AUDIO'; meta: string; visibility?: 'public' | 'private'; url?: string | null; external?: boolean };
 type Viewer = { signedIn: boolean; member: boolean; role: 'admin' | 'coordinator' | 'musician' | null; displayName: string | null; canEdit: boolean; isAdmin: boolean };
@@ -26,12 +27,8 @@ type Song = {
   resources: Resource[];
 };
 
-const seedSongs: Song[] = [
-  { id:'seed-1',title:'Santo, Santo, Santo',originalTitle:'Holy, Holy, Holy! Lord God Almighty!',authors:['Reginald Heber'],translator:'Juan Bautista Cabrera',year:1826,key:'D',keyName:'RE',bpm:72,themes:['Santidad de Dios','Trinidad','Adoración'],musicians:'Músicos',scripture:'Apocalipsis 4:8',history:'Reginald Heber escribió este himno para ser cantado el Domingo de Trinidad. Fue publicado de manera póstuma en 1826 y su texto recorre la adoración celestial de Apocalipsis, destacando la santidad y la naturaleza trinitaria de Dios.',lyric:['ESTROFA 1','Santo, santo, santo, Señor omnipotente,','siempre el labio mío loores te dará.','Santo, santo, santo, te adoro reverente,','Dios en tres personas, bendita Trinidad.','CORO','Amén, amén. La iglesia canta unida,','al Dios eterno gloria y honor.'],category:'hymn',youtubeUrl:'https://www.youtube.com/',resources:[{label:'Partitura general',kind:'PDF',meta:'12 páginas · 2.4 MB'},{label:'Cuerdas y mandolina',kind:'PDF',meta:'Tonalidad D · 6 páginas'},{label:'Demo banda completa',kind:'AUDIO',meta:'Con click · 04:18'},{label:'Guía de voces',kind:'AUDIO',meta:'SATB · 03:52'}]},
-  { id:'seed-2',title:'Castillo fuerte es nuestro Dios',originalTitle:'Ein feste Burg ist unser Gott',authors:['Martín Lutero'],translator:'Federico Fliedner',year:1529,key:'C',keyName:'DO',bpm:84,themes:['Confianza','Soberanía de Dios','Perseverancia'],musicians:'Instrumentistas',scripture:'Salmo 46',history:'Este himno de la Reforma desarrolla la imagen bíblica de Dios como refugio y fortaleza. Su texto y melodía se atribuyen a Martín Lutero y han acompañado a comunidades cristianas en épocas de oposición y renovación eclesial.',lyric:['ESTROFA 1','Castillo fuerte es nuestro Dios,','defensa y buen escudo;'],category:'hymn',resources:[{label:'Partitura congregacional',kind:'PDF',meta:'8 páginas · 1.8 MB'},{label:'Demo instrumental',kind:'AUDIO',meta:'Sin guía · 03:36'}]},
-  { id:'seed-3',title:'Oh, criaturas del Señor',originalTitle:'All Creatures of Our God and King',authors:['Francisco de Asís','William H. Draper'],translator:'Vicente Mendoza',year:1919,key:'E♭',keyName:'MI BEMOL',bpm:92,themes:['Creación','Alabanza','Providencia'],musicians:'Músicos',scripture:'Salmo 148',history:'William H. Draper parafraseó en 1919 el Cántico de las criaturas de Francisco de Asís. El himno convoca a toda la creación a reconocer al Creador y une la observación del mundo creado con la doxología congregacional.',lyric:['ESTROFA 1','Oh, criaturas del Señor,','cantad con toda vuestra voz.'],category:'hymn',resources:[{label:'Arreglo de cuerdas',kind:'PDF',meta:'Viola, violín y cello'},{label:'Demo mandolina',kind:'AUDIO',meta:'Pista aislada · 03:14'}]},
-  { id:'seed-4',title:'En Cristo solamente',originalTitle:'In Christ Alone',authors:['Keith Getty','Stuart Townend'],translator:'Equipo Himnodia IBGI',year:2001,key:'F',keyName:'FA',bpm:68,themes:['Evangelio','Cristología','Gracia'],musicians:'Voces + piano',scripture:'Colosenses 1:15–20',history:'Escrito a comienzos del siglo XXI, este himno moderno presenta de forma narrativa la encarnación, muerte y resurrección de Cristo. Su estructura busca que la congregación confiese conjuntamente el centro del evangelio.',lyric:['ESTROFA 1','En Cristo solamente está','mi fe, mi luz, mi fuerza y canción.'],category:'worship',resources:[{label:'Carta de acordes',kind:'PDF',meta:'Guitarra y piano'},{label:'Demo voces',kind:'AUDIO',meta:'Con guía · 04:02'}]},
-];
+const placeholderSongs: Song[] = catalogSeedSongs.map(song=>({...song,resources:[]}));
+const emptySong: Song = {id:'',title:'No hay himnos en la biblioteca',originalTitle:'',authors:[],translator:'',year:null,key:'',keyName:'',bpm:null,themes:[],musicians:'',scripture:'',history:'',lyric:[],category:'hymn',resources:[]};
 
 const Icon = ({ children }: { children: React.ReactNode }) => <span className="icon" aria-hidden="true">{children}</span>;
 const structureLabel = /^(?:VERSO|ESTROFA|CORO|PUENTE|PRE[- ]?CORO|INTRO|INTERLUDIO|FINAL|CODA)(?:\s+\d+)?(?:\s*\([^)]*\))?$/i;
@@ -48,7 +45,7 @@ const drivePreviewUrl = (url?: string | null) => { const id=driveFileId(url); re
 const driveDownloadUrl = (url?: string | null) => { const id=driveFileId(url); return id?`https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`:null; };
 
 export default function Home() {
-  const [songs,setSongs]=useState<Song[]>(seedSongs);
+  const [songs,setSongs]=useState<Song[]>(placeholderSongs);
   const [query,setQuery]=useState('');
   const [categoryFilter,setCategoryFilter]=useState<'all'|'hymn'|'worship'|'exaltation'>('all');
   const [selectedId,setSelectedId]=useState('seed-1');
@@ -56,20 +53,24 @@ export default function Home() {
   const [viewer,setViewer]=useState<Viewer>({signedIn:false,member:false,role:null,displayName:null,canEdit:false,isAdmin:false});
   const [playing,setPlaying]=useState<string|null>(null);
   const [previewResource,setPreviewResource]=useState<Resource|null>(null);
+  const [songMenuOpen,setSongMenuOpen]=useState(false);
+  const [actionError,setActionError]=useState('');
+  const [actionBusy,setActionBusy]=useState(false);
   const audioRef=useRef<HTMLAudioElement|null>(null);
-  useEffect(()=>{let active=true;fetch('/api/songs',{headers:{Accept:'application/json'}}).then(response=>response.ok?response.json():Promise.reject()).then(payload=>{const data=payload as {songs?:Song[];viewer?:Viewer};if(!active||!Array.isArray(data.songs))return;const remote=data.songs;setSongs([...seedSongs,...remote]);if(data.viewer)setViewer(data.viewer);const requested=new URLSearchParams(window.location.search).get('song');if(requested&&remote.some(song=>song.id===requested)){setSelectedId(requested);setTab('letra');}}).catch(()=>{});return()=>{active=false;audioRef.current?.pause();};},[]);
+  useEffect(()=>{let active=true;fetch('/api/songs',{headers:{Accept:'application/json'}}).then(response=>response.ok?response.json():Promise.reject()).then(payload=>{const data=payload as {songs?:Song[];viewer?:Viewer};if(!active||!Array.isArray(data.songs))return;const remote=data.songs;setSongs(remote);if(data.viewer)setViewer(data.viewer);const requested=new URLSearchParams(window.location.search).get('song');const next=requested&&remote.some(song=>song.id===requested)?requested:remote[0]?.id;if(next){setSelectedId(next);setTab('letra');}}).catch(()=>{});return()=>{active=false;audioRef.current?.pause();};},[]);
   const filtered=useMemo(()=>{const q=query.toLocaleLowerCase('es');return songs.filter(s=>(categoryFilter==='all'||s.category===categoryFilter)&&`${s.title} ${s.originalTitle} ${s.authors.join(' ')} ${s.themes.join(' ')} ${s.musicians}`.toLocaleLowerCase('es').includes(q));},[categoryFilter,query,songs]);
-  const selected=songs.find(s=>s.id===selectedId)??songs[0];
+  const selected=songs.find(s=>s.id===selectedId)??songs[0]??emptySong;
   const visibleTab=tab==='notas'&&(!viewer.member||!selected.directorNotes)?'letra':tab;
 
   const filterBy=(value:string)=>{setQuery(value);document.querySelector('.library-panel')?.scrollIntoView({behavior:'smooth',block:'start'});};
   const playResource=(resource:Resource)=>{if(playing===resource.label){audioRef.current?.pause();setPlaying(null);return;}audioRef.current?.pause();if(resource.url){const audio=new Audio(resource.url);audioRef.current=audio;audio.onended=()=>setPlaying(null);audio.play().then(()=>setPlaying(resource.label)).catch(()=>setPlaying(null));}else setPlaying(resource.label);};
+  const trashSelected=async()=>{if(!selected?.id.startsWith('db-')||!window.confirm(`¿Enviar “${selected.title}” a la papelera? Podrás restaurarlo después.`))return;setActionBusy(true);setActionError('');try{const response=await fetch(`/api/songs/${encodeURIComponent(selected.id)}/trash`,{method:'POST',headers:{Accept:'application/json'}});const data=await response.json();if(!response.ok)throw new Error(data.error||'No pudimos enviar el himno a la papelera.');const remaining=songs.filter(song=>song.id!==selected.id);setSongs(remaining);setSelectedId(remaining[0]?.id??'');setSongMenuOpen(false);}catch(reason){setActionError(reason instanceof Error?reason.message:'No pudimos completar la acción.');}finally{setActionBusy(false);}};
   useEffect(()=>{if(!previewResource)return;const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setPreviewResource(null);};document.body.style.overflow='hidden';window.addEventListener('keydown',close);return()=>{document.body.style.overflow='';window.removeEventListener('keydown',close);};},[previewResource]);
 
   return <main className="app-shell">
     <aside className="sidebar">
       <a href="#biblioteca" className="brand church-brand" aria-label="IBGI, inicio"><img src="/brand/ibgi.svg" alt="IBGI" /></a>
-      <nav className="nav" aria-label="Navegación principal"><a className="active" href="#biblioteca"><Icon>⌂</Icon> Biblioteca</a><a href="#colecciones"><Icon>◇</Icon> Colecciones</a><a href="#favoritos"><Icon>♡</Icon> Favoritos</a>{viewer.isAdmin&&<><span className="nav-label">ADMINISTRACIÓN</span><a href="/admin?section=summary"><Icon>◎</Icon> Panel general</a><a href="/admin?section=users"><Icon>♙</Icon> Usuarios y roles</a></>}</nav>
+      <nav className="nav" aria-label="Navegación principal"><a className="active" href="#biblioteca"><Icon>⌂</Icon> Biblioteca</a><a href="#colecciones"><Icon>◇</Icon> Colecciones</a><a href="#favoritos"><Icon>♡</Icon> Favoritos</a>{viewer.canEdit&&<a href="/papelera"><Icon>♲</Icon> Papelera</a>}{viewer.isAdmin&&<><span className="nav-label">ADMINISTRACIÓN</span><a href="/admin?section=summary"><Icon>◎</Icon> Panel general</a><a href="/admin?section=users"><Icon>♙</Icon> Usuarios y roles</a></>}</nav>
       {viewer.signedIn?<div className="profile-card"><span className="avatar">{(viewer.displayName??'IB').slice(0,2).toUpperCase()}</span><span><b>{viewer.displayName}</b><small>{viewer.role==='admin'?'Administrador':viewer.role==='coordinator'?'Coordinador':viewer.role==='musician'?'Equipo de alabanza':'Acceso público'}</small></span><a className="profile-signout" href="/auth/logout?return_to=%2F">Cerrar sesión</a></div>:<div className="profile-card public-profile"><span className="avatar">IB</span><span><b>Visita pública</b><small>Biblioteca congregacional</small></span><a className="profile-signin" href="/login">Iniciar sesión</a></div>}
     </aside>
     <section className="workspace" id="biblioteca">
@@ -82,7 +83,8 @@ export default function Home() {
           <p className="result-count">{filtered.length} de {songs.length} registros</p>
         </section>
         <aside className="detail-panel" aria-label={`Detalle de ${selected.title}`}>
-          <div className="detail-heading"><img className="hymn-logo" src="/brand/sgv.svg" alt="SGV"/><div><p className="eyebrow">{selected.category==='worship'?'ADORACIÓN':selected.category==='exaltation'?'EXALTACIÓN':'HIMNO'}</p><h2>{selected.title}</h2><p>{selected.authors.join(' · ')||'-'}</p></div><button className="more" aria-label="Más opciones">•••</button></div>
+          {actionError&&<div className="inline-action-error" role="alert">{actionError}</div>}
+          <div className="detail-heading"><img className="hymn-logo" src="/brand/sgv.svg" alt="SGV"/><div><p className="eyebrow">{selected.category==='worship'?'ADORACIÓN':selected.category==='exaltation'?'EXALTACIÓN':'HIMNO'}</p><h2>{selected.title}</h2><p>{selected.authors.join(' · ')||'-'}</p></div>{viewer.canEdit&&selected.id.startsWith('db-')&&<div className="song-menu-wrap"><button className="more" aria-label="Opciones del himno" aria-expanded={songMenuOpen} onClick={()=>setSongMenuOpen(value=>!value)}>•••</button>{songMenuOpen&&<div className="song-menu" role="menu"><a role="menuitem" href={`/hymnos/${encodeURIComponent(selected.id)}/editar`}>Editar himno</a><button role="menuitem" className="trash-option" disabled={actionBusy} onClick={trashSelected}>Mover a papelera</button></div>}</div>}</div>
           <div className="facts"><span><small>TONALIDAD</small><b>{selected.key?`${selected.key} (${selected.keyName})`:'-'}</b></span><span><small>TEMPO</small><b>{selected.bpm?`${selected.bpm} BPM`:'-'}</b></span><span><small>REFERENCIA</small><b>{selected.scripture||'-'}</b></span></div>
           <dl className="hymn-identity"><div><dt>AUTORÍA</dt><dd>{selected.authors.length?selected.authors.map(author=><button key={author} onClick={()=>filterBy(author)}>{author}</button>):'-'}</dd></div><div><dt>AÑO</dt><dd>{selected.year??'-'}</dd></div><div><dt>TÍTULO ORIGINAL</dt><dd>{selected.originalTitle||'-'}</dd></div><div><dt>TRADUCCIÓN</dt><dd>{selected.translator||'-'}</dd></div></dl>
           <div className="theme-block"><small>TEMÁTICAS</small><div>{selected.themes.length?selected.themes.map(theme=><button key={theme} onClick={()=>filterBy(theme)}>{theme}</button>):<em>-</em>}</div></div>

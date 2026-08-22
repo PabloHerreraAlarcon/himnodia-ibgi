@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import { seedSongs } from '../lib/seed-songs';
 
 let ready: Promise<void> | null = null;
 
@@ -12,7 +13,7 @@ async function initialize() {
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY NOT NULL, auth_subject TEXT, email TEXT NOT NULL, first_name TEXT NOT NULL, last_name TEXT NOT NULL, age INTEGER, status TEXT DEFAULT 'invited' NOT NULL, role TEXT DEFAULT 'musician' NOT NULL, created_at INTEGER NOT NULL, last_login_at INTEGER)`),
     db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users (email)`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS songs (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, original_title TEXT, year_written INTEGER, author TEXT NOT NULL, translator TEXT, category TEXT NOT NULL, theme TEXT, history TEXT, director_notes TEXT, instrumentation TEXT, scripture TEXT, musical_key TEXT, bpm INTEGER, lyrics TEXT NOT NULL, youtube_url TEXT, published INTEGER DEFAULT 0 NOT NULL, created_by TEXT REFERENCES users(id), created_at INTEGER NOT NULL)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS songs (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, original_title TEXT, year_written INTEGER, author TEXT NOT NULL, translator TEXT, category TEXT NOT NULL, theme TEXT, history TEXT, director_notes TEXT, instrumentation TEXT, scripture TEXT, musical_key TEXT, bpm INTEGER, lyrics TEXT NOT NULL, youtube_url TEXT, published INTEGER DEFAULT 0 NOT NULL, created_by TEXT REFERENCES users(id), created_at INTEGER NOT NULL, updated_by TEXT REFERENCES users(id), updated_at INTEGER, deleted_by TEXT REFERENCES users(id), deleted_at INTEGER)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_songs_published_created_at ON songs (published, created_at)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS contributors (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, display_name TEXT, notes TEXT)`),
     db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_contributors_name ON contributors (name)`),
@@ -25,6 +26,7 @@ async function initialize() {
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_resources_song_id ON resources (song_id)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, actor_id TEXT REFERENCES users(id), action TEXT NOT NULL, entity_type TEXT NOT NULL, entity_id TEXT, details TEXT, created_at INTEGER NOT NULL)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_audit_log_entity ON audit_log (entity_type, entity_id)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)`),
   ]);
   const userColumns = await db.prepare('PRAGMA table_info(users)').all<{ name: string }>();
   if (!userColumns.results.some(column => column.name === 'auth_subject')) {
@@ -35,10 +37,34 @@ async function initialize() {
   if (!songColumns.results.some(column => column.name === 'director_notes')) {
     await db.prepare('ALTER TABLE songs ADD COLUMN director_notes TEXT').run();
   }
+  for (const column of [
+    ['updated_by', 'TEXT REFERENCES users(id)'],
+    ['updated_at', 'INTEGER'],
+    ['deleted_by', 'TEXT REFERENCES users(id)'],
+    ['deleted_at', 'INTEGER'],
+  ] as const) {
+    if (!songColumns.results.some(existing => existing.name === column[0])) {
+      await db.prepare(`ALTER TABLE songs ADD COLUMN ${column[0]} ${column[1]}`).run();
+    }
+  }
+  await db.prepare('CREATE INDEX IF NOT EXISTS idx_songs_deleted_at_created_at ON songs (deleted_at, created_at)').run();
   const resourceColumns = await db.prepare('PRAGMA table_info(resources)').all<{ name: string }>();
   if (!resourceColumns.results.some(column => column.name === 'visibility')) {
     await db.prepare("ALTER TABLE resources ADD COLUMN visibility TEXT DEFAULT 'private' NOT NULL").run();
   }
   await db.prepare("UPDATE users SET role = 'coordinator' WHERE role = 'leader'").run();
+  const seeded = await db.prepare("SELECT value FROM app_meta WHERE key = 'catalog_seed_v1'").first<{ value: string }>();
+  if (!seeded) {
+    const createdAt = Math.floor(Date.now() / 1000);
+    for (const song of seedSongs) {
+      const exists = await db.prepare('SELECT id FROM songs WHERE lower(trim(title)) = lower(trim(?)) LIMIT 1').bind(song.title).first();
+      if (!exists) {
+        await db.prepare(`INSERT INTO songs (title, original_title, year_written, author, translator, category, theme, history, director_notes, instrumentation, scripture, musical_key, bpm, lyrics, youtube_url, published, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, 1, ?)`)
+          .bind(song.title, song.originalTitle || null, song.year, song.authors.join(', '), song.translator || null, song.category, song.themes.join(', '), song.history, song.musicians, song.scripture, song.key, song.bpm, song.lyric.join('\n'), song.youtubeUrl ?? null, createdAt)
+          .run();
+      }
+    }
+    await db.prepare("INSERT INTO app_meta (key, value) VALUES ('catalog_seed_v1', 'complete')").run();
+  }
   await db.prepare('PRAGMA optimize').run();
 }

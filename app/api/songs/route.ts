@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { getAccessContext } from '../../permissions';
 import { getDb } from '../../../db';
@@ -31,7 +31,7 @@ export async function GET() {
   await ensureCatalogSchema();
   const db = getDb();
   const [hymnRows, contributorRows, themeRows] = await Promise.all([
-    db.select().from(songs).where(eq(songs.published, true)).orderBy(desc(songs.createdAt)).all(),
+    db.select().from(songs).where(and(eq(songs.published, true), isNull(songs.deletedAt))).orderBy(desc(songs.createdAt)).all(),
     db.select({ name: contributors.name }).from(contributors).orderBy(asc(contributors.name)).all(),
     db.select({ name: themes.name }).from(themes).orderBy(asc(themes.name)).all(),
   ]);
@@ -125,7 +125,7 @@ export async function POST(request: Request) {
 
   const normalizedTitle = normalizeForComparison(title);
   const existingTitles = await db.select({ title: songs.title }).from(songs).all();
-  const duplicate = [...SEED_TITLES, ...existingTitles.map(item => item.title)].some(item => normalizeForComparison(item) === normalizedTitle);
+  const duplicate = existingTitles.some(item => normalizeForComparison(item.title) === normalizedTitle);
   if (duplicate) return NextResponse.json({ error: 'Ya existe un himno con este nombre. Selecciónalo en la biblioteca o usa un título que lo distinga.' }, { status: 409 });
 
   const files = form.getAll('files').filter((item): item is File => item instanceof File && item.size > 0);
