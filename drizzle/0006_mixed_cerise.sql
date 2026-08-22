@@ -1,0 +1,1 @@
+ALTER TABLE `songs` ADD `year_label` text;

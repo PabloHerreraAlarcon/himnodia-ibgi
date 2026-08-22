@@ -46,7 +46,7 @@ export async function POST(request: Request) {
   const originalTitle = field(form, 'originalTitle', 180, false);
   const authorNames = uniqueList(field(form, 'authors', 500, false));
   const translator = field(form, 'translator', 160, false);
-  const year = optionalNumberField(form, 'year', 500, new Date().getFullYear() + 1);
+  const year = yearField(form);
   const requestedCategory = field(form, 'category', 20, false);
   const category = (CATEGORIES.has(requestedCategory) ? requestedCategory : 'hymn') as 'hymn' | 'worship' | 'exaltation';
   const instrumentation = field(form, 'instrumentation', 40, false);
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
   const directorNotes = field(form, 'directorNotes', 8000, false);
   const youtubeUrl = safeYouTubeUrl(field(form, 'youtubeUrl', 500, false));
   if (!title) return NextResponse.json({ error: 'Escribe el nombre del himno.' }, { status: 422 });
-  if (year === 'invalid' || bpm === 'invalid') return NextResponse.json({ error: 'Revisa el año y el tempo; deben ser números dentro del rango indicado.' }, { status: 422 });
+  if (year === 'invalid' || bpm === 'invalid') return NextResponse.json({ error: 'Revisa el año o periodo y el tempo. Usa un año válido o “Siglo XX”.' }, { status: 422 });
   if (instrumentation && !PARTICIPATION.has(instrumentation)) return NextResponse.json({ error: 'La participación seleccionada no es válida.' }, { status: 422 });
   if (musicalKey && !musicalKeyValues.has(musicalKey)) return NextResponse.json({ error: 'La tonalidad seleccionada no es válida.' }, { status: 422 });
   if (form.get('youtubeUrl') && !youtubeUrl) return NextResponse.json({ error: 'La referencia debe ser un enlace válido de YouTube.' }, { status: 422 });
@@ -101,7 +101,7 @@ export async function POST(request: Request) {
 
   const createdAt = new Date();
   const inserted = await db.insert(songs).values({
-    title, originalTitle: originalTitle || null, yearWritten: year, author: authorNames.join(', '), translator: translator || null,
+    title, originalTitle: originalTitle || null, yearWritten: year.yearWritten, yearLabel: year.yearLabel, author: authorNames.join(', '), translator: translator || null,
     category, theme: themeNames.join(', '), history, directorNotes, instrumentation, scripture, musicalKey, bpm, lyrics,
     youtubeUrl, published: true, createdBy: access.member!.id, createdAt,
   }).returning({ id: songs.id }).get();
@@ -153,6 +153,7 @@ export async function POST(request: Request) {
 function field(form: FormData, name: string, max: number, required = true) { const value = clean(String(form.get(name) ?? ''), max); return required && !value ? '' : value; }
 function clean(value: string, max: number) { return value.trim().replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').slice(0, max); }
 function optionalNumberField(form: FormData, name: string, min: number, max: number): number | null | 'invalid' { const raw = String(form.get(name) ?? '').trim(); if (!raw) return null; const value = Number(raw); return Number.isInteger(value) && value >= min && value <= max ? value : 'invalid'; }
+function yearField(form: FormData): { yearWritten: number | null; yearLabel: string | null } | 'invalid' { const raw = clean(String(form.get('year') ?? ''), 12); if (!raw) return { yearWritten: null, yearLabel: null }; if (normalizeForComparison(raw) === 'siglo xx') return { yearWritten: null, yearLabel: 'Siglo XX' }; const value = Number(raw); return Number.isInteger(value) && value >= 500 && value <= new Date().getFullYear() + 1 ? { yearWritten: value, yearLabel: null } : 'invalid'; }
 function uniqueList(value: string) { return uniqueCaseInsensitive(value.split(/[,;\n]/).map(item => clean(item, 120)).filter(Boolean)).slice(0, 12); }
 function uniqueCaseInsensitive(values: string[]) { const seen = new Set<string>(); return values.filter(value => { const key = normalizeForComparison(value); if (!key || seen.has(key)) return false; seen.add(key); return true; }); }
 function normalizeForComparison(value: string) { return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('es'); }

@@ -43,6 +43,13 @@
       "when": 1787357520917,
       "tag": "0005_wonderful_longshot",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1787369165808,
+      "tag": "0006_mixed_cerise",
+      "breakpoints": true
     }
   ]
 }

@@ -35,13 +35,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   try { form = await request.formData(); } catch { return NextResponse.json({ error:'No pudimos leer el formulario.' },{ status:400 }); }
   const title=field(form,'title',160), originalTitle=field(form,'originalTitle',180), translator=field(form,'translator',160);
   const authors=uniqueList(field(form,'authors',500)), themeNames=uniqueList(field(form,'themes',500));
-  const year=numberField(form,'year',500,new Date().getFullYear()+1), bpm=numberField(form,'bpm',30,260);
+  const year=yearField(form), bpm=numberField(form,'bpm',30,260);
   const requestedCategory=field(form,'category',20), category=(categories.has(requestedCategory)?requestedCategory:'hymn') as 'hymn'|'worship'|'exaltation';
   const instrumentation=field(form,'instrumentation',40), musicalKey=field(form,'musicalKey',12), scripture=field(form,'scripture',180);
   const lyrics=field(form,'lyrics',20000), history=field(form,'history',12000), directorNotes=field(form,'directorNotes',8000);
   const rawYoutube=field(form,'youtubeUrl',500), youtubeUrl=safeYouTube(rawYoutube);
   if (!title) return NextResponse.json({ error:'Escribe el nombre del himno.' },{ status:422 });
-  if (year==='invalid'||bpm==='invalid') return NextResponse.json({ error:'Revisa el año y el tempo.' },{ status:422 });
+  if (year==='invalid'||bpm==='invalid') return NextResponse.json({ error:'Revisa el año o periodo y el tempo. Usa un año válido o “Siglo XX”.' },{ status:422 });
   if (instrumentation&&!participation.has(instrumentation)) return NextResponse.json({ error:'La participación no es válida.' },{ status:422 });
   if (musicalKey&&!musicalKeyValues.has(musicalKey)) return NextResponse.json({ error:'La tonalidad seleccionada no es válida.' },{ status:422 });
   if (rawYoutube&&!youtubeUrl) return NextResponse.json({ error:'La referencia debe ser un enlace válido de YouTube.' },{ status:422 });
@@ -91,7 +91,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const themeIds=await resolvedThemeIds(themeNames);
     const now=Math.floor(Date.now()/1000), actor=access.member!.id;
     const statements=[
-      env.DB.prepare(`UPDATE songs SET title=?, original_title=?, year_written=?, author=?, translator=?, category=?, theme=?, history=?, director_notes=?, instrumentation=?, scripture=?, musical_key=?, bpm=?, lyrics=?, youtube_url=?, updated_by=?, updated_at=? WHERE id=? AND deleted_at IS NULL`).bind(title,originalTitle||null,year,authors.join(', '),translator||null,category,themeNames.join(', '),history,directorNotes,instrumentation,scripture,musicalKey,bpm,lyrics,youtubeUrl,actor,now,id),
+      env.DB.prepare(`UPDATE songs SET title=?, original_title=?, year_written=?, year_label=?, author=?, translator=?, category=?, theme=?, history=?, director_notes=?, instrumentation=?, scripture=?, musical_key=?, bpm=?, lyrics=?, youtube_url=?, updated_by=?, updated_at=? WHERE id=? AND deleted_at IS NULL`).bind(title,originalTitle||null,year.yearWritten,year.yearLabel,authors.join(', '),translator||null,category,themeNames.join(', '),history,directorNotes,instrumentation,scripture,musicalKey,bpm,lyrics,youtubeUrl,actor,now,id),
       env.DB.prepare('DELETE FROM song_contributors WHERE song_id=?').bind(id),
       env.DB.prepare('DELETE FROM song_themes WHERE song_id=?').bind(id),
       ...authorIds.map((contributorId,index)=>env.DB.prepare("INSERT OR IGNORE INTO song_contributors (song_id, contributor_id, role, position) VALUES (?, ?, 'author', ?)").bind(id,contributorId,index)),
@@ -138,8 +138,10 @@ function sameOrigin(request:Request){const origin=request.headers.get('origin');
 function clean(value:string,max:number){return value.trim().replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').slice(0,max);}
 function field(form:FormData,name:string,max:number){return clean(String(form.get(name)??''),max);}
 function numberField(form:FormData,name:string,min:number,max:number):number|null|'invalid'{const raw=String(form.get(name)??'').trim();if(!raw)return null;const value=Number(raw);return Number.isInteger(value)&&value>=min&&value<=max?value:'invalid';}
+function yearField(form:FormData):{yearWritten:number|null;yearLabel:string|null}|'invalid'{const raw=clean(String(form.get('year')??''),12);if(!raw)return{yearWritten:null,yearLabel:null};if(normalize(raw)==='siglo xx')return{yearWritten:null,yearLabel:'Siglo XX'};const value=Number(raw);return Number.isInteger(value)&&value>=500&&value<=new Date().getFullYear()+1?{yearWritten:value,yearLabel:null}:'invalid';}
 function uniqueList(value:string){const seen=new Set<string>();return value.split(/[,;\n]/).map(item=>clean(item,120)).filter(item=>{const key=item.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();if(!key||seen.has(key))return false;seen.add(key);return true;}).slice(0,12);}
 function validMeta(value:{label?:string;kind?:Kind;visibility?:Visibility}){return Boolean(clean(String(value?.label??''),120)&&kinds.has(value?.kind as Kind)&&visibilities.has(value?.visibility as Visibility));}
 function safeYouTube(value:string){if(!value)return null;try{const url=new URL(value);return url.protocol==='https:'&&['youtube.com','www.youtube.com','youtu.be'].includes(url.hostname)?url.toString():null;}catch{return null;}}
 function safeDrive(value:string){try{const url=new URL(value);if(url.protocol!=='https:'||url.hostname!=='drive.google.com')return null;const id=url.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})(?:\/|$)/)?.[1]??url.searchParams.get('id');return id&&/^[A-Za-z0-9_-]{10,}$/.test(id)?{id,url:`https://drive.google.com/file/d/${id}/view`}:null;}catch{return null;}}
 function slugify(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'').slice(0,100);}
+function normalize(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleLowerCase('es');}

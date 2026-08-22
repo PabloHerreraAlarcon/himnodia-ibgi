@@ -11,6 +11,7 @@ export type AccessContext = {
   member: typeof users.$inferSelect | null;
   role: AppRole | null;
   canViewPrivate: boolean;
+  canViewDirectorNotes: boolean;
   canEdit: boolean;
   isAdmin: boolean;
 };
@@ -45,6 +46,7 @@ export async function getAccessContext({ claimInvite = true } = {}): Promise<Acc
     member,
     role,
     canViewPrivate: role === 'admin' || role === 'coordinator' || role === 'musician',
+    canViewDirectorNotes: role === 'admin' || role === 'coordinator',
     canEdit: role === 'admin' || role === 'coordinator',
     isAdmin: role === 'admin',
   };
@@ -58,5 +60,5 @@ export function normalizeRole(value: string): AppRole | null {
 }
 
 function emptyAccess(user: AccessContext['user']): AccessContext {
-  return { user, member: null, role: null, canViewPrivate: false, canEdit: false, isAdmin: false };
+  return { user, member: null, role: null, canViewPrivate: false, canViewDirectorNotes: false, canEdit: false, isAdmin: false };
 }
