@@ -1,0 +1,180 @@
+# Himnodia IBGI — Modelo de datos
+
+Última revisión técnica: 2026-08-22
+
+## Motor y configuración
+
+- **Motor**: Cloudflare D1, base de datos SQL basada en SQLite gestionada por Cloudflare
+- **ORM**: Drizzle ORM (`drizzle-orm/sqlite-core`, `drizzle-orm/d1`)
+- **Archivos de referencia**: `db/schema.ts` y `db/ensure-schema.ts`
+
+---
+
+## Tablas y esquemas comprobados
+
+### 1. `users` (Usuarios y miembros del equipo)
+Almacena los usuarios autorizados para acceder a los recursos privados y áreas administrativas.
+
+| Columna | Tipo SQLite / Drizzle | Restricciones | Descripción |
+| :--- | :--- | :--- | :--- |
+| `id` | `TEXT` | `PRIMARY KEY` | Identificador único del usuario (o prefijo `invite:`). |
+| `auth_subject` | `TEXT` | `UNIQUE` | UUID del usuario en Supabase Auth (`user.id`). |
+| `email` | `TEXT` | `NOT NULL`, `UNIQUE` | Correo electrónico en minúsculas. |
+| `first_name` | `TEXT` | `NOT NULL` | Nombre de pila. |
+| `last_name` | `TEXT` | `NOT NULL` | Apellido. |
+| `age` | `INTEGER` | Opcional | Edad del integrante. |
+| `status` | `TEXT` | `NOT NULL`, `DEFAULT 'invited'` | Estado de la cuenta: `'active'`, `'invited'`, `'suspended'`. |
+| `role` | `TEXT` | `NOT NULL`, `DEFAULT 'musician'` | Rol asignado: `'admin'`, `'coordinator'`, `'musician'`. |
+| `created_at` | `INTEGER` (Timestamp) | `NOT NULL` | Fecha de creación/invitación. |
+| `last_login_at` | `INTEGER` (Timestamp) | Opcional | Fecha del último ingreso registrado. |
+
+**Índices**:
+- `idx_users_email` (Único sobre `email`)
+- `idx_users_auth_subject` (Único sobre `auth_subject`)
+
+---
+
+### 2. `songs` (Catálogo de himnos y canciones)
+Contiene la información musical, himnológica, histórica y el contenido de las letras.
+
+| Columna | Tipo SQLite / Drizzle | Restricciones | Descripción |
+| :--- | :--- | :--- | :--- |
+| `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Identificador numérico de la canción. |
+| `title` | `TEXT` | `NOT NULL` | Título del himno o canción. |
+| `original_title`| `TEXT` | Opcional | Título en su idioma original (ej. inglés). |
+| `year_written` | `INTEGER` | Opcional | Año numérico de composición. |
+| `year_label` | `TEXT` | Opcional | Etiqueta de periodo (ej. "Siglo XX"). |
+| `author` | `TEXT` | `NOT NULL` | Nombres de autores concatenados por coma (copia desnormalizada). |
+| `translator` | `TEXT` | Opcional | Nombre del traductor o equipo de traducción. |
+| `category` | `TEXT` | `NOT NULL` | Categoría: `'hymn'`, `'worship'`, `'exaltation'` (o legacy `'praise'`). |
+| `theme` | `TEXT` | Opcional | Temáticas concatenadas (copia desnormalizada). |
+| `history` | `TEXT` | Opcional | Reseña histórica y contexto de origen. |
+| `director_notes`| `TEXT` | Opcional | Notas exclusivas para liderazgo (`coordinator` / `admin`). |
+| `instrumentation`| `TEXT`| Opcional | Participación sugerida: `"Músicos"`, `"Instrumentistas"`, `"Voces + piano"`. |
+| `scripture` | `TEXT` | Opcional | Citas bíblicas relacionadas (ej. "Apocalipsis 4:8"). |
+| `musical_key` | `TEXT` | Opcional | Tonalidad musical (ej. `"C"`, `"Dm"`, `"F♯"`). |
+| `bpm` | `INTEGER` | Opcional | Tempo en pulsaciones por minuto (30–260). |
+| `lyrics` | `TEXT` | `NOT NULL` | Letra completa con secciones y estrofas. |
+| `youtube_url` | `TEXT` | Opcional | Enlace a video de referencia en YouTube. |
+| `published` | `INTEGER` (Boolean) | `NOT NULL`, `DEFAULT 0` | Si la canción está visible públicamente. |
+| `created_by` | `TEXT` | `REFERENCES users(id)` | Usuario que creó el registro. |
+| `created_at` | `INTEGER` (Timestamp) | `NOT NULL` | Fecha de creación. |
+| `updated_by` | `TEXT` | `REFERENCES users(id)` | Último usuario que modificó el registro. |
+| `updated_at` | `INTEGER` (Timestamp) | Opcional | Fecha de última modificación. |
+| `deleted_by` | `TEXT` | `REFERENCES users(id)` | Usuario que envió el himno a la papelera. |
+| `deleted_at` | `INTEGER` (Timestamp) | Opcional | Fecha de envío a papelera (*soft delete*). |
+
+**Índices**:
+- `idx_songs_published_created_at` (`published`, `created_at`)
+- `idx_songs_deleted_at_created_at` (`deleted_at`, `created_at`)
+
+---
+
+### 3. `contributors` (Autores, compositores y colaboradores)
+Catálogo normalizado de autores, traductores, compositores y arreglistas asociados al repertorio.
+
+| Columna | Tipo SQLite / Drizzle | Restricciones | Descripción |
+| :--- | :--- | :--- | :--- |
+| `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Identificador único del colaborador. |
+| `name` | `TEXT` | `NOT NULL`, `UNIQUE` | Nombre canónico del colaborador. |
+| `display_name` | `TEXT` | Opcional | Nombre para visualización si difiere. |
+| `notes` | `TEXT` | Opcional | Notas biográficas o de contexto. |
+
+**Índices**:
+- `idx_contributors_name` (Único sobre `name`)
+
+---
+
+### 4. `song_contributors` (Relación Canción ↔ Colaboradores)
+Tabla intermedia N:M que asocia colaboradores a un himno especificando su rol.
+
+| Columna | Tipo SQLite / Drizzle | Restricciones | Descripción |
+| :--- | :--- | :--- | :--- |
+| `song_id` | `INTEGER` | `NOT NULL`, `REFERENCES songs(id) ON DELETE CASCADE` | ID de la canción. |
+| `contributor_id`| `INTEGER`| `NOT NULL`, `REFERENCES contributors(id) ON DELETE CASCADE`| ID del colaborador. |
+| `role` | `TEXT` | `NOT NULL` | Rol: `'author'`, `'translator'`, `'composer'`, `'arranger'`. |
+| `position` | `INTEGER` | `NOT NULL`, `DEFAULT 0` | Orden de visualización en la autoría. |
+
+**Clave primaria compuesta**: `(song_id, contributor_id, role)`
+
+---
+
+### 5. `themes` (Temáticas teológicas)
+Catálogo normalizado de temas bíblicos y doctrinales.
+
+| Columna | Tipo SQLite / Drizzle | Restricciones | Descripción |
+| :--- | :--- | :--- | :--- |
+| `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Identificador único del tema. |
+| `name` | `TEXT` | `NOT NULL`, `UNIQUE` | Nombre descriptivo del tema. |
+| `slug` | `TEXT` | `NOT NULL`, `UNIQUE` | Identificador URL-friendly. |
+
+**Índices**:
+- `idx_themes_name` (Único sobre `name`)
+- `idx_themes_slug` (Único sobre `slug`)
+
+---
+
+### 6. `song_themes` (Relación Canción ↔ Temas)
+Tabla intermedia N:M para asignar temáticas teológicas a un himno.
+
+| Columna | Tipo SQLite / Drizzle | Restricciones | Descripción |
+| :--- | :--- | :--- | :--- |
+| `song_id` | `INTEGER` | `NOT NULL`, `REFERENCES songs(id) ON DELETE CASCADE` | ID de la canción. |
+| `theme_id` | `INTEGER` | `NOT NULL`, `REFERENCES themes(id) ON DELETE CASCADE` | ID del tema. |
+
+**Clave primaria compuesta**: `(song_id, theme_id)`
+
+---
+
+### 7. `resources` (Recursos asociados a las canciones)
+Archivos adjuntos (partituras, audios, acordes) subidos a Cloudflare R2 o enlazados a Google Drive.
+
+| Columna | Tipo SQLite / Drizzle | Restricciones | Descripción |
+| :--- | :--- | :--- | :--- |
+| `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Identificador único del recurso. |
+| `song_id` | `INTEGER` | `NOT NULL`, `REFERENCES songs(id) ON DELETE CASCADE` | ID de la canción relacionada. |
+| `kind` | `TEXT` | `NOT NULL` | Tipo de recurso: `'score'`, `'chords'`, `'audio'`, `'video'`. |
+| `label` | `TEXT` | `NOT NULL` | Título o descripción del recurso (ej. "Partitura SATB"). |
+| `visibility` | `TEXT` | `NOT NULL`, `DEFAULT 'private'` | Visibilidad: `'public'` o `'private'`. |
+| `object_key` | `TEXT` | Opcional | Clave del archivo si está alojado en Cloudflare R2. |
+| `external_url` | `TEXT` | Opcional | URL externa del recurso; actualmente utilizada principalmente para recursos alojados en Google Drive. |
+| `mime_type` | `TEXT` | Opcional | Tipo MIME del archivo (ej. `application/pdf`, `audio/mpeg`). |
+| `created_at` | `INTEGER` (Timestamp) | `NOT NULL` | Fecha de creación del recurso. |
+
+**Índices**:
+- `idx_resources_song_id` (Sobre `song_id`)
+
+---
+
+### 8. `audit_log` (Registro de auditoría)
+Registro persistente de acciones auditables realizadas en la aplicación.
+
+| Columna | Tipo SQLite / Drizzle | Restricciones | Descripción |
+| :--- | :--- | :--- | :--- |
+| `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Identificador del evento de auditoría. |
+| `actor_id` | `TEXT` | `REFERENCES users(id)` | Usuario que ejecutó la acción. |
+| `action` | `TEXT` | `NOT NULL` | Acción (ej. `'song.created'`, `'song.trashed'`, `'user.invited'`). |
+| `entity_type` | `TEXT` | `NOT NULL` | Tipo de entidad afectada (ej. `'song'`, `'user'`, `'catalog'`). |
+| `entity_id` | `TEXT` | Opcional | ID de la entidad involucrada. |
+| `details` | `TEXT` (JSON) | Opcional | Metadatos y detalles de la acción en formato JSON. |
+| `created_at` | `INTEGER` (Timestamp) | `NOT NULL` | Fecha y hora del evento. |
+
+**Índices**:
+- `idx_audit_log_entity` (`entity_type`, `entity_id`)
+
+---
+
+### 9. `app_meta` (Metadatos y control de tareas internas)
+Tabla clave-valor utilizada para registrar flags de semillas, backfills y otras tareas internas de mantenimiento.
+
+| Columna | Tipo SQLite / Drizzle | Restricciones | Descripción |
+| :--- | :--- | :--- | :--- |
+| `key` | `TEXT` | `PRIMARY KEY` | Clave única del metadato (ej. `'catalog_seed_v1'`, `'drive_tonalities_v1'`). |
+| `value` | `TEXT` | `NOT NULL` | Valor o JSON de control asociado. |
+
+---
+
+## Políticas de borrado
+
+- **Canciones (songs)**: Se implementa *soft delete* mediante las columnas `deleted_at` y `deleted_by`. Las consultas del catálogo general excluyen registros con `deleted_at IS NOT NULL`. La eliminación física (*hard delete*) solo está permitida para el rol `admin` desde `/papelera` para canciones previamente enviadas a la papelera, eliminando en cascada sus relaciones y los archivos físicos en R2.
+- **Relaciones intermedias y recursos**: Configurados con `ON DELETE CASCADE` en las claves foráneas hacia `songs.id`.

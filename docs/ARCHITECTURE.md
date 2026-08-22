@@ -1,0 +1,106 @@
+# Himnodia IBGI — Arquitectura
+
+Última revisión técnica: 2026-08-22
+
+## Principio
+
+Este documento describe la arquitectura técnica real de la aplicación, comprobada directamente en el código fuente del repositorio.
+
+---
+
+## Stack tecnológico del sistema
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                       Frontend / UI                         │
+│   Next.js 16 (App Router) + React 19 + TypeScript 5.9       │
+│   Estilos CSS modulares + Lucide React                      │
+└──────────────────────────────┬──────────────────────────────┘
+                               │
+┌──────────────────────────────▼──────────────────────────────┐
+│                    Runtime & Bundler                        │
+│   Vinext (v1.0.0-beta.3) + Vite 8                           │
+│   Cloudflare Workers Environment                            │
+└──────────────┬──────────────────────────────┬───────────────┘
+               │                              │
+┌──────────────▼──────────────┐┌──────────────▼──────────────┐
+│      Datos y Almacenamiento ││        Autenticación        │
+│   Cloudflare D1 (env.DB)    ││   Supabase Auth             │
+│   Drizzle ORM (SQLite)      ││   (@supabase/ssr + cookies) │
+│   Cloudflare R2 (env.FILES) ││   Sesiones en middleware    │
+└─────────────────────────────┘└─────────────────────────────┘
+```
+
+---
+
+## Estructura de carpetas
+
+- `app/`: Aplicación frontend, Server Components, Client Components, endpoints de API (`app/api/`) y rutas de autenticación (`app/auth/`).
+- `db/`: Conexión de Drizzle con Cloudflare D1 (`db/index.ts`), definición de esquemas (`db/schema.ts`) e inicialización/migración de esquemas en tiempo de ejecución (`db/ensure-schema.ts`).
+- `drizzle/`: Migraciones SQL generadas por Drizzle Kit.
+- `lib/`: Lógica de negocio reutilizable, serialización del catálogo (`lib/catalog.ts`), mapeo de tonalidades musicales (`lib/musical-keys.ts`), semillas y backfills.
+- `public/`: Recursos estáticos e identidad gráfica (`/brand/ibgi.svg`, `/brand/sgv.svg`).
+- `.openai/hosting.json`: Configuración de bindings para D1 (`DB`) y R2 (`FILES`).
+
+---
+
+## Acceso a datos y persistencia
+
+- **Proveedor**: **Cloudflare D1**, base de datos SQL basada en SQLite gestionada por Cloudflare.
+- **Capa ORM**: **Drizzle ORM** configurado con dialecto `sqlite` (`drizzle.config.ts`) e instanciado en tiempo de ejecución mediante `drizzle(env.DB, { schema })`.
+- **Mantenimiento de esquema**:
+  - `ensureCatalogSchema()` (`db/ensure-schema.ts`) comprueba y crea o ajusta parte del esquema requerido en tiempo de ejecución al iniciar las operaciones de base de datos.
+  - La base de datos cuenta con claves foráneas con eliminación en cascada (`ON DELETE CASCADE`) para tablas intermedias y recursos, así como soporte para borrado lógico (*soft delete*) en canciones.
+
+---
+
+## Gestión de recursos multimedia
+
+Himnodia IBGI utiliza una arquitectura dual de recursos:
+
+1. **Archivos subidos (Cloudflare R2)**:
+   - Archivos PDF y grabaciones de audio cargados desde la aplicación.
+   - Se almacenan bajo una clave única (`hymns/{songId}/{uuid}`) en el bucket `env.FILES`.
+   - La entrega de archivos privados se realiza a través del endpoint `GET /api/resources/[id]`, el cual aplica las comprobaciones de sesión y permisos implementadas antes de entregar el recurso desde R2.
+2. **Archivos externos (Google Drive y YouTube)**:
+   - Documentos o audios alojados en Google Drive se referencian mediante su identificador o URL externa sin ocupar almacenamiento en R2.
+   - En el frontend, se renderizan directamente mediante el visor modal interactivo (`driveViewer` con `iframe`) o descarga directa, evitando duplicar contenido pesado en el servidor.
+   - Los videos o audios de referencia externa en YouTube se validan y normalizan según los dominios admitidos por la implementación actual.
+
+---
+
+## Autenticación y contexto de permisos
+
+- **Proveedor de identidad**: Supabase Auth.
+- **Flujo de sesión**:
+  - El middleware / proxy (`proxy.ts`) y los helpers de servidor (`app/auth/server.ts`) sincronizan las cookies de sesión mediante `@supabase/ssr`.
+  - La función `getAccessContext()` (`app/permissions.ts`) cruza el identificador de usuario (`auth.users.id` de Supabase) con la tabla `users` de D1 (`auth_subject`).
+  - Al recibir una invitación, el sistema reclama automáticamente la cuenta cuando el usuario inicia sesión con el correo correspondiente, activando el estado del miembro y asignando su rol.
+
+---
+
+## Límites arquitectónicos conocidos
+
+- **Mantenimiento de esquema en runtime**: `ensureCatalogSchema()` ejecuta comprobaciones y ajustes de DDL en tiempo de ejecución; está pendiente evaluar si debe migrarse completamente a un flujo formal de migraciones de despliegue.
+- **Pipeline CI/CD**: El flujo de despliegue automatizado se encuentra pendiente de verificación.
+- **Separación de servicios**: La identidad (Supabase), los datos estructurados (Cloudflare D1) y los archivos binarios (Cloudflare R2 / Google Drive) utilizan servicios independientes que requieren coordinación a nivel de aplicación.
+
+---
+
+## Dependencias externas críticas
+
+- **Cloudflare Workers**: Entorno de ejecución en el edge.
+- **Cloudflare D1**: Base de datos SQL relacional.
+- **Cloudflare R2**: Almacenamiento de objetos y archivos subidos.
+- **Supabase Auth**: Servicio de autenticación y gestión de usuarios.
+- **Google Drive**: Almacenamiento y previsualización de recursos documentales externos.
+- **YouTube**: Enlaces y referencias audiovisuales externas.
+
+---
+
+## Fuente de verdad
+
+- **Código**: Repositorio Git `PabloHerreraAlarcon/himnodia-ibgi` en rama `main`.
+- **Datos de canciones, usuarios y recursos**: Base de datos Cloudflare D1 asociada.
+- **Archivos multimedia propios**: Bucket Cloudflare R2.
+- **Identidades y contraseñas**: Supabase Auth (Himnodia IBGI nunca almacena contraseñas).

@@ -1,0 +1,112 @@
+# Himnodia IBGI — Estado actual del proyecto
+
+Última revisión técnica: 2026-08-22
+
+## Objetivo
+
+Himnodia IBGI es la plataforma interna para centralizar el catálogo himnológico, letras, información histórica, tonalidades y recursos musicales utilizados por la Iglesia Bautista Gracia Independiente (IBGI).
+
+---
+
+## Estado general
+
+La aplicación cuenta con sus funcionalidades principales implementadas y se encuentra en desarrollo activo sobre un stack TypeScript moderno adaptado para ejecutarse en el edge.
+
+---
+
+## Repositorio y control de versiones
+
+- **Repositorio principal**: `PabloHerreraAlarcon/himnodia-ibgi`
+- **Rama principal**: `main`
+- **Remoto principal de GitHub**: `github`
+- **Remoto secundario / histórico**: `origin`
+
+---
+
+## Stack tecnológico comprobado
+
+- **Framework principal**: Next.js 16 (App Router) + React 19 + TypeScript 5.9
+- **Empaquetador y entorno de ejecución**: `vinext` (v1.0.0-beta.3) con Vite 8 y `@cloudflare/vite-plugin` (Cloudflare Workers)
+- **Base de datos relacional**: Cloudflare D1 (SQLite en el edge) mediante binding `env.DB`
+- **ORM**: Drizzle ORM (`drizzle-orm/d1`) con dialecto SQLite
+- **Almacenamiento de archivos**: Cloudflare R2 mediante binding `env.FILES`
+- **Autenticación**: Supabase Auth (`@supabase/ssr` con cookies en servidor)
+- **Estilos e iconos**: CSS personalizado + Lucide React
+
+---
+
+## Rutas y páginas de la aplicación
+
+### Interfaz de usuario (App Router)
+- `/`: Catálogo y biblioteca principal interactiva (búsqueda, filtros por categoría y tonalidad, paginación adaptativa, visor de letras, historias, notas y visor modal de Drive).
+- `/login`: Inicio de sesión para miembros con correo y contraseña.
+- `/activar-cuenta`: Solicitud de enlace OTP para la activación de cuentas invitadas.
+- `/recuperar-contrasena`: Formulario para solicitar reestablecimiento de contraseña.
+- `/actualizar-contrasena`: Formulario autenticado para fijar nueva contraseña.
+- `/hymnos/nuevo`: Formulario de creación y publicación de canciones (requiere rol `coordinator` o `admin`).
+- `/hymnos/[id]/editar`: Formulario de edición completa de canciones (requiere rol `coordinator` o `admin`).
+- `/papelera`: Gestor de canciones en estado de borrado lógico (*soft delete*) con opción de restaurar o eliminar definitivamente.
+- `/admin`: Panel administrativo con secciones:
+  - `Resumen`: Métricas generales del sistema.
+  - `Usuarios y roles`: Invitación de integrantes, asignación de roles y estados, y envío de correos de acceso.
+  - `Seguridad`: Visualización de los controles de acceso y políticas de visibilidad.
+  - `Importar desde Drive`: Importación masiva por lotes de canciones y recursos revisados.
+
+### Rutas de autenticación (`/auth/*`)
+- `POST /auth/login`: Validación de credenciales e inicio de sesión.
+- `GET /auth/logout`: Cierre de sesión y limpieza de cookies.
+- `POST /auth/activate`: Emisión de enlace OTP para usuarios invitados registrados en la base de datos.
+- `POST /auth/recover`: Solicitud de recuperación de contraseña con Supabase.
+- `GET /auth/callback`: Intercambio de código de autorización por sesión (`exchangeCodeForSession`).
+- `POST /auth/update-password`: Actualización de la contraseña del usuario autenticado.
+
+### Endpoints de API (`/api/*`)
+- `GET /api/songs`: Consulta del catálogo público/privado serializado (`loadCatalogPayload`).
+- `POST /api/songs`: Creación de himno, subida de archivos a R2 y vinculación de autores/temas/recursos.
+- `PATCH /api/songs/[id]`: Modificación de metadatos, letras y recursos de un himno.
+- `DELETE /api/songs/[id]`: Eliminación permanente de base de datos y archivos en R2 (solo admin, canción en papelera).
+- `POST /api/songs/[id]/trash`: Envío de himno a la papelera (*soft delete*).
+- `DELETE /api/songs/[id]/trash`: Restauración de himno desde la papelera.
+- `GET /api/trash`: Listado de himnos en papelera.
+- `GET /api/resources/[id]`: Streaming / descarga de recursos en R2 con validación de permisos privados.
+- `POST /api/admin/users`: Creación/invitación de un nuevo integrante.
+- `PATCH /api/admin/users`: Cambio de rol o estado (`active`, `invited`, `suspended`).
+- `POST /api/admin/users/recovery`: Envío de correo administrativo de recuperación.
+- `POST /api/admin/import-drive`: Proceso de importación masiva en lotes de 1 a 20 canciones.
+
+---
+
+## Variables de entorno y bindings
+
+### Variables de entorno (`.env*`)
+Las variables con prefijo `NEXT_PUBLIC_*` son expuestas al cliente (navegador) y no deben utilizarse para almacenar secretos o claves privadas:
+
+- `NEXT_PUBLIC_SITE_URL`: URL pública base de la aplicación.
+- `NEXT_PUBLIC_SUPABASE_URL`: Endpoint del proyecto Supabase.
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: Clave pública de Supabase.
+
+### Bindings de Cloudflare (definidos en hosting/Wrangler)
+- `DB`: Instancia de base de datos Cloudflare D1.
+- `FILES`: Bucket de almacenamiento Cloudflare R2.
+
+---
+
+## Estado de seguridad
+
+- **Autenticación y RBAC**: Implementados mediante Supabase Auth y sincronizados con la tabla `users` en D1 (`admin`, `coordinator`, `musician`, acceso público).
+- **Control de acceso y filtrado**: Implementados en servidor (filtrado de campos como `director_notes` e `instrumentation`, y verificación de visibilidad de recursos en `/api/resources/[id]`).
+- **Estado de auditoría**: Existen observaciones técnicas identificadas (tales como validación de origen en formularios, ejecución de DDL en arranque y límites de tasa de subida) pendientes de revisión específica antes de considerar cerrada una auditoría formal de seguridad.
+
+---
+
+## Estado de despliegue
+
+- **Entorno de ejecución**: Arquitectura y configuración preparadas para Cloudflare Workers con `vinext` (Vite 8), bindings D1 (`DB`) y R2 (`FILES`).
+- **Pipeline de despliegue automatizado (CI/CD)**: Pendiente de verificación.
+
+---
+
+## Funcionalidades pendientes / Próximos pasos
+
+1. **Colecciones y Favoritos**: Las opciones figuran en el menú de navegación con el indicador *"Próximamente"*, pendientes de diseño de modelo de datos e interfaz.
+2. **Revisión de observaciones de seguridad**: Evaluación y resolución de las observaciones técnicas identificadas durante la auditoría.

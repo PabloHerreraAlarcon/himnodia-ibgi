@@ -1,0 +1,91 @@
+# Himnodia IBGI — Seguridad y Control de Acceso
+
+Última revisión técnica: 2026-08-22
+
+> **Nota de alcance**: Este documento describe los controles de acceso y mecanismos de protección implementados en el código fuente actual del repositorio. No constituye una auditoría formal de seguridad, prueba de penetración (*pentest*) ni certificación de ausencia de vulnerabilidades.
+
+---
+
+## Principio fundamental
+
+Los controles de acceso, permisos y el filtrado de información privada se aplican en el backend (servidor y consultas a la base de datos) y no dependen únicamente de la visibilidad de elementos en la interfaz gráfica.
+
+---
+
+## Modelo de Roles y Permisos (RBAC)
+
+El control de acceso está centralizado en `app/permissions.ts` a través de la función `getAccessContext()`, la cual evalúa la sesión activa de Supabase Auth cruzada con el estado (`status`) y rol (`role`) del usuario en la tabla `users` de Cloudflare D1.
+
+| Nivel de Acceso / Rol | Descripción en el sistema | Capacidades comprobadas en backend |
+| :--- | :--- | :--- |
+| **Público / Anónimo** | Visitantes no autenticados o usuarios sin cuenta activa. | • Consulta canciones con `published = true` y `deleted_at IS NULL`.<br>• Acceso únicamente a recursos con `visibility = 'public'`.<br>• No recibe en la respuesta el campo de notas (`director_notes` en D1 / `directorNotes` en el payload) ni el detalle de participación (`instrumentation` en D1 / `musicians` en el payload). |
+| **`musician`**<br>*(Equipo de alabanza)* | Integrantes del equipo de música con cuenta en estado `active`. | • Mismas capacidades de consulta pública.<br>• Acceso a recursos con `visibility = 'private'` mediante solicitud a `/api/resources/[id]`.<br>• Acceso al campo de participación musical (`instrumentation` en D1 / `musicians` en el payload). |
+| **`coordinator`**<br>*(Coordinador)* | Líderes y directores de música con cuenta en estado `active`. | • Mismas capacidades que el rol `musician`.<br>• Acceso al campo de notas de dirección (`director_notes` en D1 / `directorNotes` en el payload).<br>• Creación (`POST /api/songs`) y edición (`PATCH /api/songs/[id]`) de canciones y recursos.<br>• Envío a la papelera (`POST /api/songs/[id]/trash`) y restauración (`DELETE /api/songs/[id]/trash`).<br>• Consulta de canciones en papelera (`GET /api/trash`). |
+| **`admin`**<br>*(Administrador)* | Administradores de la plataforma con cuenta en estado `active`. | • Mismas capacidades que el rol `coordinator`.<br>• Acceso a la página de administración `/admin`.<br>• Invitación de usuarios (`POST /api/admin/users`) y modificación de roles y estados (`PATCH /api/admin/users`).<br>• Envío de correos de recuperación de contraseña (`POST /api/admin/users/recovery`).<br>• Eliminación definitiva de canciones en papelera (`DELETE /api/songs/[id]`).<br>• Importación masiva por lotes desde Google Drive (`POST /api/admin/import-drive`). |
+
+---
+
+## Mecanismos de seguridad implementados
+
+### 1. Filtrado de datos en el servidor
+- En `lib/catalog.ts`, las notas del director (`directorNotes` en el objeto serializado / columna `director_notes` en D1) y la instrumentación detallada (`musicians` en el objeto serializado / columna `instrumentation` en D1) se omiten condicionalmente del payload JSON antes de enviarse al cliente si el usuario no cuenta con los permisos requeridos (`canViewDirectorNotes` o `canViewPrivate`).
+- Los recursos marcados como privados (`visibility = 'private'`) se excluyen del listado devuelto al cliente a menos que el usuario posea `canViewPrivate`.
+
+### 2. Control de entrega de recursos privados (Cloudflare R2)
+- El endpoint `GET /api/resources/[id]` (`app/api/resources/[id]/route.ts`) consulta la base de datos para comprobar si el recurso solicitado tiene `visibility = 'private'`.
+- En caso de ser privado, valida la sesión del usuario mediante `getAccessContext()` y comprueba que cuente con `canViewPrivate`. Si la condición no se cumple, retorna una respuesta HTTP 401 o 403 y no solicita el objeto al bucket Cloudflare R2 (`env.FILES`).
+- Para recursos entregados, establece encabezados HTTP de control de caché (`Cache-Control: private, max-age=300` si es privado) y prevención de MIME-sniffing (`X-Content-Type-Options: nosniff`).
+
+### 3. Gestión de credenciales y contraseñas
+- La autenticación, verificación y almacenamiento de contraseñas se delegan a **Supabase Auth**.
+- El esquema actual de Cloudflare D1 no contiene columnas destinadas a almacenar contraseñas ni hashes de contraseñas.
+- En el formulario de cambio de contraseña (`app/auth/update-password/route.ts`), se valida en el servidor que la contraseña tenga un mínimo de 10 caracteres (`password.length >= 10`) y coincida con la confirmación antes de enviarla a Supabase (`client.auth.updateUser`).
+
+### 4. Ciclo de invitación y activación
+- Los administradores registran integrantes en la tabla `users` de D1 con estado `invited`.
+- La ruta `POST /auth/activate` comprueba que el correo exista en `users` y no esté en estado `suspended`.
+- Si el usuario es válido, se delega la emisión del enlace de acceso a Supabase Auth mediante `client.auth.signInWithOtp`.
+- Al completar la autenticación por primera vez con dicho correo, la función `getAccessContext()` enlaza el `auth_subject` con el `user.id` de Supabase y actualiza el estado a `active`.
+- Los usuarios con estado `suspended` no reciben contexto de acceso autorizado en `getAccessContext()`.
+
+### 5. Validación de rutas de redirección
+- La función `safeReturnPath()` (`app/auth/server.ts`) valida los parámetros de retorno (`return_to`, `next`):
+  1. Exige que la ruta inicie con `/` y rechaza prefijos relativos al protocolo (`//`).
+  2. Parsea la URL con una base local fija (`https://himnodia.local`) y comprueba que el origen no cambie.
+  3. Rechaza rutas que apunten a rutas de autenticación (`/auth/*` o `/login`).
+  4. Ante cualquier error de parseo o discrepancia, retorna de forma predeterminada la ruta raíz `'/'`.
+
+### 6. Registro de eventos en `audit_log`
+El código fuente registra formalmente eventos en la tabla `audit_log` para las siguientes acciones comprobadas:
+- `song.created`: Creación de un himno y metadatos de recursos (`app/api/songs/route.ts`).
+- `song.updated`: Edición de metadatos o recursos de un himno (`app/api/songs/[id]/route.ts`).
+- `song.trashed`: Envío de una canción a la papelera (`app/api/songs/[id]/trash/route.ts`).
+- `song.restored`: Restauración de una canción desde la papelera (`app/api/songs/[id]/trash/route.ts`).
+- `song.deleted_permanently`: Eliminación definitiva de base de datos y R2 (`app/api/songs/[id]/route.ts`).
+- `user.invited`: Creación de un registro de usuario invitado (`app/api/admin/users/route.ts`).
+- `user.permissions_updated`: Modificación de rol o estado de un integrante (`app/api/admin/users/route.ts`).
+- `user.password_recovery_sent`: Envío administrativo de solicitud de recuperación (`app/api/admin/users/recovery/route.ts`).
+- `drive.import.batch`: Proceso de importación masiva por lotes (`app/api/admin/import-drive/route.ts`).
+- `drive.tonality.backfill`: Aplicación de backfill de tonalidades inicial (`db/ensure-schema.ts`).
+
+---
+
+## Variables de entorno y configuración sensible
+
+- Las variables con prefijo `NEXT_PUBLIC_*` (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL`) son expuestas al cliente y no deben contener claves privadas o roles de servicio (*service role keys*).
+- Los archivos `.env*` locales están especificados en `.gitignore` para evitar su inclusión en el repositorio Git.
+
+---
+
+## Observaciones de seguridad pendientes de revisión
+
+Durante la auditoría técnica del código se identificaron los siguientes puntos que ameritan revisión específica:
+
+1. **Validación de origen (`sameOrigin`)**:
+   - La función auxiliar `sameOrigin(request)` en `app/auth/server.ts` evalúa `!origin || origin === new URL(request.url).origin`. Esto ocasiona que peticiones sin cabecera `Origin` (frecuentes en navegaciones o formularios HTML estándar) sean aceptadas. Conviene evaluar el comportamiento en endpoints mutables como parte de la estrategia de protección contra CSRF.
+2. **Construcción dinámica de URLs de redirección**:
+   - En `app/api/admin/users/recovery/route.ts` y `app/auth/activate/route.ts`, la URL de redirección enviada a Supabase se construye a partir de `new URL(request.url).origin`. Conviene validar este origen frente a `NEXT_PUBLIC_SITE_URL` o una configuración fija para entornos de producción.
+3. **Control de tasa de solicitudes (*rate limiting*) en subidas**:
+   - Los endpoints `POST /api/songs` y `PATCH /api/songs/[id]` reciben y almacenan archivos binarios en Cloudflare R2 sin implementar un mecanismo propio de límite de tasa en el repositorio. No se analizan aquí las protecciones externas que los proveedores de infraestructura puedan ofrecer a nivel perimetral.
+4. **Mantenimiento de DDL en tiempo de ejecución**:
+   - `ensureCatalogSchema()` en `db/ensure-schema.ts` ejecuta sentencias DDL al iniciar peticiones de base de datos; esto constituye una consideración de arquitectura y rendimiento operacional a evaluar para su transición a migraciones estáticas de despliegue.
