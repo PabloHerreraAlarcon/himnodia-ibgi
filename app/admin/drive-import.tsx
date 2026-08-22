@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import Link from 'next/link';
+import { AppLink as Link } from '../ui/app-link';
 
 type ManifestSong={sourceFileId:string;title:string;category:'hymn'|'worship'|'exaltation';instrumentation:string;musicalKey?:string;lyrics:string;resources:Array<{label:string;kind:string;visibility:string;url:string}>};
 type Summary={songs:ManifestSong[];hymns:number;worship:number;exaltation:number;resources:number;audios:number;pdfs:number};

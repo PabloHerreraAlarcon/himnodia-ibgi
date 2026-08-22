@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import { AppLink as Link } from '../ui/app-link';
 import { useEffect,useState } from 'react';
 
 type TrashedSong={id:string;title:string;authors:string[];deletedAt:string|null};

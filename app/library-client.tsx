@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import { AppLink as Link } from './ui/app-link';
 import { Download } from 'lucide-react';
 import type { CatalogPayload, CatalogResource as Resource, CatalogSong as Song, CatalogViewer as Viewer } from '../lib/catalog';
 import { musicalKeyOptions } from '../lib/musical-keys';

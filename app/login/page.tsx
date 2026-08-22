@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { AppLink as Link } from '../ui/app-link';
 import { getAuthUser, getSupabaseConfig, safeReturnPath } from '../auth/server';
 
 export const dynamic = 'force-dynamic';

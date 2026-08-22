@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import { AppLink as Link } from '../../ui/app-link';
 import { musicalKeyOptions } from '../../../lib/musical-keys';
 
 type Visibility = 'public' | 'private';

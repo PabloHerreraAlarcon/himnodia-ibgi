@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { AppLink as Link } from '../ui/app-link';
 
 export const dynamic = 'force-dynamic';
 
