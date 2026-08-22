@@ -71,11 +71,11 @@ async function initialize() {
   if (!tonalitiesApplied) {
     const updatedAt = Math.floor(Date.now() / 1000);
     let updated = 0;
-    for (const [id, title, musicalKey] of driveTonalityBackfill) {
-      const result = await db.prepare("UPDATE songs SET musical_key = ?, updated_at = ? WHERE id = ? AND title = ? AND trim(coalesce(musical_key, '')) = ''")
-        .bind(musicalKey, updatedAt, id, title)
-        .run();
-      updated += Number(result.meta.changes ?? 0);
+    const statements = driveTonalityBackfill.map(([id, title, musicalKey]) => db.prepare("UPDATE songs SET musical_key = ?, updated_at = ? WHERE id = ? AND title = ? AND trim(coalesce(musical_key, '')) = ''")
+      .bind(musicalKey, updatedAt, id, title));
+    for (let index = 0; index < statements.length; index += 40) {
+      const results = await db.batch(statements.slice(index, index + 40));
+      updated += results.reduce((sum, result) => sum + Number(result.meta.changes ?? 0), 0);
     }
     const details = JSON.stringify({ reviewed: 103, verified: driveTonalityBackfill.length, updated, unresolved: ['Soy sano'], source: 'google_drive_read_only' });
     await db.batch([
