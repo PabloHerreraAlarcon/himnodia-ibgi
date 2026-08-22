@@ -1,10 +1,11 @@
 import { env } from 'cloudflare:workers';
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { getAccessContext } from '../../permissions';
 import { getDb } from '../../../db';
 import { ensureCatalogSchema } from '../../../db/ensure-schema';
 import { auditLog, contributors, resources, songContributors, songs, songThemes, themes } from '../../../db/schema';
+import { loadCatalogPayload } from '../../../lib/catalog';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,75 +18,13 @@ const AUDIO_TYPES = new Set(['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/wa
 const PARTICIPATION = new Set(['Músicos', 'Instrumentistas', 'Voces + piano']);
 const CATEGORIES = new Set(['hymn', 'worship', 'exaltation']);
 const RESOURCE_KINDS = new Set(['score', 'chords', 'audio']);
-const SEED_TITLES = ['Santo, Santo, Santo', 'Castillo fuerte es nuestro Dios', 'Oh, criaturas del Señor', 'En Cristo solamente'];
-const SEED_CONTRIBUTORS = ['Reginald Heber', 'Juan Bautista Cabrera', 'Martín Lutero', 'Federico Fliedner', 'Francisco de Asís', 'William H. Draper', 'Vicente Mendoza', 'Keith Getty', 'Stuart Townend', 'Equipo Himnodia IBGI'];
-const SEED_THEMES = ['Santidad de Dios', 'Trinidad', 'Adoración', 'Confianza', 'Soberanía de Dios', 'Perseverancia', 'Creación', 'Alabanza', 'Providencia', 'Evangelio', 'Cristología', 'Gracia'];
-
 type ResourceVisibility = 'public' | 'private';
 type UploadMeta = { label: string; kind: 'score' | 'chords' | 'audio'; visibility: ResourceVisibility };
 type DriveResourceMeta = UploadMeta & { url: string };
 const RESOURCE_VISIBILITY = new Set<ResourceVisibility>(['public', 'private']);
 
 export async function GET() {
-  const access = await getAccessContext();
-  await ensureCatalogSchema();
-  const db = getDb();
-  const [hymnRows, contributorRows, themeRows] = await Promise.all([
-    db.select().from(songs).where(and(eq(songs.published, true), isNull(songs.deletedAt))).orderBy(desc(songs.createdAt)).all(),
-    db.select({ name: contributors.name }).from(contributors).orderBy(asc(contributors.name)).all(),
-    db.select({ name: themes.name }).from(themes).orderBy(asc(themes.name)).all(),
-  ]);
-  const result = await Promise.all(hymnRows.map(async hymn => {
-    const [people, hymnThemes, files] = await Promise.all([
-      db.select({ name: contributors.name, role: songContributors.role, position: songContributors.position })
-        .from(songContributors).innerJoin(contributors, eq(songContributors.contributorId, contributors.id))
-        .where(eq(songContributors.songId, hymn.id)).orderBy(asc(songContributors.position)).all(),
-      db.select({ name: themes.name }).from(songThemes).innerJoin(themes, eq(songThemes.themeId, themes.id))
-        .where(eq(songThemes.songId, hymn.id)).orderBy(asc(themes.name)).all(),
-      db.select().from(resources).where(eq(resources.songId, hymn.id)).orderBy(asc(resources.id)).all(),
-    ]);
-    const authors = people.filter(person => person.role === 'author').map(person => person.name);
-    const translator = people.find(person => person.role === 'translator')?.name ?? hymn.translator ?? '';
-    return {
-      id: `db-${hymn.id}`,
-      title: hymn.title,
-      originalTitle: hymn.originalTitle ?? '',
-      authors: authors.length ? authors : splitList(hymn.author),
-      translator,
-      year: hymn.yearWritten,
-      key: hymn.musicalKey ?? '',
-      keyName: hymn.musicalKey ? keyName(hymn.musicalKey) : '',
-      bpm: hymn.bpm,
-      themes: hymnThemes.length ? hymnThemes.map(theme => theme.name) : splitList(hymn.theme ?? ''),
-      musicians: hymn.instrumentation ?? '',
-      scripture: hymn.scripture ?? '',
-      history: hymn.history ?? '',
-      directorNotes: access.canViewPrivate ? hymn.directorNotes ?? '' : '',
-      lyric: hymn.lyrics.split(/\r?\n/).filter(Boolean),
-      category: hymn.category === 'praise' ? 'worship' : hymn.category,
-      youtubeUrl: hymn.youtubeUrl,
-      resources: files.filter(file => file.kind !== 'video' && (access.canViewPrivate || file.visibility === 'public')).map(file => ({
-        label: file.label,
-        kind: file.kind === 'audio' ? 'AUDIO' : 'PDF',
-        visibility: file.visibility === 'private' ? 'private' : 'public',
-        meta: file.externalUrl ? (file.kind === 'audio' ? 'Audio en Google Drive' : 'Archivo en Google Drive') : file.kind === 'audio' ? 'Audio subido' : file.kind === 'chords' ? 'Cifrado o acordes' : 'Partitura PDF',
-        url: file.objectKey ? `/api/resources/${file.id}` : file.externalUrl,
-        external: Boolean(file.externalUrl && !file.objectKey),
-      })),
-    };
-  }));
-  return NextResponse.json({ songs: result, viewer: {
-    signedIn: Boolean(access.user),
-    member: access.canViewPrivate,
-    role: access.role,
-    displayName: access.user?.displayName ?? null,
-    canEdit: access.canEdit,
-    isAdmin: access.isAdmin,
-  }, catalogs: {
-    titles: uniqueCaseInsensitive([...SEED_TITLES, ...hymnRows.map(hymn => hymn.title)]),
-    contributors: uniqueCaseInsensitive([...SEED_CONTRIBUTORS, ...contributorRows.map(row => row.name)]),
-    themes: uniqueCaseInsensitive([...SEED_THEMES, ...themeRows.map(row => row.name)]),
-  } }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json(await loadCatalogPayload(), { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(request: Request) {
@@ -216,7 +155,5 @@ function uniqueList(value: string) { return uniqueCaseInsensitive(value.split(/[
 function uniqueCaseInsensitive(values: string[]) { const seen = new Set<string>(); return values.filter(value => { const key = normalizeForComparison(value); if (!key || seen.has(key)) return false; seen.add(key); return true; }); }
 function normalizeForComparison(value: string) { return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('es'); }
 function slugify(value: string) { return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 100); }
-function splitList(value: string) { return value.split(',').map(item => item.trim()).filter(Boolean); }
 function safeYouTubeUrl(value: string) { if (!value) return null; try { const url = new URL(value); return url.protocol === 'https:' && ['youtube.com', 'www.youtube.com', 'youtu.be'].includes(url.hostname) ? url.toString() : null; } catch { return null; } }
 function safeDriveFileUrl(value: string) { try { const url = new URL(value); if (url.protocol !== 'https:' || url.hostname !== 'drive.google.com') return null; const match = url.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})(?:\/|$)/); const id = match?.[1] ?? url.searchParams.get('id'); if (!id || !/^[A-Za-z0-9_-]{10,}$/.test(id)) return null; return { id, url: `https://drive.google.com/file/d/${id}/view` }; } catch { return null; } }
-function keyName(value: string) { const names: Record<string, string> = { C: 'DO', 'C♯': 'DO SOSTENIDO', D: 'RE', 'E♭': 'MI BEMOL', E: 'MI', F: 'FA', 'F♯': 'FA SOSTENIDO', G: 'SOL', 'A♭': 'LA BEMOL', A: 'LA', 'B♭': 'SI BEMOL', B: 'SI' }; return names[value] ?? value; }
