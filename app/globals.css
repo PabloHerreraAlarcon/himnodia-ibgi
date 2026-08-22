@@ -84,3 +84,15 @@
 
 /* Navegación segura del formulario */
 .composer-guide .back-link{padding:0;border:0;background:transparent;font-family:inherit;text-align:left;cursor:pointer}
+
+/* Desktop catalog pagination keeps the detail panel within reach. */
+.song-list .song-row:not(.desktop-page-visible){display:none}
+.desktop-song-pagination{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:14px 0 2px}
+.desktop-song-pagination button{min-height:40px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--olive-dark);font-size:10px;font-weight:700;cursor:pointer}
+.desktop-song-pagination button:disabled{color:#aaa;background:#f3f2ed;cursor:default}
+.desktop-song-pagination span{color:var(--muted);font-size:9px;text-align:center;white-space:nowrap}
+@media(max-width:820px){
+  .desktop-song-pagination{display:none}
+  .song-list .song-row:not(.desktop-page-visible){display:grid}
+  .song-list .song-row:not(.mobile-page-visible){display:none}
+}
