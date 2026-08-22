@@ -1,11 +1,15 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Download } from 'lucide-react';
 import type { CatalogPayload, CatalogResource as Resource, CatalogSong as Song, CatalogViewer as Viewer } from '../lib/catalog';
+import { musicalKeyOptions } from '../lib/musical-keys';
 
 const emptySong: Song = {id:'',title:'No hay himnos en la biblioteca',originalTitle:'',authors:[],translator:'',year:null,key:'',keyName:'',bpm:null,themes:[],musicians:'',scripture:'',history:'',lyric:[],category:'hymn',resources:[]};
 const mobilePageSize = 10;
+const musicalKeyOrder = new Map<string,number>(musicalKeyOptions.map(([value],index)=>[value,index]));
+const titleCollator = new Intl.Collator('es',{sensitivity:'base',numeric:true});
 
 const Icon = ({ children }: { children: React.ReactNode }) => <span className="icon" aria-hidden="true">{children}</span>;
 const structureLabel = /^(?:VERSO|ESTROFA|ESTRIBILLO|CORO|PUENTE|PRE[- ]?CORO|INTRO|INTERLUDIO|FINAL|CODA)(?:\s+\d+)?(?:\s*\([^)]*\))?$/i;
@@ -25,6 +29,7 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
   const [songs,setSongs]=useState<Song[]>(initialPayload.songs);
   const [query,setQuery]=useState('');
   const [categoryFilter,setCategoryFilter]=useState<'all'|'hymn'|'worship'|'exaltation'>('all');
+  const [sortMode,setSortMode]=useState<'recent'|'alphabetical'|'key'>('recent');
   const [mobilePage,setMobilePage]=useState(0);
   const [selectedId,setSelectedId]=useState(initialSelectedId??initialPayload.songs[0]?.id??'');
   const [tab,setTab]=useState<'letra'|'historia'|'notas'|'recursos'>('letra');
@@ -35,7 +40,7 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
   const [actionError,setActionError]=useState('');
   const [actionBusy,setActionBusy]=useState(false);
   const audioRef=useRef<HTMLAudioElement|null>(null);
-  const filtered=useMemo(()=>{const q=query.toLocaleLowerCase('es');return songs.filter(s=>(categoryFilter==='all'||s.category===categoryFilter)&&`${s.title} ${s.originalTitle} ${s.authors.join(' ')} ${s.themes.join(' ')} ${s.musicians}`.toLocaleLowerCase('es').includes(q));},[categoryFilter,query,songs]);
+  const filtered=useMemo(()=>{const q=query.toLocaleLowerCase('es');const matching=songs.filter(s=>(categoryFilter==='all'||s.category===categoryFilter)&&`${s.title} ${s.originalTitle} ${s.authors.join(' ')} ${s.themes.join(' ')} ${s.musicians}`.toLocaleLowerCase('es').includes(q));if(sortMode==='alphabetical')matching.sort((a,b)=>titleCollator.compare(a.title,b.title));if(sortMode==='key')matching.sort((a,b)=>(musicalKeyOrder.get(a.key)??999)-(musicalKeyOrder.get(b.key)??999)||titleCollator.compare(a.title,b.title));return matching;},[categoryFilter,query,songs,sortMode]);
   const mobilePageCount=Math.max(1,Math.ceil(filtered.length/mobilePageSize));
   const safeMobilePage=Math.min(mobilePage,mobilePageCount-1);
   const mobileStart=safeMobilePage*mobilePageSize;
@@ -52,7 +57,7 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
 
   return <main className="app-shell">
     <aside className="sidebar">
-      <a href="#biblioteca" className="brand church-brand" aria-label="IBGI, inicio"><img src="/brand/ibgi.svg" alt="IBGI" /></a>
+      <Link href="/" className="brand church-brand" aria-label="IBGI, volver al inicio"><img src="/brand/ibgi.svg" alt="IBGI" /></Link>
       <nav className="nav" aria-label="Navegación principal"><a className="active" href="#biblioteca"><Icon>⌂</Icon> Biblioteca</a><a href="#colecciones"><Icon>◇</Icon> Colecciones</a><a href="#favoritos"><Icon>♡</Icon> Favoritos</a>{viewer.canEdit&&<a href="/papelera"><Icon>♲</Icon> Papelera</a>}{viewer.isAdmin&&<><span className="nav-label">ADMINISTRACIÓN</span><a href="/admin?section=summary"><Icon>◎</Icon> Panel general</a><a href="/admin?section=users"><Icon>♙</Icon> Usuarios y roles</a></>}</nav>
       {viewer.signedIn?<div className="profile-card"><span className="avatar">{(viewer.displayName??'IB').slice(0,2).toUpperCase()}</span><span><b>{viewer.displayName}</b><small>{viewer.role==='admin'?'Administrador':viewer.role==='coordinator'?'Coordinador':viewer.role==='musician'?'Equipo de alabanza':'Acceso público'}</small></span><a className="profile-signout" href="/auth/logout?return_to=%2F">Cerrar sesión</a></div>:<div className="profile-card public-profile"><span className="avatar">IB</span><span><b>Visita pública</b><small>Biblioteca congregacional</small></span><a className="profile-signin" href="/login">Iniciar sesión</a></div>}
     </aside>
@@ -60,9 +65,9 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
       <header className="topbar"><div><p className="eyebrow">REPERTORIO</p><h1>Himnodia IBGI</h1></div><div className="top-actions">{viewer.canEdit?<a className="primary add-hymn-link" href="/hymnos/nuevo">＋ Añadir himno</a>:!viewer.signedIn?<a className="secondary add-hymn-link" href="/login">Iniciar sesión</a>:null}</div></header>
       <div className="content-grid fixed-grid">
         <section className="library-panel" aria-label="Listado de repertorio">
-          <div className="library-search"><label className="search"><span>⌕</span><input value={query} onChange={e=>{setQuery(e.target.value);setMobilePage(0);}} placeholder="Buscar himno, autor, tema o músicos…" aria-label="Buscar repertorio"/><kbd>⌘ K</kbd></label></div>
-          <div className="filter-row"><button className={`filter ${categoryFilter==='all'?'active':''}`} onClick={()=>{setCategoryFilter('all');setQuery('');setMobilePage(0);}}>Todos <span>{songs.length}</span></button><button className={`filter ${categoryFilter==='hymn'?'active':''}`} onClick={()=>{setCategoryFilter('hymn');setMobilePage(0);}}>Himnos</button><button className={`filter ${categoryFilter==='worship'?'active':''}`} onClick={()=>{setCategoryFilter('worship');setMobilePage(0);}}>Adoración</button><button className={`filter ${categoryFilter==='exaltation'?'active':''}`} onClick={()=>{setCategoryFilter('exaltation');setMobilePage(0);}}>Exaltación</button><button className="sort">Más recientes ↓</button></div>
-          <div className="song-list">{filtered.map((song,index)=><button key={song.id} className={`song-row ${selected.id===song.id?'selected':''} ${index>=mobileStart&&index<mobileEnd?'mobile-page-visible':''}`} onClick={()=>selectSong(song.id)}><span className="song-index">{String(index+1).padStart(2,'0')}</span><span className="song-main"><b>{song.title}</b><small>{song.authors.join(' · ')||'-'}</small></span><span className="song-meta musicians-meta"><small>PARTICIPACIÓN</small><b>{song.musicians||'-'}</b></span><span className="chevron">›</span></button>)}{filtered.length===0&&<p className="empty">No encontramos resultados para “{query}”.</p>}</div>
+          <div className="library-search"><label className="search"><span>⌕</span><input value={query} onChange={e=>{setQuery(e.target.value);setMobilePage(0);}} placeholder={viewer.member?'Buscar himno, autor, tema o músicos…':'Buscar himno, autor o tema…'} aria-label="Buscar repertorio"/><kbd>⌘ K</kbd></label></div>
+          <div className="filter-row"><button className={`filter ${categoryFilter==='all'?'active':''}`} onClick={()=>{setCategoryFilter('all');setQuery('');setMobilePage(0);}}>Todos <span>{songs.length}</span></button><button className={`filter ${categoryFilter==='hymn'?'active':''}`} onClick={()=>{setCategoryFilter('hymn');setMobilePage(0);}}>Himnos</button><button className={`filter ${categoryFilter==='worship'?'active':''}`} onClick={()=>{setCategoryFilter('worship');setMobilePage(0);}}>Adoración</button><button className={`filter ${categoryFilter==='exaltation'?'active':''}`} onClick={()=>{setCategoryFilter('exaltation');setMobilePage(0);}}>Exaltación</button><label className="sort-control"><span className="sr-only">Ordenar repertorio</span><select value={sortMode} onChange={event=>{setSortMode(event.target.value as typeof sortMode);setMobilePage(0);}} aria-label="Ordenar repertorio"><option value="recent">Más recientes</option><option value="alphabetical">Orden alfabético</option><option value="key">Por tonalidad</option></select></label></div>
+          <div className="song-list">{filtered.map((song,index)=><button key={song.id} className={`song-row ${viewer.member?'':'public-song-row'} ${selected.id===song.id?'selected':''} ${index>=mobileStart&&index<mobileEnd?'mobile-page-visible':''}`} onClick={()=>selectSong(song.id)}><span className="song-index">{String(index+1).padStart(2,'0')}</span><span className="song-main"><b>{song.title}</b><small>{song.authors.join(' · ')||'-'}</small></span>{viewer.member&&<span className="song-meta musicians-meta"><small>PARTICIPACIÓN</small><b>{song.musicians||'-'}</b></span>}<span className="chevron">›</span></button>)}{filtered.length===0&&<p className="empty">No encontramos resultados para “{query}”.</p>}</div>
           {filtered.length>mobilePageSize&&<nav className="mobile-song-pagination" aria-label="Páginas del repertorio"><button type="button" disabled={safeMobilePage===0} onClick={()=>goToMobilePage(safeMobilePage-1)}>← Anterior</button><span>Página {safeMobilePage+1} de {mobilePageCount}</span><button type="button" disabled={safeMobilePage===mobilePageCount-1} onClick={()=>goToMobilePage(safeMobilePage+1)}>Siguiente →</button></nav>}
           <p className="result-count desktop-result-count">{filtered.length} de {songs.length} registros</p>
           <p className="result-count mobile-result-count">{filtered.length?`Mostrando ${mobileStart+1}–${mobileEnd} de ${filtered.length}`:'0 resultados'}</p>

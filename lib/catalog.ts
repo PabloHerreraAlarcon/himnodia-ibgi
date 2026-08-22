@@ -42,7 +42,7 @@ export async function loadCatalogPayload():Promise<CatalogPayload>{
     return {
       id:`db-${hymn.id}`,title:hymn.title,originalTitle:hymn.originalTitle??'',authors:authors.length?authors:splitList(hymn.author),translator,
       year:hymn.yearWritten,key:hymn.musicalKey??'',keyName:hymn.musicalKey?musicalKeyName(hymn.musicalKey):'',bpm:hymn.bpm,
-      themes:hymnThemes.length?hymnThemes.map(theme=>theme.name):splitList(hymn.theme??''),musicians:hymn.instrumentation??'',scripture:hymn.scripture??'',
+      themes:hymnThemes.length?hymnThemes.map(theme=>theme.name):splitList(hymn.theme??''),musicians:access.canViewPrivate?hymn.instrumentation??'':'',scripture:hymn.scripture??'',
       history:hymn.history??'',directorNotes:access.canViewPrivate?hymn.directorNotes??'':'',lyric:hymn.lyrics.split(/\r?\n/).filter(Boolean),
       category:hymn.category==='praise'?'worship':hymn.category as CatalogSong['category'],youtubeUrl:hymn.youtubeUrl,
       resources:(filesBySong.get(hymn.id)??[]).filter(file=>file.kind!=='video'&&(access.canViewPrivate||file.visibility==='public')).map(file=>({

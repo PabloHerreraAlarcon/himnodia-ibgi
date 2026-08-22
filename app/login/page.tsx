@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { getAuthUser, getSupabaseConfig, safeReturnPath } from '../auth/server';
 
 export const dynamic = 'force-dynamic';
@@ -9,7 +10,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const error = errorMessage(params.error);
 
   return <main className="login-shell"><section className="login-card auth-card">
-    <img className="login-ibgi" src="/brand/ibgi.svg" alt="IBGI"/>
+    <Link href="/" aria-label="IBGI, volver al inicio"><img className="login-ibgi" src="/brand/ibgi.svg" alt="IBGI"/></Link>
     <p className="eyebrow">HIMNODIA IBGI</p>
     <h1>Iniciar sesión</h1>
     <p>Accede al repertorio y a los recursos privados de tu equipo de alabanza.</p>

@@ -1,10 +1,12 @@
+import Link from 'next/link';
+
 export const dynamic = 'force-dynamic';
 
 export default async function ActivatePage({ searchParams }: { searchParams: Promise<{ enviado?: string; error?: string }> }) {
   const params = await searchParams;
   const sent = params.enviado === '1';
   return <main className="login-shell"><section className="login-card auth-card">
-    <img className="login-ibgi" src="/brand/ibgi.svg" alt="IBGI"/>
+    <Link href="/" aria-label="IBGI, volver al inicio"><img className="login-ibgi" src="/brand/ibgi.svg" alt="IBGI"/></Link>
     <p className="eyebrow">PRIMER ACCESO</p><h1>Activar invitación</h1>
     <p>{sent?'Si tu correo tiene acceso autorizado, recibirás un enlace para verificarlo y crear tu contraseña.':'Usa el mismo correo que el administrador registró en Himnodia IBGI.'}</p>
     {params.error==='configuracion'&&<div className="auth-alert" role="alert">La activación todavía no está disponible. Inténtalo nuevamente más tarde.</div>}

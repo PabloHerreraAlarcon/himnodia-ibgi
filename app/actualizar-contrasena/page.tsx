@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { requireAuthUser } from '../auth/server';
 
 export const dynamic = 'force-dynamic';
@@ -6,7 +7,7 @@ export default async function UpdatePasswordPage({ searchParams }: { searchParam
   const user = await requireAuthUser('/actualizar-contrasena');
   const error = (await searchParams).error;
   return <main className="login-shell"><section className="login-card auth-card">
-    <img className="login-ibgi" src="/brand/ibgi.svg" alt="IBGI"/>
+    <Link href="/" aria-label="IBGI, volver al inicio"><img className="login-ibgi" src="/brand/ibgi.svg" alt="IBGI"/></Link>
     <p className="eyebrow">CUENTA VERIFICADA</p><h1>Crear contraseña</h1>
     <p>Establece una contraseña para <strong>{user.email}</strong>.</p>
     {error&&<div className="auth-alert" role="alert">Usa al menos 10 caracteres y confirma exactamente la misma contraseña.</div>}
