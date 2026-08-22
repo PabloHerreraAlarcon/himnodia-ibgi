@@ -20,7 +20,7 @@ export async function loadCatalogPayload():Promise<CatalogPayload>{
   const db=getDb();
   const active=and(eq(songs.published,true),isNull(songs.deletedAt));
   const [hymnRows,peopleRows,themeLinkRows,fileRows,contributorRows,themeRows]=await Promise.all([
-    db.select().from(songs).where(active).orderBy(desc(songs.createdAt),asc(songs.id)).all(),
+    db.select().from(songs).where(active).orderBy(asc(songs.title),asc(songs.id)).all(),
     db.select({songId:songContributors.songId,name:contributors.name,role:songContributors.role,position:songContributors.position})
       .from(songContributors).innerJoin(contributors,eq(songContributors.contributorId,contributors.id)).innerJoin(songs,eq(songContributors.songId,songs.id))
       .where(active).orderBy(asc(songContributors.songId),asc(songContributors.position)).all(),
@@ -52,6 +52,7 @@ export async function loadCatalogPayload():Promise<CatalogPayload>{
       })),
     };
   });
+  result.sort((a, b) => a.title.localeCompare(b.title, "es", { sensitivity: "base" }));
   return {songs:result,viewer:{signedIn:Boolean(access.user),member:access.canViewPrivate,role:access.role,displayName:access.user?.displayName??null,canViewDirectorNotes:access.canViewDirectorNotes,canEdit:access.canEdit,isAdmin:access.isAdmin},catalogs:{
     titles:uniqueCaseInsensitive([...seedTitles,...hymnRows.map(hymn=>hymn.title)]),
     contributors:uniqueCaseInsensitive([...seedContributors,...contributorRows.map(row=>row.name)]),
