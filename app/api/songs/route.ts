@@ -5,7 +5,7 @@ import { getAccessContext } from '../../permissions';
 import { getDb } from '../../../db';
 import { ensureCatalogSchema } from '../../../db/ensure-schema';
 import { auditLog, contributors, resources, songContributors, songs, songThemes, themes } from '../../../db/schema';
-import { loadCatalogPayload } from '../../../lib/catalog';
+import { loadCatalogPayload, participationOptions } from '../../../lib/catalog';
 import { musicalKeyValues } from '../../../lib/musical-keys';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +16,7 @@ const PDF_LIMIT = 15 * 1024 * 1024;
 const AUDIO_LIMIT = 50 * 1024 * 1024;
 const PDF_TYPES = new Set(['application/pdf']);
 const AUDIO_TYPES = new Set(['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/wav', 'audio/ogg']);
-const PARTICIPATION = new Set(['Músicos', 'Instrumentistas', 'Voces + piano']);
+const PARTICIPATION = new Set<string>(participationOptions);
 const CATEGORIES = new Set(['hymn', 'worship', 'exaltation']);
 const RESOURCE_KINDS = new Set(['score', 'chords', 'audio']);
 type ResourceVisibility = 'public' | 'private';

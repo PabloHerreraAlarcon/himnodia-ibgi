@@ -6,6 +6,7 @@ import { ensureCatalogSchema } from '../../../../db/ensure-schema';
 import { contributors, resources, songs, themes } from '../../../../db/schema';
 import { getAccessContext } from '../../../permissions';
 import { musicalKeyValues } from '../../../../lib/musical-keys';
+import { participationOptions } from '../../../../lib/catalog';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +17,7 @@ type NewResourceInput = { label: string; kind: Kind; visibility: Visibility; url
 const kinds = new Set<Kind>(['score','chords','audio']);
 const visibilities = new Set<Visibility>(['public','private']);
 const categories = new Set(['hymn','worship','exaltation']);
-const participation = new Set(['Músicos','Instrumentistas','Voces + piano']);
+const participation = new Set<string>(participationOptions);
 const audioTypes = new Set(['audio/mpeg','audio/mp4','audio/x-m4a','audio/wav','audio/ogg']);
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {

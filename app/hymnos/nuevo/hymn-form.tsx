@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AppLink as Link } from '../../ui/app-link';
 import { musicalKeyOptions } from '../../../lib/musical-keys';
+import { participationOptions } from '../../../lib/participation';
 
 type Visibility = 'public' | 'private';
 type Upload = { id: string; file: File; label: string; kind: 'score' | 'chords' | 'audio'; visibility: Visibility };
@@ -88,7 +89,7 @@ export default function HymnForm({ userName, initialSong }: { userName: string; 
             <label className="field"><span>Traducción</span><input name="translator" maxLength={160} list="existing-contributors" defaultValue={initialSong?.translator} placeholder="Nombre del traductor o equipo"/><datalist id="existing-contributors">{catalogs.contributors.map(name=><option value={name} key={name}/>)}</datalist></label>
             <label className="field"><span>Año o periodo</span><input name="year" list="year-period-options" maxLength={12} defaultValue={initialSong?.year??''} placeholder="Ej. 1969 o Siglo XX"/><datalist id="year-period-options"><option value="Siglo XX"/></datalist><small>Escribe el año exacto o selecciona “Siglo XX” cuando no esté disponible.</small></label>
             <label className="field"><span>Tipo</span><select name="category" defaultValue={initialSong?.category??'hymn'}><option value="hymn">Himno</option><option value="worship">Adoración</option><option value="exaltation">Exaltación</option></select></label>
-            <label className="field"><span>Participación</span><select name="instrumentation" defaultValue={initialSong?.instrumentation??''}><option value="">Sin especificar</option><option>Músicos</option><option>Instrumentistas</option><option>Voces + piano</option></select></label>
+            <label className="field"><span>Participación</span><select name="instrumentation" defaultValue={initialSong?.instrumentation??''}><option value="">Sin especificar</option>{participationOptions.map(option=><option key={option} value={option}>{option}</option>)}</select></label>
           </div></section>
 
           <section className="form-section" id="musica"><div className="section-heading"><span>02</span><div><h3>Música y teología</h3><p>Datos prácticos para el ensayo y criterios que conectan el repertorio.</p></div></div><div className="form-grid">

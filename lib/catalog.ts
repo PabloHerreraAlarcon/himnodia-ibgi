@@ -11,7 +11,8 @@ export type CatalogViewer={signedIn:boolean;member:boolean;role:'admin'|'coordin
 export type CatalogSong={id:string;title:string;originalTitle:string;authors:string[];translator:string;year:number|string|null;key:string;keyName:string;bpm:number|null;themes:string[];musicians:string;scripture:string;history:string;directorNotes?:string;requiresAttention?:boolean;lyric:string[];category?:'hymn'|'worship'|'exaltation';youtubeUrl?:string|null;resources:CatalogResource[]};
 export type CatalogPayload={songs:CatalogSong[];viewer:CatalogViewer;catalogs:{titles:string[];contributors:string[];themes:string[]}};
 
-const seedTitles=['Santo, Santo, Santo','Castillo fuerte es nuestro Dios','Oh, criaturas del Señor','En Cristo solamente'];
+export const seedTitles=['Santo, Santo, Santo','Castillo fuerte es nuestro Dios','Oh, criaturas del Señor','En Cristo solamente'];
+export { participationOptions, type ParticipationOption } from './participation';
 const seedContributors=['Reginald Heber','Juan Bautista Cabrera','Martín Lutero','Federico Fliedner','Francisco de Asís','William H. Draper','Vicente Mendoza','Keith Getty','Stuart Townend','Equipo Himnodia IBGI'];
 const seedThemes=['Santidad de Dios','Trinidad','Adoración','Confianza','Soberanía de Dios','Perseverancia','Creación','Alabanza','Providencia','Evangelio','Cristología','Gracia'];
 

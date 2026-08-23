@@ -2,14 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppLink as Link } from './ui/app-link';
-import { AlertTriangle, Download, MessageSquareText } from 'lucide-react';
+import { Download } from 'lucide-react';
 import type { CatalogPayload, CatalogResource as Resource, CatalogSong as Song, CatalogViewer as Viewer } from '../lib/catalog';
+import { participationOptions } from '../lib/participation';
 import { musicalKeyOptions } from '../lib/musical-keys';
 
 const emptySong: Song = {id:'',title:'No hay himnos en la biblioteca',originalTitle:'',authors:[],translator:'',year:null,key:'',keyName:'',bpm:null,themes:[],musicians:'',scripture:'',history:'',lyric:[],category:'hymn',resources:[]};
 const mobilePageSize = 10;
 const desktopPageSize = 15;
-const musicalKeyOrder = new Map<string,number>(musicalKeyOptions.map(([value],index)=>[value,index]));
 const titleCollator = new Intl.Collator('es',{sensitivity:'base',numeric:true});
 
 const Icon = ({ children }: { children: React.ReactNode }) => <span className="icon" aria-hidden="true">{children}</span>;
@@ -28,43 +28,131 @@ const driveDownloadUrl = (url?: string | null) => { const id=driveFileId(url); r
 
 export default function LibraryClient({initialPayload,initialSelectedId}:{initialPayload:CatalogPayload;initialSelectedId?:string}) {
   const [songs,setSongs]=useState<Song[]>(initialPayload.songs);
+  const [selectedId,setSelectedId]=useState<string>(initialSelectedId||initialPayload.songs[0]?.id||'');
   const [query,setQuery]=useState('');
   const [categoryFilter,setCategoryFilter]=useState<'all'|'hymn'|'worship'|'exaltation'>('all');
-  const [sortMode,setSortMode]=useState<'recent'|'alphabetical'|'key'>('alphabetical');
-  const [keyFilter,setKeyFilter]=useState('all');
+  const [sortMode,setSortMode]=useState<'alphabetical'|'recent'>('alphabetical');
+  const [keyFilter,setKeyFilter]=useState<string>('all');
+  const [participationFilter,setParticipationFilter]=useState<string>('');
+  const [themeFilter,setThemeFilter]=useState<string>('all');
+  const [leadershipFilter,setLeadershipFilter]=useState<'all'|'with_notes'|'requires_attention'|'both'>('all');
+  const [filtersOpen,setFiltersOpen]=useState(false);
   const [mobilePage,setMobilePage]=useState(0);
   const [desktopPage,setDesktopPage]=useState(0);
-  const [selectedId,setSelectedId]=useState(initialSelectedId??initialPayload.songs[0]?.id??'');
   const [tab,setTab]=useState<'letra'|'historia'|'notas'|'recursos'>('letra');
-  const [viewer]=useState<Viewer>(initialPayload.viewer);
+  const [songMenuOpen,setSongMenuOpen]=useState(false);
+  const [actionBusy,setActionBusy]=useState(false);
+  const [actionError,setActionError]=useState('');
   const [playing,setPlaying]=useState<string|null>(null);
   const [previewResource,setPreviewResource]=useState<Resource|null>(null);
-  const [songMenuOpen,setSongMenuOpen]=useState(false);
-  const [actionError,setActionError]=useState('');
-  const [actionBusy,setActionBusy]=useState(false);
   const audioRef=useRef<HTMLAudioElement|null>(null);
-  const availableKeyOptions=useMemo(()=>musicalKeyOptions.filter(([value])=>songs.some(song=>song.key===value)),[songs]);
-  const filtered=useMemo(()=>{const q=query.toLocaleLowerCase('es');const matching=songs.filter(s=>(categoryFilter==='all'||s.category===categoryFilter)&&(sortMode!=='key'||keyFilter==='all'||(keyFilter==='missing'?!s.key:s.key===keyFilter))&&`${s.title} ${s.originalTitle} ${s.authors.join(' ')} ${s.themes.join(' ')} ${s.musicians}`.toLocaleLowerCase('es').includes(q));if(sortMode==='alphabetical')matching.sort((a,b)=>titleCollator.compare(a.title,b.title));if(sortMode==='key')matching.sort((a,b)=>(musicalKeyOrder.get(a.key)??999)-(musicalKeyOrder.get(b.key)??999)||titleCollator.compare(a.title,b.title));return matching;},[categoryFilter,keyFilter,query,songs,sortMode]);
+  const filterPopoverRef=useRef<HTMLDivElement|null>(null);
+
+  const viewer:Viewer=initialPayload.viewer;
+
+  const activeAdvancedCount =
+    (keyFilter !== 'all' ? 1 : 0) +
+    (viewer.member && participationFilter !== '' ? 1 : 0) +
+    (themeFilter !== 'all' ? 1 : 0) +
+    (viewer.canViewDirectorNotes && leadershipFilter !== 'all' ? 1 : 0) +
+    (sortMode !== 'alphabetical' ? 1 : 0);
+
+  const filtered=useMemo(()=>{
+    const q=query.trim().toLowerCase();
+    return songs.filter(song=>{
+      const matchesCategory=categoryFilter==='all'||song.category===categoryFilter;
+      const matchesKey=keyFilter==='all'?true:keyFilter==='missing'?!song.key:song.key===keyFilter;
+      const matchesParticipation=!viewer.member||!participationFilter
+        ? true
+        : song.musicians===participationFilter;
+      const matchesTheme=themeFilter==='all'||song.themes.includes(themeFilter);
+      const matchesLeadership=!viewer.canViewDirectorNotes||leadershipFilter==='all'
+        ? true
+        : leadershipFilter==='with_notes'
+        ? Boolean(song.directorNotes)
+        : leadershipFilter==='requires_attention'
+        ? Boolean(song.requiresAttention)
+        : leadershipFilter==='both'
+        ? Boolean(song.directorNotes)&&Boolean(song.requiresAttention)
+        : true;
+      const matchesSearch=!q||song.title.toLowerCase().includes(q)||song.originalTitle.toLowerCase().includes(q)||song.authors.some(a=>a.toLowerCase().includes(q))||song.themes.some(t=>t.toLowerCase().includes(q))||(viewer.member&&song.musicians.toLowerCase().includes(q));
+
+      return matchesCategory&&matchesKey&&matchesParticipation&&matchesTheme&&matchesLeadership&&matchesSearch;
+    }).sort((a,b)=>{
+      if(sortMode==='alphabetical')return titleCollator.compare(a.title,b.title);
+      if(sortMode==='recent'){
+        const aNum=parseInt(a.id.replace(/^db-/,''),10)||0;
+        const bNum=parseInt(b.id.replace(/^db-/,''),10)||0;
+        return bNum-aNum;
+      }
+      return 0;
+    });
+  },[songs,query,categoryFilter,keyFilter,participationFilter,themeFilter,leadershipFilter,sortMode,viewer.member,viewer.canViewDirectorNotes]);
+
+  const availableKeyOptions=useMemo(()=>{
+    const usedKeys=new Set(songs.map(song=>song.key).filter(Boolean));
+    return musicalKeyOptions.filter(([value])=>usedKeys.has(value));
+  },[songs]);
+
+  const availableThemes=useMemo(()=>{
+    const fromCatalogs=initialPayload.catalogs?.themes??[];
+    const fromSongs=songs.flatMap(s=>s.themes);
+    const unique=Array.from(new Set([...fromCatalogs,...fromSongs].filter(Boolean)));
+    return unique.sort((a,b)=>titleCollator.compare(a,b));
+  },[initialPayload.catalogs,songs]);
+
   const mobilePageCount=Math.max(1,Math.ceil(filtered.length/mobilePageSize));
-  const safeMobilePage=Math.min(mobilePage,mobilePageCount-1);
-  const mobileStart=safeMobilePage*mobilePageSize;
-  const mobileEnd=Math.min(mobileStart+mobilePageSize,filtered.length);
   const desktopPageCount=Math.max(1,Math.ceil(filtered.length/desktopPageSize));
+  const safeMobilePage=Math.min(mobilePage,mobilePageCount-1);
   const safeDesktopPage=Math.min(desktopPage,desktopPageCount-1);
+  const mobileStart=safeMobilePage*mobilePageSize;
+  const mobileEnd=mobileStart+mobilePageSize;
   const desktopStart=safeDesktopPage*desktopPageSize;
   const desktopEnd=Math.min(desktopStart+desktopPageSize,filtered.length);
   const selected=songs.find(s=>s.id===selectedId)??songs[0]??emptySong;
   const visibleTab=tab==='notas'&&(!viewer.canViewDirectorNotes||(!selected.directorNotes&&!selected.requiresAttention))?'letra':tab;
 
   const resetPagination=()=>{setMobilePage(0);setDesktopPage(0);};
+  const clearAdvancedFilters=()=>{
+    setKeyFilter('all');
+    setParticipationFilter('');
+    setThemeFilter('all');
+    setLeadershipFilter('all');
+    setSortMode('alphabetical');
+    resetPagination();
+  };
+  const resetLibrary=()=>{
+    setQuery('');
+    setCategoryFilter('all');
+    clearAdvancedFilters();
+    setFiltersOpen(false);
+  };
   const filterBy=(value:string)=>{setQuery(value);resetPagination();document.querySelector('.library-panel')?.scrollIntoView({behavior:'smooth',block:'start'});};
-  const selectSong=(id:string)=>{setSelectedId(id);setTab('letra');if(window.matchMedia('(max-width: 820px)').matches)window.requestAnimationFrame(()=>document.querySelector('.detail-panel')?.scrollIntoView({behavior:'smooth',block:'start'}));};
-  const goToMobilePage=(page:number)=>{setMobilePage(page);document.querySelector('.library-panel')?.scrollIntoView({behavior:'smooth',block:'start'});};
-  const goToDesktopPage=(page:number)=>{setDesktopPage(page);document.querySelector('.library-panel')?.scrollIntoView({behavior:'smooth',block:'start'});};
-  const resetLibrary=()=>{setQuery('');setCategoryFilter('all');setSortMode('alphabetical');setKeyFilter('all');resetPagination();setSelectedId(songs[0]?.id??'');setTab('letra');setSongMenuOpen(false);window.scrollTo({top:0,behavior:'smooth'});};
+  const selectSong=(id:string)=>{setSelectedId(id);setSongMenuOpen(false);setActionError('');};
+  const goToMobilePage=(page:number)=>{setMobilePage(Math.max(0,Math.min(page,mobilePageCount-1)));document.querySelector('.song-list')?.scrollIntoView({behavior:'smooth',block:'start'});};
+  const goToDesktopPage=(page:number)=>{setDesktopPage(Math.max(0,Math.min(page,desktopPageCount-1)));document.querySelector('.song-list')?.scrollIntoView({behavior:'smooth',block:'start'});};
   const openDetailTab=(next:'letra'|'recursos')=>{setTab(next);window.requestAnimationFrame(()=>document.querySelector('.tabs')?.scrollIntoView({behavior:'smooth',block:'start'}));};
   const playResource=(resource:Resource)=>{if(playing===resource.label){audioRef.current?.pause();setPlaying(null);return;}audioRef.current?.pause();if(resource.url){const audio=new Audio(resource.url);audioRef.current=audio;audio.onended=()=>setPlaying(null);audio.play().then(()=>setPlaying(resource.label)).catch(()=>setPlaying(null));}else setPlaying(resource.label);};
   const trashSelected=async()=>{if(!selected?.id.startsWith('db-')||!window.confirm(`¿Enviar “${selected.title}” a la papelera? Podrás restaurarlo después.`))return;setActionBusy(true);setActionError('');try{const response=await fetch(`/api/songs/${encodeURIComponent(selected.id)}/trash`,{method:'POST',headers:{Accept:'application/json'}});const data=await response.json();if(!response.ok)throw new Error(data.error||'No pudimos enviar el himno a la papelera.');const remaining=songs.filter(song=>song.id!==selected.id);setSongs(remaining);setSelectedId(remaining[0]?.id??'');setSongMenuOpen(false);}catch(reason){setActionError(reason instanceof Error?reason.message:'No pudimos completar la acción.');}finally{setActionBusy(false);}};
+
+  useEffect(()=>{
+    if(!filtersOpen)return;
+    const handleOutside=(event:MouseEvent)=>{
+      if(filterPopoverRef.current&&!filterPopoverRef.current.contains(event.target as Node)){
+        setFiltersOpen(false);
+      }
+    };
+    const handleEscape=(event:KeyboardEvent)=>{
+      if(event.key==='Escape')setFiltersOpen(false);
+    };
+    document.addEventListener('mousedown',handleOutside);
+    window.addEventListener('keydown',handleEscape);
+    return()=>{
+      document.removeEventListener('mousedown',handleOutside);
+      window.removeEventListener('keydown',handleEscape);
+    };
+  },[filtersOpen]);
+
   useEffect(()=>{if(!previewResource)return;const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setPreviewResource(null);};document.body.style.overflow='hidden';window.addEventListener('keydown',close);return()=>{document.body.style.overflow='';window.removeEventListener('keydown',close);};},[previewResource]);
 
   return <main className="app-shell">
@@ -78,11 +166,104 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
       <div className="content-grid fixed-grid">
         <section className="library-panel" aria-label="Listado de repertorio">
           <div className="library-search"><label className="search"><span>⌕</span><input value={query} onChange={e=>{setQuery(e.target.value);resetPagination();}} placeholder={viewer.member?'Buscar himno, autor, tema o músicos…':'Buscar himno, autor o tema…'} aria-label="Buscar repertorio"/><kbd>⌘ K</kbd></label></div>
-          <div className="filter-row"><button className={`filter ${categoryFilter==='all'?'active':''}`} onClick={()=>{setCategoryFilter('all');setQuery('');resetPagination();}}>Todos <span>{songs.length}</span></button><button className={`filter ${categoryFilter==='hymn'?'active':''}`} onClick={()=>{setCategoryFilter('hymn');resetPagination();}}>Himnos</button><button className={`filter ${categoryFilter==='worship'?'active':''}`} onClick={()=>{setCategoryFilter('worship');resetPagination();}}>Adoración</button><button className={`filter ${categoryFilter==='exaltation'?'active':''}`} onClick={()=>{setCategoryFilter('exaltation');resetPagination();}}>Exaltación</button><label className="sort-control"><span className="sr-only">Ordenar repertorio</span><select value={sortMode} onChange={event=>{const next=event.target.value as typeof sortMode;setSortMode(next);if(next!=='key')setKeyFilter('all');resetPagination();}} aria-label="Ordenar repertorio"><option value="recent">Más recientes</option><option value="alphabetical">Orden alfabético</option><option value="key">Por tonalidad</option></select></label></div>
-          {sortMode==='key'&&<div className="key-filter-row"><label><span>Seleccionar tonalidad</span><select value={keyFilter} onChange={event=>{setKeyFilter(event.target.value);resetPagination();}}><option value="all">Todas las tonalidades</option>{availableKeyOptions.map(([value,label])=><option key={value} value={value}>{label}</option>)}<option value="missing">Sin tonalidad</option></select></label><button type="button" aria-label="Quitar filtro por tonalidad" onClick={()=>{setKeyFilter('all');setSortMode('alphabetical');resetPagination();}}>× Quitar filtro</button></div>}
-          <div className="song-list">{filtered.map((song,index)=><button key={song.id} className={`song-row ${viewer.member?'':'public-song-row'} ${selected.id===song.id?'selected':''} ${index>=mobileStart&&index<mobileEnd?'mobile-page-visible':''} ${index>=desktopStart&&index<desktopEnd?'desktop-page-visible':''}`} onClick={()=>selectSong(song.id)}><span className="song-index">{String(index+1).padStart(2,'0')}</span><span className="song-main"><b>{song.title}{viewer.canViewDirectorNotes&&song.requiresAttention&&<span className="attention-indicator" title="Requiere atención del liderazgo" aria-label="Requiere atención del liderazgo"><AlertTriangle size={12} strokeWidth={2.2} /></span>}{viewer.canViewDirectorNotes&&!song.requiresAttention&&Boolean(song.directorNotes)&&<span className="notes-indicator" title="Tiene nota del liderazgo" aria-label="Tiene nota del liderazgo"><MessageSquareText size={12} strokeWidth={2} /></span>}</b><small>{song.authors.join(' · ')||'-'}</small></span>{viewer.member&&<span className="song-meta musicians-meta"><small>PARTICIPACIÓN</small><b>{song.musicians||'-'}</b></span>}<span className="chevron">›</span></button>)}{filtered.length===0&&<p className="empty">No encontramos resultados para “{query}”.</p>}</div>
+          <div className="filter-row">
+            <button className={`filter ${categoryFilter==='all'?'active':''}`} onClick={()=>{setCategoryFilter('all');setQuery('');resetPagination();}}>Todos</button>
+            <button className={`filter ${categoryFilter==='hymn'?'active':''}`} onClick={()=>{setCategoryFilter('hymn');resetPagination();}}>Himnos</button>
+            <button className={`filter ${categoryFilter==='worship'?'active':''}`} onClick={()=>{setCategoryFilter('worship');resetPagination();}}>Adoración</button>
+            <button className={`filter ${categoryFilter==='exaltation'?'active':''}`} onClick={()=>{setCategoryFilter('exaltation');resetPagination();}}>Exaltación</button>
+            <div className="advanced-filters-wrap" ref={filterPopoverRef}>
+              <button
+                type="button"
+                className={`filter more-filters-btn ${activeAdvancedCount>0?'has-active':''} ${filtersOpen?'open':''}`}
+                onClick={()=>setFiltersOpen(prev=>!prev)}
+                aria-expanded={filtersOpen}
+                aria-haspopup="dialog"
+                aria-controls="advanced-filters-popover"
+              >
+                <span>＋ Más filtros</span>
+                {activeAdvancedCount>0&&<span className="filters-count-badge">· {activeAdvancedCount}</span>}
+              </button>
+              {filtersOpen&&(
+                <div id="advanced-filters-popover" className="filters-popover" role="dialog" aria-label="Filtros avanzados">
+                  <div className="popover-header">
+                    <strong>Filtros avanzados</strong>
+                    <button type="button" className="popover-close" onClick={()=>setFiltersOpen(false)} aria-label="Cerrar filtros">×</button>
+                  </div>
+                  <div className="popover-body">
+                    <label className="popover-field">
+                      <span>Tonalidad</span>
+                      <select value={keyFilter} onChange={e=>{setKeyFilter(e.target.value);resetPagination();}}>
+                        <option value="all">Todas las tonalidades</option>
+                        {availableKeyOptions.map(([value,label])=><option key={value} value={value}>{label}</option>)}
+                        <option value="missing">Sin tonalidad</option>
+                      </select>
+                    </label>
+
+                    {viewer.member&&(
+                      <label className="popover-field">
+                        <span>Participación</span>
+                        <select value={participationFilter} onChange={e=>{setParticipationFilter(e.target.value);resetPagination();}}>
+                          <option value="">Sin especificar</option>
+                          {participationOptions.map(option=><option key={option} value={option}>{option}</option>)}
+                        </select>
+                      </label>
+                    )}
+
+                    <label className="popover-field">
+                      <span>Temática</span>
+                      <select value={themeFilter} onChange={e=>{setThemeFilter(e.target.value);resetPagination();}}>
+                        <option value="all">Todas las temáticas</option>
+                        {availableThemes.map(theme=><option key={theme} value={theme}>{theme}</option>)}
+                      </select>
+                    </label>
+
+                    {viewer.canViewDirectorNotes&&(
+                      <label className="popover-field">
+                        <span>Estado de liderazgo</span>
+                        <select value={leadershipFilter} onChange={e=>{setLeadershipFilter(e.target.value as typeof leadershipFilter);resetPagination();}}>
+                          <option value="all">Todos los estados</option>
+                          <option value="with_notes">Con notas</option>
+                          <option value="requires_attention">Requiere atención</option>
+                          <option value="both">Notas y atención</option>
+                        </select>
+                      </label>
+                    )}
+
+                    <label className="popover-field">
+                      <span>Ordenar por</span>
+                      <select value={sortMode} onChange={e=>{setSortMode(e.target.value as typeof sortMode);resetPagination();}}>
+                        <option value="alphabetical">Orden alfabético</option>
+                        <option value="recent">Más recientes</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="popover-footer">
+                    <button
+                      type="button"
+                      className="popover-reset-btn"
+                      disabled={activeAdvancedCount===0}
+                      onClick={clearAdvancedFilters}
+                    >
+                      Limpiar filtros
+                    </button>
+                    <button
+                      type="button"
+                      className="popover-apply-btn"
+                      onClick={()=>setFiltersOpen(false)}
+                    >
+                      Listo
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="library-results-count">
+            <span>{filtered.length} {filtered.length===1?'resultado':'resultados'}</span>
+          </div>
+          <div className="song-list">{filtered.map((song,index)=><button key={song.id} className={`song-row ${viewer.member?'':'public-song-row'} ${selected.id===song.id?'selected':''} ${index>=mobileStart&&index<mobileEnd?'mobile-page-visible':''} ${index>=desktopStart&&index<desktopEnd?'desktop-page-visible':''}`} onClick={()=>selectSong(song.id)}><span className="song-index">{String(index+1).padStart(2,'0')}</span><span className="song-main"><b>{song.title}{viewer.canViewDirectorNotes&&(song.requiresAttention?<span className="status-dot dot-attention" role="img" title="Requiere atención del liderazgo" aria-label="Requiere atención del liderazgo"/>:Boolean(song.directorNotes)?<span className="status-dot dot-note" role="img" title="Tiene nota del liderazgo" aria-label="Tiene nota del liderazgo"/>:null)}</b><small>{song.authors.join(' · ')||'-'}</small></span>{viewer.member&&<span className="song-meta musicians-meta"><small>PARTICIPACIÓN</small><b>{song.musicians||'-'}</b></span>}<span className="chevron">›</span></button>)}{filtered.length===0&&<p className="empty">No encontramos resultados para “{query}”.</p>}</div>
           {filtered.length>desktopPageSize&&<nav className="desktop-song-pagination" aria-label="Páginas del repertorio"><button type="button" disabled={safeDesktopPage===0} onClick={()=>goToDesktopPage(safeDesktopPage-1)}>← Anterior</button><span>Página {safeDesktopPage+1} de {desktopPageCount}</span><button type="button" disabled={safeDesktopPage===desktopPageCount-1} onClick={()=>goToDesktopPage(safeDesktopPage+1)}>Siguiente →</button></nav>}
-          {filtered.length>mobilePageSize&&<nav className="mobile-song-pagination" aria-label="Páginas del repertorio"><button type="button" disabled={safeMobilePage===0} onClick={()=>goToMobilePage(safeMobilePage-1)}>← Anterior</button><span>Página {safeMobilePage+1} de {mobilePageCount}</span><button type="button" disabled={safeMobilePage===mobilePageCount-1} onClick={()=>goToMobilePage(mobilePage+1)}>Siguiente →</button></nav>}
+          {filtered.length>mobilePageSize&&<nav className="mobile-song-pagination" aria-label="Páginas del repertorio"><button type="button" disabled={safeMobilePage===0} onClick={()=>goToMobilePage(safeMobilePage-1)}>← Anterior</button><span>Página {safeMobilePage+1} de {mobilePageCount}</span><button type="button" disabled={safeMobilePage===mobilePageCount-1} onClick={()=>goToMobilePage(safeMobilePage+1)}>Siguiente →</button></nav>}
           <p className="result-count desktop-result-count">{filtered.length?`Mostrando ${desktopStart+1}–${desktopEnd} de ${filtered.length}`:'0 resultados'}</p>
           <p className="result-count mobile-result-count">{filtered.length?`Mostrando ${mobileStart+1}–${mobileEnd} de ${filtered.length}`:'0 resultados'}</p>
         </section>
@@ -92,10 +273,10 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
           <div className="facts"><span><small>TONALIDAD</small><b>{selected.key?`${selected.key} (${selected.keyName})`:'-'}</b></span><span><small>TEMPO</small><b>{selected.bpm?`${selected.bpm} BPM`:'-'}</b></span><span><small>REFERENCIA</small><b>{selected.scripture||'-'}</b></span></div>
           <dl className="hymn-identity"><div><dt>AUTORÍA</dt><dd>{selected.authors.length?selected.authors.map(author=><button key={author} onClick={()=>filterBy(author)}>{author}</button>):'-'}</dd></div><div><dt>AÑO</dt><dd>{selected.year??'-'}</dd></div><div><dt>TÍTULO ORIGINAL</dt><dd>{selected.originalTitle||'-'}</dd></div><div><dt>TRADUCCIÓN</dt><dd>{selected.translator||'-'}</dd></div></dl>
           <div className="theme-block"><small>TEMÁTICAS</small><div>{selected.themes.length?selected.themes.map(theme=><button key={theme} onClick={()=>filterBy(theme)}>{theme}</button>):<em>-</em>}</div></div>
-          <div className="tabs" role="tablist"><button role="tab" aria-selected={visibleTab==='letra'} onClick={()=>setTab('letra')} className={visibleTab==='letra'?'active':''}>Letra</button><button role="tab" aria-selected={visibleTab==='historia'} onClick={()=>setTab('historia')} className={visibleTab==='historia'?'active':''}>Sobre el himno</button>{viewer.canViewDirectorNotes&&(selected.directorNotes||selected.requiresAttention)&&<button role="tab" aria-selected={visibleTab==='notas'} onClick={()=>setTab('notas')} className={visibleTab==='notas'?'active':''}>Notas {selected.requiresAttention&&<span className="tab-attention-dot" title="Requiere atención">•</span>} <span>Privado</span></button>}<button role="tab" aria-selected={visibleTab==='recursos'} onClick={()=>setTab('recursos')} className={visibleTab==='recursos'?'active':''}>Recursos <span>{selected.resources.length+(selected.youtubeUrl?1:0)}</span></button></div>
+          <div className="tabs" role="tablist"><button role="tab" aria-selected={visibleTab==='letra'} onClick={()=>setTab('letra')} className={visibleTab==='letra'?'active':''}>Letra</button><button role="tab" aria-selected={visibleTab==='historia'} onClick={()=>setTab('historia')} className={visibleTab==='historia'?'active':''}>Sobre el himno</button>{viewer.canViewDirectorNotes&&(selected.directorNotes||selected.requiresAttention)&&<button role="tab" aria-selected={visibleTab==='notas'} onClick={()=>setTab('notas')} className={visibleTab==='notas'?'active':''}>Notas {selected.requiresAttention?<span className="tab-status-dot dot-attention" role="img" title="Requiere atención del liderazgo" aria-label="Requiere atención del liderazgo"/>:Boolean(selected.directorNotes)?<span className="tab-status-dot dot-note" role="img" title="Tiene nota del liderazgo" aria-label="Tiene nota del liderazgo"/>:null} <span>Privado</span></button>}<button role="tab" aria-selected={visibleTab==='recursos'} onClick={()=>setTab('recursos')} className={visibleTab==='recursos'?'active':''}>Recursos <span>{selected.resources.length+(selected.youtubeUrl?1:0)}</span></button></div>
           {visibleTab==='letra'&&<div className="lyrics">{selected.lyric.length?selected.lyric.map((line,index)=>structureLabel.test(line.trim())?<small className="section-label" key={`${line}-${index}`}>{line}</small>:<p key={`${line}-${index}`}>{line}</p>):<p className="pending-copy">-</p>}</div>}
           {visibleTab==='historia'&&<article className="history"><p className="eyebrow">SOBRE EL HIMNO</p><h3>Información y contexto</h3><p>{selected.history||'-'}</p><dl><div><dt>Texto original</dt><dd>{selected.authors.join(', ')||'-'}</dd></div><div><dt>Traducción utilizada</dt><dd>{selected.translator||'-'}</dd></div><div><dt>Primera publicación</dt><dd>{selected.year??'-'}</dd></div></dl></article>}
-          {visibleTab==='notas'&&viewer.canViewDirectorNotes&&<article className="director-notes"><p className="eyebrow">SOLO LIDERAZGO</p><h3>Notas del liderazgo</h3>{selected.requiresAttention&&<div className="attention-banner" role="status"><AlertTriangle size={14} strokeWidth={2.2}/> <span>Esta canción está marcada como <strong>Requiere atención del liderazgo</strong>.</span></div>}<p>{selected.directorNotes||(selected.requiresAttention?'No hay notas de texto adicionales, pero la canción está marcada como pendiente de atención.':'-')}</p></article>}
+          {visibleTab==='notas'&&viewer.canViewDirectorNotes&&<article className="director-notes"><p className="eyebrow">SOLO LIDERAZGO</p><h3>Notas del liderazgo</h3>{selected.requiresAttention&&<div className="attention-banner" role="status"><span className="status-dot dot-attention" aria-hidden="true"/> <span>Esta canción está marcada como <strong>Requiere atención del liderazgo</strong>.</span></div>}<p>{selected.directorNotes||(selected.requiresAttention?'No hay notas de texto adicionales, pero la canción está marcada como pendiente de atención.':'-')}</p></article>}
           {visibleTab==='recursos'&&<div className="resource-list">{selected.resources.map(r=>r.external?<button key={r.label} className="resource" onClick={()=>setPreviewResource(r)} aria-label={`Ver ${r.label} dentro de Himnodia IBGI`}><span className={`file-kind ${r.kind==='AUDIO'?'audio':''}`}>{r.kind==='AUDIO'?'▶':'PDF'}</span><span><b>{r.label}</b><small>{r.meta}{viewer.member&&<> · <em className={`visibility-label ${r.visibility==='private'?'private':''}`}>{r.visibility==='private'?'Privado':'Público'}</em></>}</small></span><span className="resource-view">Ver</span></button>:r.kind==='PDF'&&r.url?<a key={r.label} className="resource" href={r.url} target="_blank" rel="noreferrer"><span className="file-kind">PDF</span><span><b>{r.label}</b><small>{r.meta}{viewer.member&&<> · <em className={`visibility-label ${r.visibility==='private'?'private':''}`}>{r.visibility==='private'?'Privado':'Público'}</em></>}</small></span><span className="download">↗</span></a>:<button key={r.label} className="resource" onClick={()=>r.kind==='AUDIO'&&playResource(r)}><span className={`file-kind ${r.kind==='AUDIO'?'audio':''}`}>{r.kind==='AUDIO'?(playing===r.label?'Ⅱ':'▶'):'PDF'}</span><span><b>{r.label}</b><small>{r.meta}{viewer.member&&<> · <em className={`visibility-label ${r.visibility==='private'?'private':''}`}>{r.visibility==='private'?'Privado':'Público'}</em></>}</small></span><span className="download">{r.kind==='PDF'?'↓':'···'}</span></button>)}{selected.youtubeUrl&&<a className="resource youtube-row" href={selected.youtubeUrl} target="_blank" rel="noreferrer" aria-label="Ver referencia en YouTube, abre en otra pestaña"><span className="file-kind youtube-kind">▶</span><span><b>Ver referencia en YouTube</b><small>Video de referencia · YouTube</small></span><span className="download">↗</span></a>}{!selected.resources.length&&!selected.youtubeUrl&&<p className="empty-resource">Todavía no hay recursos disponibles para tu nivel de acceso.</p>}</div>}
           <div className="detail-actions"><button className="secondary" onClick={()=>openDetailTab('letra')}>Vista de ensayo</button><button className="primary" onClick={()=>openDetailTab('recursos')}>Preparar alabanza</button></div>
         </aside>
