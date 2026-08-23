@@ -97,3 +97,15 @@
   .song-list .song-row:not(.desktop-page-visible){display:grid}
   .song-list .song-row:not(.mobile-page-visible){display:none}
 }
+
+/* Indicadores de atención y controles de formulario */
+.attention-indicator{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;vertical-align:middle;color:#a35d00}
+.notes-indicator{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;vertical-align:middle;color:#788072}
+.tab-attention-dot{color:#a35d00;font-weight:900;margin-left:2px}
+.attention-banner{display:flex;align-items:center;gap:8px;margin:12px 0 16px;padding:10px 14px;border-radius:8px;border:1px solid #ebd3a8;background:#fdfaf3;color:#874e00;font-size:11px;line-height:1.4}
+.attention-banner strong{font-weight:700;color:#6b3e00}
+.checkbox-field{display:flex;align-items:flex-start;gap:10px;padding:14px;border:1px solid var(--line);border-radius:8px;background:#fafaf7;cursor:pointer}
+.checkbox-field input[type="checkbox"]{width:16px;height:16px;margin-top:2px;accent-color:var(--olive-dark);cursor:pointer}
+.checkbox-field div{display:flex;flex-direction:column;gap:2px}
+.checkbox-field b{font-size:12px;color:var(--olive-dark)}
+.checkbox-field small{font-size:10px;color:var(--muted);line-height:1.35}

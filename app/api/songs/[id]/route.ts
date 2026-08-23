@@ -39,6 +39,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   const requestedCategory=field(form,'category',20), category=(categories.has(requestedCategory)?requestedCategory:'hymn') as 'hymn'|'worship'|'exaltation';
   const instrumentation=field(form,'instrumentation',40), musicalKey=field(form,'musicalKey',12), scripture=field(form,'scripture',180);
   const lyrics=field(form,'lyrics',20000), history=field(form,'history',12000), directorNotes=field(form,'directorNotes',8000);
+  const requiresAttention=form.get('requiresAttention')==='on'||form.get('requiresAttention')==='true'?1:0;
   const rawYoutube=field(form,'youtubeUrl',500), youtubeUrl=safeYouTube(rawYoutube);
   if (!title) return NextResponse.json({ error:'Escribe el nombre del himno.' },{ status:422 });
   if (year==='invalid'||bpm==='invalid') return NextResponse.json({ error:'Revisa el año o periodo y el tempo. Usa un año válido o “Siglo XX”.' },{ status:422 });
@@ -91,7 +92,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     const themeIds=await resolvedThemeIds(themeNames);
     const now=Math.floor(Date.now()/1000), actor=access.member!.id;
     const statements=[
-      env.DB.prepare(`UPDATE songs SET title=?, original_title=?, year_written=?, year_label=?, author=?, translator=?, category=?, theme=?, history=?, director_notes=?, instrumentation=?, scripture=?, musical_key=?, bpm=?, lyrics=?, youtube_url=?, updated_by=?, updated_at=? WHERE id=? AND deleted_at IS NULL`).bind(title,originalTitle||null,year.yearWritten,year.yearLabel,authors.join(', '),translator||null,category,themeNames.join(', '),history,directorNotes,instrumentation,scripture,musicalKey,bpm,lyrics,youtubeUrl,actor,now,id),
+      env.DB.prepare(`UPDATE songs SET title=?, original_title=?, year_written=?, year_label=?, author=?, translator=?, category=?, theme=?, history=?, director_notes=?, requires_attention=?, instrumentation=?, scripture=?, musical_key=?, bpm=?, lyrics=?, youtube_url=?, updated_by=?, updated_at=? WHERE id=? AND deleted_at IS NULL`).bind(title,originalTitle||null,year.yearWritten,year.yearLabel,authors.join(', '),translator||null,category,themeNames.join(', '),history,directorNotes,requiresAttention,instrumentation,scripture,musicalKey,bpm,lyrics,youtubeUrl,actor,now,id),
       env.DB.prepare('DELETE FROM song_contributors WHERE song_id=?').bind(id),
       env.DB.prepare('DELETE FROM song_themes WHERE song_id=?').bind(id),
       ...authorIds.map((contributorId,index)=>env.DB.prepare("INSERT OR IGNORE INTO song_contributors (song_id, contributor_id, role, position) VALUES (?, ?, 'author', ?)").bind(id,contributorId,index)),

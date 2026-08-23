@@ -8,7 +8,7 @@ import { musicalKeyName } from './musical-keys';
 
 export type CatalogResource={label:string;kind:'PDF'|'AUDIO';meta:string;visibility?:'public'|'private';url?:string|null;external?:boolean};
 export type CatalogViewer={signedIn:boolean;member:boolean;role:'admin'|'coordinator'|'musician'|null;displayName:string|null;canViewDirectorNotes:boolean;canEdit:boolean;isAdmin:boolean};
-export type CatalogSong={id:string;title:string;originalTitle:string;authors:string[];translator:string;year:number|string|null;key:string;keyName:string;bpm:number|null;themes:string[];musicians:string;scripture:string;history:string;directorNotes?:string;lyric:string[];category?:'hymn'|'worship'|'exaltation';youtubeUrl?:string|null;resources:CatalogResource[]};
+export type CatalogSong={id:string;title:string;originalTitle:string;authors:string[];translator:string;year:number|string|null;key:string;keyName:string;bpm:number|null;themes:string[];musicians:string;scripture:string;history:string;directorNotes?:string;requiresAttention?:boolean;lyric:string[];category?:'hymn'|'worship'|'exaltation';youtubeUrl?:string|null;resources:CatalogResource[]};
 export type CatalogPayload={songs:CatalogSong[];viewer:CatalogViewer;catalogs:{titles:string[];contributors:string[];themes:string[]}};
 
 const seedTitles=['Santo, Santo, Santo','Castillo fuerte es nuestro Dios','Oh, criaturas del Señor','En Cristo solamente'];
@@ -44,7 +44,7 @@ export async function loadCatalogPayload(request?: NextRequest, response?: NextR
       id:`db-${hymn.id}`,title:hymn.title,originalTitle:hymn.originalTitle??'',authors:authors.length?authors:splitList(hymn.author),translator,
       year:hymn.yearLabel??hymn.yearWritten,key:hymn.musicalKey??'',keyName:hymn.musicalKey?musicalKeyName(hymn.musicalKey):'',bpm:hymn.bpm,
       themes:hymnThemes.length?hymnThemes.map(theme=>theme.name):splitList(hymn.theme??''),musicians:access.canViewPrivate?hymn.instrumentation??'':'',scripture:hymn.scripture??'',
-      history:hymn.history??'',directorNotes:access.canViewDirectorNotes?hymn.directorNotes??'':undefined,lyric:hymn.lyrics.split(/\r?\n/).filter(Boolean),
+      history:hymn.history??'',directorNotes:access.canViewDirectorNotes?hymn.directorNotes??'':undefined,requiresAttention:access.canViewDirectorNotes?Boolean(hymn.requiresAttention):undefined,lyric:hymn.lyrics.split(/\r?\n/).filter(Boolean),
       category:hymn.category==='praise'?'worship':hymn.category as CatalogSong['category'],youtubeUrl:hymn.youtubeUrl,
       resources:(filesBySong.get(hymn.id)??[]).filter(file=>file.kind!=='video'&&(access.canViewPrivate||file.visibility==='public')).map(file=>({
         label:file.label,kind:file.kind==='audio'?'AUDIO':'PDF',visibility:file.visibility==='private'?'private':'public',

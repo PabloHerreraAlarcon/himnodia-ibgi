@@ -57,6 +57,7 @@ export async function POST(request: NextRequest) {
   const lyrics = field(form, 'lyrics', 20000, false);
   const history = field(form, 'history', 12000, false);
   const directorNotes = field(form, 'directorNotes', 8000, false);
+  const requiresAttention = form.get('requiresAttention') === 'on' || form.get('requiresAttention') === 'true';
   const youtubeUrl = safeYouTubeUrl(field(form, 'youtubeUrl', 500, false));
   if (!title) return NextResponse.json({ error: 'Escribe el nombre del himno.' }, { status: 422 });
   if (year === 'invalid' || bpm === 'invalid') return NextResponse.json({ error: 'Revisa el año o periodo y el tempo. Usa un año válido o “Siglo XX”.' }, { status: 422 });
@@ -102,7 +103,7 @@ export async function POST(request: NextRequest) {
   const createdAt = new Date();
   const inserted = await db.insert(songs).values({
     title, originalTitle: originalTitle || null, yearWritten: year.yearWritten, yearLabel: year.yearLabel, author: authorNames.join(', '), translator: translator || null,
-    category, theme: themeNames.join(', '), history, directorNotes, instrumentation, scripture, musicalKey, bpm, lyrics,
+    category, theme: themeNames.join(', '), history, directorNotes, requiresAttention, instrumentation, scripture, musicalKey, bpm, lyrics,
     youtubeUrl, published: true, createdBy: access.member!.id, createdAt,
   }).returning({ id: songs.id }).get();
 

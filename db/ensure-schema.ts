@@ -14,7 +14,7 @@ async function initialize() {
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY NOT NULL, auth_subject TEXT, email TEXT NOT NULL, first_name TEXT NOT NULL, last_name TEXT NOT NULL, age INTEGER, status TEXT DEFAULT 'invited' NOT NULL, role TEXT DEFAULT 'musician' NOT NULL, created_at INTEGER NOT NULL, last_login_at INTEGER)`),
     db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users (email)`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS songs (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, original_title TEXT, year_written INTEGER, year_label TEXT, author TEXT NOT NULL, translator TEXT, category TEXT NOT NULL, theme TEXT, history TEXT, director_notes TEXT, instrumentation TEXT, scripture TEXT, musical_key TEXT, bpm INTEGER, lyrics TEXT NOT NULL, youtube_url TEXT, published INTEGER DEFAULT 0 NOT NULL, created_by TEXT REFERENCES users(id), created_at INTEGER NOT NULL, updated_by TEXT REFERENCES users(id), updated_at INTEGER, deleted_by TEXT REFERENCES users(id), deleted_at INTEGER)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS songs (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, original_title TEXT, year_written INTEGER, year_label TEXT, author TEXT NOT NULL, translator TEXT, category TEXT NOT NULL, theme TEXT, history TEXT, director_notes TEXT, requires_attention INTEGER DEFAULT 0 NOT NULL, instrumentation TEXT, scripture TEXT, musical_key TEXT, bpm INTEGER, lyrics TEXT NOT NULL, youtube_url TEXT, published INTEGER DEFAULT 0 NOT NULL, created_by TEXT REFERENCES users(id), created_at INTEGER NOT NULL, updated_by TEXT REFERENCES users(id), updated_at INTEGER, deleted_by TEXT REFERENCES users(id), deleted_at INTEGER)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_songs_published_created_at ON songs (published, created_at)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS contributors (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, display_name TEXT, notes TEXT)`),
     db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_contributors_name ON contributors (name)`),
@@ -37,6 +37,9 @@ async function initialize() {
   const songColumns = await db.prepare('PRAGMA table_info(songs)').all<{ name: string }>();
   if (!songColumns.results.some(column => column.name === 'director_notes')) {
     await db.prepare('ALTER TABLE songs ADD COLUMN director_notes TEXT').run();
+  }
+  if (!songColumns.results.some(column => column.name === 'requires_attention')) {
+    await db.prepare('ALTER TABLE songs ADD COLUMN requires_attention INTEGER DEFAULT 0 NOT NULL').run();
   }
   if (!songColumns.results.some(column => column.name === 'year_label')) {
     await db.prepare('ALTER TABLE songs ADD COLUMN year_label TEXT').run();
