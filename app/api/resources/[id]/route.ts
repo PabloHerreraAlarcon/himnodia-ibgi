@@ -5,9 +5,11 @@ import { getDb } from '../../../../db';
 import { ensureCatalogSchema } from '../../../../db/ensure-schema';
 import { resources, songs } from '../../../../db/schema';
 
+import { type NextRequest } from 'next/server';
+
 export const dynamic = 'force-dynamic';
 
-export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id: rawId } = await context.params;
   const id = Number(rawId);
   if (!Number.isInteger(id) || id < 1) return new Response('Recurso no válido', { status: 400 });
@@ -16,7 +18,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     .from(resources).innerJoin(songs, eq(resources.songId, songs.id)).where(eq(resources.id, id)).get();
   if (!resource?.objectKey || !resource.published) return new Response('Recurso no encontrado', { status: 404 });
   if (resource.visibility === 'private') {
-    const access = await getAccessContext();
+    const access = await getAccessContext({ request });
     if (!access.user) return new Response('Debes iniciar sesión', { status: 401 });
     if (!access.canViewPrivate) return new Response('No tienes acceso a este recurso', { status: 403 });
   }

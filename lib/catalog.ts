@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
+import { type NextRequest, type NextResponse } from 'next/server';
 import { getDb } from '../db';
 import { ensureCatalogSchema } from '../db/ensure-schema';
 import { contributors, resources, songContributors, songs, songThemes, themes } from '../db/schema';
@@ -14,8 +15,8 @@ const seedTitles=['Santo, Santo, Santo','Castillo fuerte es nuestro Dios','Oh, c
 const seedContributors=['Reginald Heber','Juan Bautista Cabrera','Martín Lutero','Federico Fliedner','Francisco de Asís','William H. Draper','Vicente Mendoza','Keith Getty','Stuart Townend','Equipo Himnodia IBGI'];
 const seedThemes=['Santidad de Dios','Trinidad','Adoración','Confianza','Soberanía de Dios','Perseverancia','Creación','Alabanza','Providencia','Evangelio','Cristología','Gracia'];
 
-export async function loadCatalogPayload():Promise<CatalogPayload>{
-  const access=await getAccessContext();
+export async function loadCatalogPayload(request?: NextRequest, response?: NextResponse):Promise<CatalogPayload>{
+  const access=await getAccessContext({ request, response });
   await ensureCatalogSchema();
   const db=getDb();
   const active=and(eq(songs.published,true),isNull(songs.deletedAt));

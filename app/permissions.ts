@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { getDb } from '../db';
 import { ensureCatalogSchema } from '../db/ensure-schema';
 import { users } from '../db/schema';
+import { type NextRequest, type NextResponse } from 'next/server';
 import { getAuthUser } from './auth/server';
 
 export type AppRole = 'admin' | 'coordinator' | 'musician';
@@ -16,8 +17,8 @@ export type AccessContext = {
   isAdmin: boolean;
 };
 
-export async function getAccessContext({ claimInvite = true } = {}): Promise<AccessContext> {
-  const user = await getAuthUser();
+export async function getAccessContext({ claimInvite = true, request, response }: { claimInvite?: boolean; request?: NextRequest; response?: NextResponse } = {}): Promise<AccessContext> {
+  const user = await getAuthUser(request, response);
   if (!user) return emptyAccess(null);
   await ensureCatalogSchema();
   const db = getDb();

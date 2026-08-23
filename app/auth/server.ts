@@ -13,8 +13,8 @@ export type AuthUser = {
 
 type SupabaseConfig = { url: string; publishableKey: string };
 
-export async function getAuthUser(): Promise<AuthUser | null> {
-  const client = await createSupabaseServerClient();
+export async function getAuthUser(request?: NextRequest, response?: NextResponse): Promise<AuthUser | null> {
+  const client = request ? createSupabaseRouteClient(request, response) : await createSupabaseServerClient();
   if (!client) return null;
   const { data, error } = await client.auth.getUser();
   if (error || !data.user?.email) return null;
@@ -70,13 +70,17 @@ export async function createSupabaseServerClient() {
   });
 }
 
-export function createSupabaseRouteClient(request: NextRequest, response: NextResponse) {
+export function createSupabaseRouteClient(request: NextRequest, response?: NextResponse) {
   const config = getSupabaseConfig();
   if (!config) return null;
   return createServerClient(config.url, config.publishableKey, {
     cookies: {
       getAll: () => request.cookies.getAll(),
-      setAll: values => values.forEach(({ name, value, options }) => response.cookies.set(name, value, options)),
+      setAll: values => {
+        if (response) {
+          values.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        }
+      },
     },
   });
 }

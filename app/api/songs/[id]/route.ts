@@ -19,12 +19,12 @@ const categories = new Set(['hymn','worship','exaltation']);
 const participation = new Set(['Músicos','Instrumentistas','Voces + piano']);
 const audioTypes = new Set(['audio/mpeg','audio/mp4','audio/x-m4a','audio/wav','audio/ogg']);
 
-export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
+export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if (!sameOrigin(request)) return NextResponse.json({ error:'Origen de solicitud no permitido.' },{ status:403 });
   const id = await numericId(context);
   if (!id) return NextResponse.json({ error:'Himno no válido.' },{ status:404 });
   await ensureCatalogSchema();
-  const access = await getAccessContext();
+  const access = await getAccessContext({ request });
   if (!access.user) return NextResponse.json({ error:'Debes iniciar sesión.' },{ status:401 });
   if (!access.canEdit) return NextResponse.json({ error:'Tu rol no permite editar himnos.' },{ status:403 });
   const db = getDb();
@@ -116,10 +116,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   async function resolvedThemeIds(names:string[]) { const ids:number[]=[]; for (const name of names) { const slug=slugify(name); await db.insert(themes).values({name,slug}).onConflictDoNothing({target:themes.slug}).run(); const row=await db.select({id:themes.id}).from(themes).where(eq(themes.slug,slug)).get(); if(!row)throw new Error('Theme missing'); ids.push(row.id); } return ids; }
 }
 
-export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if (!sameOrigin(request)) return NextResponse.json({ error:'Origen de solicitud no permitido.' },{ status:403 });
   const id=await numericId(context); if(!id)return NextResponse.json({error:'Himno no válido.'},{status:404});
-  await ensureCatalogSchema(); const access=await getAccessContext();
+  await ensureCatalogSchema(); const access=await getAccessContext({ request });
   if(!access.user)return NextResponse.json({error:'Debes iniciar sesión.'},{status:401});
   if(!access.isAdmin)return NextResponse.json({error:'Solo un administrador puede eliminar definitivamente.'},{status:403});
   const db=getDb(); const hymn=await db.select({title:songs.title,deletedAt:songs.deletedAt}).from(songs).where(eq(songs.id,id)).get();

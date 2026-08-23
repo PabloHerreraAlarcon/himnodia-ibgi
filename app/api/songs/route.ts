@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { eq, sql } from 'drizzle-orm';
-import { NextResponse } from 'next/server';
+import { type NextRequest, NextResponse } from 'next/server';
 import { getAccessContext } from '../../permissions';
 import { getDb } from '../../../db';
 import { ensureCatalogSchema } from '../../../db/ensure-schema';
@@ -24,17 +24,17 @@ type UploadMeta = { label: string; kind: 'score' | 'chords' | 'audio'; visibilit
 type DriveResourceMeta = UploadMeta & { url: string };
 const RESOURCE_VISIBILITY = new Set<ResourceVisibility>(['public', 'private']);
 
-export async function GET() {
-  return NextResponse.json(await loadCatalogPayload(), { headers: { 'Cache-Control': 'no-store' } });
+export async function GET(request: NextRequest) {
+  return NextResponse.json(await loadCatalogPayload(request), { headers: { 'Cache-Control': 'no-store' } });
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   const origin = request.headers.get('origin');
   if (origin && origin !== new URL(request.url).origin) return NextResponse.json({ error: 'Origen de solicitud no permitido.' }, { status: 403 });
 
   await ensureCatalogSchema();
   const db = getDb();
-  const access = await getAccessContext();
+  const access = await getAccessContext({ request });
   if (!access.user) return NextResponse.json({ error: 'Debes iniciar sesión.' }, { status: 401 });
   if (!access.canEdit) return NextResponse.json({ error: 'Tu rol no permite crear o editar himnos.' }, { status: 403 });
 
