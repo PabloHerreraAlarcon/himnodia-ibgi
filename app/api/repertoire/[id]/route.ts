@@ -2,7 +2,8 @@ import { and, asc, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { type NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../../db';
 import { ensureCatalogSchema } from '../../../../db/ensure-schema';
-import { auditLog, eventSections, eventSongs, ministryEvents, songs } from '../../../../db/schema';
+import { auditLog, eventAssignments, eventSections, eventSongAssignments, eventSongSettings, eventSongs, ministryEvents, songs, users } from '../../../../db/schema';
+import { isMusicalMember, type ActiveMember } from '../../../../lib/musical-members';
 import { sameOrigin } from '../../../auth/server';
 import { getAccessContext } from '../../../permissions';
 
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     return NextResponse.json({ error: 'Esta actividad todavía no está publicada.' }, { status: 403 });
   }
 
-  const [sectionRows, songRows, availableRows, previousServiceRows] = await Promise.all([
+  const [sectionRows, songRows, availableRows, previousServiceRows, baseAssignmentRows, activeUserRows] = await Promise.all([
     db.select().from(eventSections).where(eq(eventSections.eventId, id)).orderBy(asc(eventSections.position), asc(eventSections.id)).all(),
     db.select({
       id: eventSongs.id,
@@ -47,7 +48,60 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         lt(ministryEvents.startsAt, event.startsAt),
       ))
       .orderBy(desc(ministryEvents.startsAt), desc(eventSongs.id)).all() : Promise.resolve([]),
+    db.select().from(eventAssignments).where(eq(eventAssignments.eventId, id)).all(),
+    db.select({
+      id: users.id,
+      firstName: users.firstName,
+      lastName: users.lastName,
+      musicalCode: users.musicalCode,
+      instruments: users.instruments,
+      role: users.role,
+      status: users.status,
+    }).from(users).where(eq(users.status, 'active')).orderBy(asc(users.firstName), asc(users.lastName)).all(),
   ]);
+
+  const assignedUserIds = new Set<string>();
+  for (const b of baseAssignmentRows) {
+    if (b.userId) assignedUserIds.add(b.userId);
+  }
+
+  const songIds = songRows.map(row => row.id);
+  const [songAssignmentRows, songSettingRows] = songIds.length > 0
+    ? await Promise.all([
+      db.select().from(eventSongAssignments).where(inArray(eventSongAssignments.eventSongId, songIds)).all(),
+      db.select().from(eventSongSettings).where(inArray(eventSongSettings.eventSongId, songIds)).all(),
+    ])
+    : [[], []];
+
+  const songAssignmentsBySong = new Map<number, { voices: Record<string, string>; instruments: Record<string, string> }>();
+  for (const row of songAssignmentRows) {
+    if (row.userId) assignedUserIds.add(row.userId);
+    let entry = songAssignmentsBySong.get(row.eventSongId);
+    if (!entry) {
+      entry = { voices: {}, instruments: {} };
+      songAssignmentsBySong.set(row.eventSongId, entry);
+    }
+    if (row.role.startsWith('voice_')) {
+      entry.voices[row.role] = row.userId;
+    } else {
+      entry.instruments[row.role] = row.userId;
+    }
+  }
+
+  const activeMusicalMembers = activeUserRows.filter(u => isMusicalMember(u as ActiveMember) || assignedUserIds.has(u.id));
+
+  const songSettingsBySong = new Map<number, { voiceCount: number; overrideInstruments: boolean }>();
+  for (const row of songSettingRows) {
+    songSettingsBySong.set(row.eventSongId, {
+      voiceCount: row.voiceCount,
+      overrideInstruments: Boolean(row.overrideInstruments),
+    });
+  }
+
+  const baseAssignments: Record<string, string> = {};
+  for (const assignment of baseAssignmentRows) {
+    baseAssignments[assignment.role] = assignment.userId;
+  }
 
   const lastEventBySong = new Map<number, { kind:'service'|'conference'; startsAt:Date }>();
   for (const row of previousServiceRows) {
@@ -66,11 +120,32 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       allDay: event.allDay,
       location: event.location ?? '',
       status: event.status,
+      assignmentMode: event.assignmentMode || 'fixed',
       notes: event.notes ?? '',
       inviteAll: event.inviteAll,
     },
+    baseAssignments,
     sections: sectionRows.map(section => ({ id: section.id, kind: section.kind, title: section.title, startsAt: section.startsAt?.toISOString() ?? null, position: section.position })),
-    songs: songRows.map(song => ({ id: song.id, sectionId: song.sectionId, songId: song.songId, title: song.title, authors: splitAuthors(song.author), instrumentation: song.instrumentation ?? '', musicalKey: song.musicalKey ?? '', notes: song.notes ?? '', position: song.position })),
+    songs: songRows.map(song => {
+      const assignment = songAssignmentsBySong.get(song.id);
+      const settings = songSettingsBySong.get(song.id);
+      return {
+        id: song.id,
+        sectionId: song.sectionId,
+        songId: song.songId,
+        title: song.title,
+        authors: splitAuthors(song.author),
+        instrumentation: song.instrumentation ?? '',
+        musicalKey: song.musicalKey ?? '',
+        notes: song.notes ?? '',
+        position: song.position,
+        voiceCount: settings?.voiceCount ?? 4,
+        overrideInstruments: settings?.overrideInstruments ?? false,
+        voices: assignment?.voices ?? {},
+        instruments: assignment?.instruments ?? {},
+      };
+    }),
+    activeMembers: activeMusicalMembers,
     availableSongs: availableRows.map(song => ({
       id: song.id,
       title: song.title,

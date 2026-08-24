@@ -32,6 +32,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     email: member.email,
     firstName: member.firstName,
     lastName: member.lastName,
+    musicalCode: member.musicalCode,
+    instruments: member.instruments,
     role: member.role === 'leader' ? 'coordinator' : member.role === 'admin' || member.role === 'coordinator' || member.role === 'musician' ? member.role : 'musician',
     status: member.status,
     lastLoginAt: member.lastLoginAt?.toISOString() ?? null,

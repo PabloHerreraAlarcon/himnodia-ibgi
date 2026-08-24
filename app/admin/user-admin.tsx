@@ -8,6 +8,8 @@ export type ManagedUser = {
   email: string;
   firstName: string;
   lastName: string;
+  musicalCode?: string | null;
+  instruments?: string | null;
   role: 'admin' | 'coordinator' | 'musician';
   status: 'active' | 'invited' | 'suspended';
   lastLoginAt: string | null;

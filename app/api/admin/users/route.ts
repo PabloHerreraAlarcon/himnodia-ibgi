@@ -33,9 +33,11 @@ export async function POST(request: Request) {
   if (duplicate) return NextResponse.json({ error: 'Ya existe un usuario con ese correo.' }, { status: 409 });
   const createdAt = new Date();
   const id = `invite:${crypto.randomUUID()}`;
-  await db.insert(users).values({ id, email, firstName, lastName, role: role as 'admin' | 'coordinator' | 'musician', status: 'invited', createdAt }).run();
-  await db.insert(auditLog).values({ actorId: access.member!.id, action: 'user.invited', entityType: 'user', entityId: id, details: JSON.stringify({ email, role }), createdAt }).run();
-  return NextResponse.json({ user: serialize({ id, email, firstName, lastName, role, status: 'invited', lastLoginAt: null }) }, { status: 201 });
+  const musicalCode = clean(String(body?.musicalCode ?? ''), 12) || null;
+  const instruments = clean(String(body?.instruments ?? ''), 200) || null;
+  await db.insert(users).values({ id, email, firstName, lastName, musicalCode, instruments, role: role as 'admin' | 'coordinator' | 'musician', status: 'invited', createdAt }).run();
+  await db.insert(auditLog).values({ actorId: access.member!.id, action: 'user.invited', entityType: 'user', entityId: id, details: JSON.stringify({ email, role, musicalCode }), createdAt }).run();
+  return NextResponse.json({ user: serialize({ id, email, firstName, lastName, musicalCode, instruments, role, status: 'invited', lastLoginAt: null }) }, { status: 201 });
 }
 
 export async function PATCH(request: Request) {
@@ -47,18 +49,37 @@ export async function PATCH(request: Request) {
 
   const body = await safeJson(request);
   const id = clean(String(body?.id ?? ''), 160);
-  const role = String(body?.role ?? '');
-  const status = String(body?.status ?? '');
-  if (!id || !ROLES.has(role) || !STATUSES.has(status)) return NextResponse.json({ error: 'El cambio solicitado no es válido.' }, { status: 422 });
-  if (id === access.member!.id && (role !== 'admin' || status !== 'active')) {
+  const role = body?.role !== undefined ? String(body.role) : undefined;
+  const status = body?.status !== undefined ? String(body.status) : undefined;
+  const musicalCode = body?.musicalCode !== undefined ? clean(String(body.musicalCode), 12) || null : undefined;
+  const instruments = body?.instruments !== undefined ? clean(String(body.instruments), 200) || null : undefined;
+
+  if (!id) return NextResponse.json({ error: 'El cambio solicitado no es válido.' }, { status: 422 });
+  if (role !== undefined && !ROLES.has(role)) return NextResponse.json({ error: 'Rol no válido.' }, { status: 422 });
+  if (status !== undefined && !STATUSES.has(status)) return NextResponse.json({ error: 'Estado no válido.' }, { status: 422 });
+
+  if (id === access.member!.id && role !== undefined && role !== 'admin') {
     return NextResponse.json({ error: 'No puedes quitar tu propio acceso administrativo.' }, { status: 409 });
   }
 
   const db = getDb();
   const existing = await db.select().from(users).where(eq(users.id, id)).get();
   if (!existing) return NextResponse.json({ error: 'Usuario no encontrado.' }, { status: 404 });
-  await db.update(users).set({ role: role as 'admin' | 'coordinator' | 'musician', status: status as 'active' | 'invited' | 'suspended' }).where(eq(users.id, id)).run();
-  await db.insert(auditLog).values({ actorId: access.member!.id, action: 'user.permissions_updated', entityType: 'user', entityId: id, details: JSON.stringify({ previousRole: existing.role, role, previousStatus: existing.status, status }), createdAt: new Date() }).run();
+
+  const patchData: {
+    role?: 'admin' | 'coordinator' | 'musician';
+    status?: 'active' | 'invited' | 'suspended';
+    musicalCode?: string | null;
+    instruments?: string | null;
+  } = {};
+
+  if (role) patchData.role = role as 'admin' | 'coordinator' | 'musician';
+  if (status) patchData.status = status as 'active' | 'invited' | 'suspended';
+  if (musicalCode !== undefined) patchData.musicalCode = musicalCode;
+  if (instruments !== undefined) patchData.instruments = instruments;
+
+  await db.update(users).set(patchData).where(eq(users.id, id)).run();
+  await db.insert(auditLog).values({ actorId: access.member!.id, action: 'user.permissions_updated', entityType: 'user', entityId: id, details: JSON.stringify({ previousRole: existing.role, role: patchData.role ?? existing.role, previousStatus: existing.status, status: patchData.status ?? existing.status }), createdAt: new Date() }).run();
   return NextResponse.json({ ok: true });
 }
 
@@ -79,6 +100,6 @@ function validEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
-function serialize(user: { id: string; email: string; firstName: string; lastName: string; role: string; status: string; lastLoginAt: Date | null }) {
+function serialize(user: { id: string; email: string; firstName: string; lastName: string; musicalCode?: string | null; instruments?: string | null; role: string; status: string; lastLoginAt: Date | null }) {
   return { ...user, lastLoginAt: user.lastLoginAt?.toISOString() ?? null };
 }
