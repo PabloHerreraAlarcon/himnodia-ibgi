@@ -4,6 +4,8 @@ import { getDb } from '../../../../db';
 import { ensureCatalogSchema } from '../../../../db/ensure-schema';
 import { auditLog, users } from '../../../../db/schema';
 import { getAccessContext } from '../../../permissions';
+import { sameOrigin } from '../../../auth/server';
+import { isJsonRecord } from '../../../../lib/http-json';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,13 +62,13 @@ export async function PATCH(request: Request) {
   return NextResponse.json({ ok: true });
 }
 
-function sameOrigin(request: Request) {
-  const origin = request.headers.get('origin');
-  return !origin || origin === new URL(request.url).origin;
-}
-
 async function safeJson(request: Request): Promise<Record<string, unknown> | null> {
-  try { return await request.json() as Record<string, unknown>; } catch { return null; }
+  try {
+    const body: unknown = await request.json();
+    return isJsonRecord(body) ? body : null;
+  } catch {
+    return null;
+  }
 }
 
 function clean(value: string, max: number) {

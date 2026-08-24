@@ -45,7 +45,7 @@ CREATE TABLE `users` (
 	`last_name` text NOT NULL,
 	`age` integer,
 	`status` text DEFAULT 'invited' NOT NULL,
-	`role` text DEFAULT 'viewer' NOT NULL,
+	`role` text DEFAULT 'musician' NOT NULL,
 	`created_at` integer NOT NULL,
 	`last_login_at` integer
 );

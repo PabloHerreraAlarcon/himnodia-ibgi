@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { createSupabaseRouteClient, sameOrigin } from '../server';
+import { appUrl, createSupabaseRouteClient, sameOrigin } from '../server';
 
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return NextResponse.json({ error: 'Origen no permitido.' }, { status: 403 });
@@ -8,7 +8,7 @@ export async function POST(request: NextRequest) {
   const response = NextResponse.redirect(new URL('/recuperar-contrasena?enviado=1', request.url), 303);
   const client = createSupabaseRouteClient(request, response);
   if (client && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    const redirectTo = `${new URL(request.url).origin}/auth/callback?next=/actualizar-contrasena`;
+    const redirectTo = appUrl(request, '/auth/callback?next=/actualizar-contrasena').toString();
     await client.auth.resetPasswordForEmail(email, { redirectTo });
   }
   return response;

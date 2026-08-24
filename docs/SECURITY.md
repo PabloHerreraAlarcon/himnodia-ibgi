@@ -80,15 +80,17 @@ El código fuente registra formalmente eventos en la tabla `audit_log` para las 
 
 ---
 
-## Observaciones de seguridad pendientes de revisión
+## Estado de observaciones de seguridad
 
-Durante la auditoría técnica del código se identificaron los siguientes puntos que ameritan revisión específica:
+La estabilización posterior a la auditoría dejó el siguiente estado:
 
-1. **Validación de origen (`sameOrigin`)**:
-   - La función auxiliar `sameOrigin(request)` en `app/auth/server.ts` evalúa `!origin || origin === new URL(request.url).origin`. Esto ocasiona que peticiones sin cabecera `Origin` (frecuentes en navegaciones o formularios HTML estándar) sean aceptadas. Conviene evaluar el comportamiento en endpoints mutables como parte de la estrategia de protección contra CSRF.
-2. **Construcción dinámica de URLs de redirección**:
-   - En `app/api/admin/users/recovery/route.ts` y `app/auth/activate/route.ts`, la URL de redirección enviada a Supabase se construye a partir de `new URL(request.url).origin`. Conviene validar este origen frente a `NEXT_PUBLIC_SITE_URL` o una configuración fija para entornos de producción.
-3. **Control de tasa de solicitudes (*rate limiting*) en subidas**:
+1. **Validación de origen (`sameOrigin`) — resuelta**:
+   - Las operaciones mutables rechazan solicitudes sin una cabecera `Origin` válida y utilizan un helper centralizado.
+2. **URLs de redirección — resuelta**:
+   - Los enlaces de activación y recuperación priorizan el origen configurado en `NEXT_PUBLIC_SITE_URL` mediante `appUrl()`.
+3. **Validación de archivos — reforzada**:
+   - Además del MIME y tamaño declarados, los PDF y audios subidos se validan por su firma binaria antes de almacenarse en R2.
+4. **Control de tasa de solicitudes (*rate limiting*) — pendiente de infraestructura**:
    - Los endpoints `POST /api/songs` y `PATCH /api/songs/[id]` reciben y almacenan archivos binarios en Cloudflare R2 sin implementar un mecanismo propio de límite de tasa en el repositorio. No se analizan aquí las protecciones externas que los proveedores de infraestructura puedan ofrecer a nivel perimetral.
-4. **Mantenimiento de DDL en tiempo de ejecución**:
-   - `ensureCatalogSchema()` en `db/ensure-schema.ts` ejecuta sentencias DDL al iniciar peticiones de base de datos; esto constituye una consideración de arquitectura y rendimiento operacional a evaluar para su transición a migraciones estáticas de despliegue.
+5. **Mantenimiento de DDL en tiempo de ejecución — transición parcial**:
+   - Las comprobaciones compatibles de schema permanecen temporalmente en `ensureCatalogSchema()`. Los backfills y cambios de datos históricos ya no se ejecutan con tráfico normal y requieren `ALLOW_RUNTIME_DATA_MAINTENANCE=true` dentro de una ventana controlada y con respaldo.

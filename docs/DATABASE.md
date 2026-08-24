@@ -202,3 +202,7 @@ Tabla clave-valor utilizada para registrar flags de semillas, backfills y otras 
 - **Ciclo de vida**: `published = 0` con `archived_at IS NULL` representa un borrador; `published = 1` con `archived_at IS NULL` representa el repertorio activo; `archived_at IS NOT NULL` representa el archivo histórico. Archivar y restaurar son operaciones reversibles y diferentes de la papelera.
 - **Compases verificados**: el backfill `drive_time_signatures_v1` completa únicamente `time_signature` vacío, exige coincidencia simultánea de ID y título y conserva en `app_meta` el resumen de la revisión de 184 PDF de acordes de Drive.
 - **Relaciones intermedias y recursos**: Configurados con `ON DELETE CASCADE` en las claves foráneas hacia `songs.id`.
+
+## Mantenimiento de datos
+
+Los backfills editoriales históricos permanecen disponibles por compatibilidad, pero no se ejecutan durante tráfico normal. Solo pueden habilitarse temporalmente con `ALLOW_RUNTIME_DATA_MAINTENANCE=true` dentro de una ventana de mantenimiento controlada y después de crear un respaldo de D1. El valor normal y recomendado es `false`.

@@ -8,6 +8,8 @@ import { auditLog, contributors, resources, songContributors, songResearchSource
 import { loadCatalogPayload, participationOptions } from '../../../lib/catalog';
 import { musicalKeyValues } from '../../../lib/musical-keys';
 import { timeSignatureValues } from '../../../lib/time-signatures';
+import { sameOrigin } from '../../auth/server';
+import { fileMatchesDeclaredType } from '../../../lib/upload-validation';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,8 +33,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const origin = request.headers.get('origin');
-  if (origin && origin !== new URL(request.url).origin) return NextResponse.json({ error: 'Origen de solicitud no permitido.' }, { status: 403 });
+  if (!sameOrigin(request)) return NextResponse.json({ error: 'Origen de solicitud no permitido.' }, { status: 403 });
 
   await ensureCatalogSchema();
   const db = getDb();
@@ -90,7 +91,7 @@ export async function POST(request: NextRequest) {
     const file = files[index]; const meta = uploadMeta[index];
     if (!meta || !RESOURCE_KINDS.has(meta.kind) || !RESOURCE_VISIBILITY.has(meta.visibility) || !clean(meta.label, 120)) return NextResponse.json({ error: 'Revisa el nombre, tipo y visibilidad de cada recurso.' }, { status: 422 });
     const isAudio = meta.kind === 'audio';
-    if (isAudio ? !AUDIO_TYPES.has(file.type) || file.size > AUDIO_LIMIT : !PDF_TYPES.has(file.type) || file.size > PDF_LIMIT) {
+    if ((isAudio ? !AUDIO_TYPES.has(file.type) || file.size > AUDIO_LIMIT : !PDF_TYPES.has(file.type) || file.size > PDF_LIMIT) || !(await fileMatchesDeclaredType(file))) {
       return NextResponse.json({ error: `El archivo “${file.name}” no tiene un formato o tamaño permitido.` }, { status: 422 });
     }
   }

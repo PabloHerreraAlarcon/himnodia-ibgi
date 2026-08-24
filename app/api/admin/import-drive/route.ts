@@ -4,6 +4,7 @@ import { ensureCatalogSchema } from '../../../../db/ensure-schema';
 import { getAccessContext } from '../../../permissions';
 import { musicalKeyValues } from '../../../../lib/musical-keys';
 import { driveTonalityBackfill } from '../../../../lib/drive-tonality-backfill';
+import { sameOrigin } from '../../../auth/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,8 +18,7 @@ type ImportResource = { label: string; kind: 'score'|'chords'|'audio'; visibilit
 type ImportSong = { sourceFileId: string; title: string; category: 'hymn'|'worship'|'exaltation'; instrumentation: 'Músicos'|'Instrumentistas'; musicalKey?: string; lyrics: string; resources: ImportResource[] };
 
 export async function POST(request: Request) {
-  const origin=request.headers.get('origin');
-  if(origin&&origin!==new URL(request.url).origin) return NextResponse.json({error:'Origen de solicitud no permitido.'},{status:403});
+  if(!sameOrigin(request)) return NextResponse.json({error:'Origen de solicitud no permitido.'},{status:403});
   await ensureCatalogSchema();
   const access=await getAccessContext();
   if(!access.user) return NextResponse.json({error:'Debes iniciar sesión.'},{status:401});

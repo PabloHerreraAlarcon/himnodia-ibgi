@@ -82,7 +82,7 @@ Himnodia IBGI utiliza una arquitectura dual de recursos:
 ## Límites arquitectónicos conocidos
 
 - **Mantenimiento de esquema en runtime**: `ensureCatalogSchema()` ejecuta comprobaciones y ajustes de DDL en tiempo de ejecución; está pendiente evaluar si debe migrarse completamente a un flujo formal de migraciones de despliegue.
-- **Pipeline CI/CD**: El flujo de despliegue automatizado se encuentra pendiente de verificación.
+- **Pipeline de calidad**: GitHub Actions ejecuta instalación reproducible, lint, TypeScript y build en cada pull request y push a `main`. El despliegue automatizado continúa siendo una decisión separada.
 - **Separación de servicios**: La identidad (Supabase), los datos estructurados (Cloudflare D1) y los archivos binarios (Cloudflare R2 / Google Drive) utilizan servicios independientes que requieren coordinación a nivel de aplicación.
 
 ---

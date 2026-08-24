@@ -24,7 +24,10 @@ import { worshipResearchBatch2 } from '../lib/worship-research-batch-2';
 let ready: Promise<void> | null = null;
 
 export function ensureCatalogSchema() {
-  ready ??= initialize();
+  ready ??= initialize().catch(error => {
+    ready = null;
+    throw error;
+  });
   return ready;
 }
 
@@ -84,6 +87,10 @@ async function initialize() {
   const resourceColumns = await db.prepare('PRAGMA table_info(resources)').all<{ name: string }>();
   if (!resourceColumns.results.some(column => column.name === 'visibility')) {
     await db.prepare("ALTER TABLE resources ADD COLUMN visibility TEXT DEFAULT 'private' NOT NULL").run();
+  }
+  if (process.env.ALLOW_RUNTIME_DATA_MAINTENANCE !== 'true') {
+    await db.prepare('PRAGMA optimize').run();
+    return;
   }
   await db.prepare("UPDATE users SET role = 'coordinator' WHERE role = 'leader'").run();
   const seeded = await db.prepare("SELECT value FROM app_meta WHERE key = 'catalog_seed_v1'").first<{ value: string }>();

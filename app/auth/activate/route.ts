@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../db';
 import { ensureCatalogSchema } from '../../../db/ensure-schema';
 import { users } from '../../../db/schema';
-import { createSupabaseRouteClient, sameOrigin } from '../server';
+import { appUrl, createSupabaseRouteClient, sameOrigin } from '../server';
 
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return NextResponse.json({ error: 'Origen no permitido.' }, { status: 403 });
@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
 
   const client = createSupabaseRouteClient(request, done);
   if (!client) return wantsJson ? NextResponse.json({ error: 'La activación todavía no está disponible.' }, { status: 503 }) : NextResponse.redirect(new URL('/activar-cuenta?error=configuracion', request.url), 303);
-  const emailRedirectTo = `${new URL(request.url).origin}/auth/callback?next=/actualizar-contrasena`;
+  const emailRedirectTo = appUrl(request, '/auth/callback?next=/actualizar-contrasena').toString();
   await client.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo } });
   return done;
 }

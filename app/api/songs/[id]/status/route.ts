@@ -4,12 +4,12 @@ import { getDb } from '../../../../../db';
 import { ensureCatalogSchema } from '../../../../../db/ensure-schema';
 import { auditLog, songs } from '../../../../../db/schema';
 import { getAccessContext } from '../../../../permissions';
+import { sameOrigin } from '../../../../auth/server';
 
 type Action='publish'|'draft'|'archive'|'restore';
 
 export async function POST(request:NextRequest,context:{params:Promise<{id:string}>}){
-  const origin=request.headers.get('origin');
-  if(origin&&origin!==new URL(request.url).origin)return NextResponse.json({error:'Origen no permitido.'},{status:403});
+  if(!sameOrigin(request))return NextResponse.json({error:'Origen no permitido.'},{status:403});
   const raw=(await context.params).id.replace(/^db-/,'');const id=Number(raw);
   if(!Number.isInteger(id)||id<=0)return NextResponse.json({error:'Himno no válido.'},{status:404});
   await ensureCatalogSchema();

@@ -5,6 +5,7 @@ import { AppLink as Link } from '../../ui/app-link';
 import { musicalKeyOptions } from '../../../lib/musical-keys';
 import { participationOptions } from '../../../lib/participation';
 import { timeSignatureOptions } from '../../../lib/time-signatures';
+import { isJsonRecord, jsonString, readJsonRecord } from '../../../lib/http-json';
 
 type Visibility = 'public' | 'private';
 type Upload = { id: string; file: File; label: string; kind: 'score' | 'chords' | 'audio'; visibility: Visibility };
@@ -40,7 +41,7 @@ export default function HymnForm({ userName, initialSong }: { userName: string; 
     window.location.assign(returnUrl);
   };
   const resourceSummary=useMemo(()=>{const parts=[];if(uploads.length)parts.push(`${uploads.length} ${uploads.length===1?'archivo subido':'archivos subidos'}`);if(driveResources.length)parts.push(`${driveResources.length} ${driveResources.length===1?'enlace de Drive':'enlaces de Drive'}`);return parts.length?`${parts.join(' · ')} preparados`:'Puedes continuar sin recursos y añadirlos después.';},[driveResources.length,uploads.length]);
-  useEffect(()=>{fetch('/api/songs',{headers:{Accept:'application/json'}}).then(response=>response.ok?response.json():Promise.reject()).then(payload=>{const data=payload as {catalogs?:typeof initialCatalogs};if(data.catalogs)setCatalogs(data.catalogs);}).catch(()=>{});},[]);
+  useEffect(()=>{fetch('/api/songs',{headers:{Accept:'application/json'}}).then(response=>response.ok?readJsonRecord(response):Promise.reject()).then(data=>{if(isJsonRecord(data.catalogs)){const {titles,contributors,themes}=data.catalogs;if(Array.isArray(titles)&&titles.every(value=>typeof value==='string')&&Array.isArray(contributors)&&contributors.every(value=>typeof value==='string')&&Array.isArray(themes)&&themes.every(value=>typeof value==='string'))setCatalogs({titles,contributors,themes});}}).catch(()=>{});},[]);
   useEffect(()=>{const warn=(event:BeforeUnloadEvent)=>{if(!dirtyRef.current)return;event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[]);
 
   const addFiles=(files:FileList|null)=>{
@@ -74,11 +75,13 @@ export default function HymnForm({ userName, initialSong }: { userName: string; 
       data.set('existingResources',JSON.stringify(existingResources.map(({id,label,kind,visibility})=>({id,label:label.trim(),kind,visibility}))));
       data.set('researchSources',JSON.stringify(researchSources.map(source=>({title:source.title.trim(),publisher:source.publisher.trim(),url:source.url.trim(),supports:source.supports.trim(),notes:source.notes.trim()}))));
       const response=await fetch(initialSong?`/api/songs/${encodeURIComponent(initialSong.id)}`:'/api/songs',{method:initialSong?'PATCH':'POST',body:data,headers:{Accept:'application/json'}});
-      const result=await response.json().catch(()=>({error:'Respuesta inesperada del servidor.'})) as {error?:string;id?:string;state?:'active'|'draft'|'archived'};
-      if(!response.ok)throw new Error(result.error||'No pudimos publicar el himno.');
-      if(!result.id)throw new Error('El himno se guardó sin un identificador válido.');
+      const result:Record<string,unknown>=await readJsonRecord(response).catch(()=>({error:'Respuesta inesperada del servidor.'}));
+      if(!response.ok)throw new Error(jsonString(result.error)||'No pudimos publicar el himno.');
+      const id=jsonString(result.id);
+      if(!id)throw new Error('El himno se guardó sin un identificador válido.');
+      const state=result.state==='draft'||result.state==='archived'||result.state==='active'?result.state:'active';
       dirtyRef.current=false;
-      window.location.assign(result.state==='draft'?'/borradores':result.state==='archived'?'/archivo':`/?song=${encodeURIComponent(result.id)}#biblioteca`);
+      window.location.assign(state==='draft'?'/borradores':state==='archived'?'/archivo':`/?song=${encodeURIComponent(id)}#biblioteca`);
     }catch(reason){setError(reason instanceof Error?reason.message:'No pudimos publicar el himno.');setSaving(false);window.scrollTo({top:0,behavior:'smooth'});}
   };
 

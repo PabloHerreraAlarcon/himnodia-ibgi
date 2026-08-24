@@ -8,6 +8,8 @@ import { getAccessContext } from '../../../permissions';
 import { musicalKeyValues } from '../../../../lib/musical-keys';
 import { participationOptions } from '../../../../lib/catalog';
 import { timeSignatureValues } from '../../../../lib/time-signatures';
+import { sameOrigin } from '../../../auth/server';
+import { fileMatchesDeclaredType } from '../../../../lib/upload-validation';
 
 export const dynamic = 'force-dynamic';
 
@@ -77,7 +79,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     const file=files[index], meta=uploadMeta[index];
     if (!validMeta(meta)) return NextResponse.json({ error:'Revisa el nombre, tipo y visibilidad de cada archivo.' },{ status:422 });
     const audio=meta.kind==='audio';
-    if (audio?(!audioTypes.has(file.type)||file.size>50*1024*1024):(file.type!=='application/pdf'||file.size>15*1024*1024)) return NextResponse.json({ error:`El archivo “${file.name}” no tiene un formato o tamaño permitido.` },{ status:422 });
+    if ((audio?(!audioTypes.has(file.type)||file.size>50*1024*1024):(file.type!=='application/pdf'||file.size>15*1024*1024))||!(await fileMatchesDeclaredType(file))) return NextResponse.json({ error:`El archivo “${file.name}” no tiene un formato o tamaño permitido.` },{ status:422 });
   }
   const driveResources: NewResourceInput[]=[]; const driveIds=new Set<string>();
   for (const item of requestedDrive) {
@@ -136,16 +138,17 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   const db=getDb(); const hymn=await db.select({title:songs.title,deletedAt:songs.deletedAt}).from(songs).where(eq(songs.id,id)).get();
   if(!hymn?.deletedAt)return NextResponse.json({error:'El himno debe estar en la papelera antes de eliminarlo.'},{status:409});
   const files=await db.select({objectKey:resources.objectKey}).from(resources).where(eq(resources.songId,id)).all(); const now=Math.floor(Date.now()/1000);
+  const objectKeys=files.flatMap(file=>file.objectKey?[file.objectKey]:[]);
+  const deletionResults=await Promise.allSettled(objectKeys.map(key=>env.FILES.delete(key)));
+  if(deletionResults.some(result=>result.status==='rejected'))return NextResponse.json({error:'No pudimos eliminar todos los archivos almacenados. El himno se conserva en la papelera para poder reintentar.'},{status:502});
   await env.DB.batch([
     env.DB.prepare("INSERT INTO audit_log (actor_id, action, entity_type, entity_id, details, created_at) VALUES (?, 'song.deleted_permanently', 'song', ?, ?, ?)").bind(access.member!.id,String(id),JSON.stringify({title:hymn.title}),now),
     env.DB.prepare('DELETE FROM song_contributors WHERE song_id=?').bind(id),env.DB.prepare('DELETE FROM song_themes WHERE song_id=?').bind(id),env.DB.prepare('DELETE FROM resources WHERE song_id=?').bind(id),env.DB.prepare('DELETE FROM songs WHERE id=?').bind(id),
   ]);
-  await Promise.allSettled(files.filter(file=>file.objectKey).map(file=>env.FILES.delete(file.objectKey!)));
   return NextResponse.json({message:'Himno eliminado definitivamente.'});
 }
 
 async function numericId(context:{params:Promise<{id:string}>}){const raw=(await context.params).id.replace(/^db-/,'');const id=Number(raw);return Number.isInteger(id)&&id>0?id:null;}
-function sameOrigin(request:Request){const origin=request.headers.get('origin');return !origin||origin===new URL(request.url).origin;}
 function clean(value:string,max:number){return value.trim().replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').slice(0,max);}
 function field(form:FormData,name:string,max:number){return clean(String(form.get(name)??''),max);}
 function numberField(form:FormData,name:string,min:number,max:number):number|null|'invalid'{const raw=String(form.get(name)??'').trim();if(!raw)return null;const value=Number(raw);return Number.isInteger(value)&&value>=min&&value<=max?value:'invalid';}

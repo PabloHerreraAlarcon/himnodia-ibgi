@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { isJsonRecord, jsonString, readJsonRecord } from '../../lib/http-json';
 
 export type ManagedUser = {
   id: string;
@@ -11,6 +12,17 @@ export type ManagedUser = {
   status: 'active' | 'invited' | 'suspended';
   lastLoginAt: string | null;
 };
+
+function isManagedUser(value: unknown): value is ManagedUser {
+  if (!isJsonRecord(value)) return false;
+  return typeof value.id === 'string'
+    && typeof value.email === 'string'
+    && typeof value.firstName === 'string'
+    && typeof value.lastName === 'string'
+    && (value.role === 'admin' || value.role === 'coordinator' || value.role === 'musician')
+    && (value.status === 'active' || value.status === 'invited' || value.status === 'suspended')
+    && (typeof value.lastLoginAt === 'string' || value.lastLoginAt === null);
+}
 
 export default function UserAdmin({ initialUsers, currentUserId }: { initialUsers: ManagedUser[]; currentUserId: string }) {
   const [members,setMembers]=useState(initialUsers);
@@ -23,16 +35,17 @@ export default function UserAdmin({ initialUsers, currentUserId }: { initialUser
     event.preventDefault();setError('');setNotice('');const form=event.currentTarget;const data=new FormData(form);
     const payload={firstName:String(data.get('firstName')??''),lastName:String(data.get('lastName')??''),email:String(data.get('email')??''),role:String(data.get('role')??'musician')};
     const response=await fetch('/api/admin/users',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload)});
-    const result=await response.json().catch(()=>({error:'Respuesta inesperada.'})) as {error?:string;user?:ManagedUser};
-    if(!response.ok||!result.user){setError(result.error||'No pudimos añadir al usuario.');return;}
-    setMembers(current=>[result.user!,...current]);form.reset();setShowInvite(false);setNotice('Usuario añadido. Ya puedes enviarle su enlace de activación.');
+    const result:Record<string,unknown>=await readJsonRecord(response).catch(()=>({error:'Respuesta inesperada.'}));
+    const user=isManagedUser(result.user)?result.user:null;
+    if(!response.ok||!user){setError(jsonString(result.error)||'No pudimos añadir al usuario.');return;}
+    setMembers(current=>[user,...current]);form.reset();setShowInvite(false);setNotice('Usuario añadido. Ya puedes enviarle su enlace de activación.');
   };
 
   const update=async(member:ManagedUser,patch:Partial<Pick<ManagedUser,'role'|'status'>>)=>{
     const next={...member,...patch};setSavingId(member.id);setError('');setNotice('');
     const response=await fetch('/api/admin/users',{method:'PATCH',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({id:member.id,role:next.role,status:next.status})});
-    const result=await response.json().catch(()=>({error:'Respuesta inesperada.'})) as {error?:string};
-    if(!response.ok){setError(result.error||'No pudimos actualizar los permisos.');setSavingId(null);return;}
+    const result:Record<string,unknown>=await readJsonRecord(response).catch(()=>({error:'Respuesta inesperada.'}));
+    if(!response.ok){setError(jsonString(result.error)||'No pudimos actualizar los permisos.');setSavingId(null);return;}
     setMembers(current=>current.map(item=>item.id===member.id?next:item));setSavingId(null);
   };
 
@@ -42,8 +55,8 @@ export default function UserAdmin({ initialUsers, currentUserId }: { initialUser
     const response=activation
       ?await fetch('/auth/activate',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json'},body:new URLSearchParams({email:member.email})})
       :await fetch('/api/admin/users/recovery',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({id:member.id})});
-    const result=await response.json().catch(()=>({error:'Respuesta inesperada.'})) as {error?:string};
-    if(!response.ok){setError(result.error||'No pudimos enviar el enlace de recuperación.');setSavingId(null);return;}
+    const result:Record<string,unknown>=await readJsonRecord(response).catch(()=>({error:'Respuesta inesperada.'}));
+    if(!response.ok){setError(jsonString(result.error)||'No pudimos enviar el enlace de recuperación.');setSavingId(null);return;}
     setSavingId(null);setNotice(activation?'Enlace de activación enviado.':'Enlace para recuperar la contraseña enviado.');
   };
 

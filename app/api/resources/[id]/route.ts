@@ -14,9 +14,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   const id = Number(rawId);
   if (!Number.isInteger(id) || id < 1) return new Response('Recurso no válido', { status: 400 });
   await ensureCatalogSchema();
-  const resource = await getDb().select({ objectKey: resources.objectKey, visibility: resources.visibility, label: resources.label, published: songs.published })
+  const resource = await getDb().select({ objectKey: resources.objectKey, visibility: resources.visibility, label: resources.label, published: songs.published, archivedAt: songs.archivedAt, deletedAt: songs.deletedAt })
     .from(resources).innerJoin(songs, eq(resources.songId, songs.id)).where(eq(resources.id, id)).get();
-  if (!resource?.objectKey || !resource.published) return new Response('Recurso no encontrado', { status: 404 });
+  if (!resource?.objectKey || !resource.published || resource.archivedAt || resource.deletedAt) return new Response('Recurso no encontrado', { status: 404 });
   if (resource.visibility === 'private') {
     const access = await getAccessContext({ request });
     if (!access.user) return new Response('Debes iniciar sesión', { status: 401 });

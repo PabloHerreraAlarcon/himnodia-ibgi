@@ -38,7 +38,7 @@ export async function getAccessContext({ claimInvite = true, request, response }
     }
   }
 
-  if (member?.status === 'active') {
+  if (member?.status === 'active' && (!member.lastLoginAt || Date.now() - member.lastLoginAt.getTime() >= 15 * 60 * 1000)) {
     await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, member.id)).run();
   }
   const role = member?.status === 'active' ? normalizeRole(member.role) : null;

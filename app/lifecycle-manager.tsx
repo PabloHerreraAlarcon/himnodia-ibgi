@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { AppLink as Link } from './ui/app-link';
+import { isJsonRecord, jsonString, readJsonRecord } from '../lib/http-json';
 
 type ManagedSong={
   id:string;title:string;authors:string[];musicalKey:string;timeSignature:string;hasLyrics:boolean;resourceCount:number;
@@ -20,7 +21,7 @@ export default function LifecycleManager({state}:{state:'draft'|'archived'}){
 
   useEffect(()=>{
     fetch(`/api/workflow?state=${state}`,{headers:{Accept:'application/json'}})
-      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'No pudimos cargar los himnos.');setSongs(data.songs);})
+      .then(async response=>{const data=await readJsonRecord(response);if(!response.ok)throw new Error(jsonString(data.error)||'No pudimos cargar los himnos.');setSongs(Array.isArray(data.songs)?data.songs.filter(isManagedSong):[]);})
       .catch(reason=>setError(reason instanceof Error?reason.message:'No pudimos cargar los himnos.'))
       .finally(()=>setLoading(false));
   },[state]);
@@ -51,7 +52,7 @@ export default function LifecycleManager({state}:{state:'draft'|'archived'}){
   const trash=async(song:ManagedSong)=>{
     if(!window.confirm(`¿Enviar “${song.title}” a la papelera? Podrás restaurarlo después.`))return;
     setBusy(song.id);setError('');
-    try{const response=await fetch(`/api/songs/${encodeURIComponent(song.id)}/trash`,{method:'POST',headers:{Accept:'application/json'}});const data=await response.json();if(!response.ok)throw new Error(data.error||'No pudimos enviar el himno a la papelera.');setSongs(current=>current.filter(item=>item.id!==song.id));}
+    try{const response=await fetch(`/api/songs/${encodeURIComponent(song.id)}/trash`,{method:'POST',headers:{Accept:'application/json'}});const data=await readJsonRecord(response);if(!response.ok)throw new Error(jsonString(data.error)||'No pudimos enviar el himno a la papelera.');setSongs(current=>current.filter(item=>item.id!==song.id));}
     catch(reason){setError(reason instanceof Error?reason.message:'No pudimos completar la acción.');}
     finally{setBusy('');}
   };
@@ -75,5 +76,6 @@ export default function LifecycleManager({state}:{state:'draft'|'archived'}){
 }
 
 function MissingData({song}:{song:ManagedSong}){const missing=[!song.authors.length?'autoría':'',!song.hasLyrics?'letra':'',!song.musicalKey?'tonalidad':'',!song.timeSignature?'compás':'',!song.resourceCount?'recursos':''].filter(Boolean);return <div className="draft-readiness"><b>{missing.length?`Pendiente: ${missing.join(', ')}`:'Ficha esencial completa'}</b></div>;}
-async function changeStatus(song:ManagedSong,action:'publish'|'draft'|'archive'|'restore',reason=''){const response=await fetch(`/api/songs/${encodeURIComponent(song.id)}/status`,{method:'POST',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({action,reason})});const data=await response.json();if(!response.ok)throw new Error(data.error||'No pudimos completar la acción.');}
+async function changeStatus(song:ManagedSong,action:'publish'|'draft'|'archive'|'restore',reason=''){const response=await fetch(`/api/songs/${encodeURIComponent(song.id)}/status`,{method:'POST',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({action,reason})});const data=await readJsonRecord(response);if(!response.ok)throw new Error(jsonString(data.error)||'No pudimos completar la acción.');}
+function isManagedSong(value:unknown):value is ManagedSong{return isJsonRecord(value)&&typeof value.id==='string'&&typeof value.title==='string'&&Array.isArray(value.authors)&&value.authors.every(author=>typeof author==='string')&&typeof value.musicalKey==='string'&&typeof value.timeSignature==='string'&&typeof value.hasLyrics==='boolean'&&typeof value.resourceCount==='number'&&typeof value.archiveReason==='string';}
 function formatDate(value:string|null){return value?new Intl.DateTimeFormat('es-CL',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)):'';}

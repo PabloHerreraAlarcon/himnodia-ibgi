@@ -49,7 +49,27 @@ export function safeReturnPath(value: string | null | undefined): string {
 
 export function sameOrigin(request: Request) {
   const origin = request.headers.get('origin');
-  return !origin || origin === new URL(request.url).origin;
+  if (!origin) return false;
+  try {
+    return new URL(origin).origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+}
+
+export function appUrl(request: Request, path: string): URL {
+  const configuredSite = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configuredSite) {
+    try {
+      const site = new URL(configuredSite);
+      if (site.protocol === 'https:' || site.hostname === 'localhost' || site.hostname === '127.0.0.1') {
+        return new URL(path, site.origin);
+      }
+    } catch {
+      // La configuración inválida se ignora y se conserva el origen de la solicitud.
+    }
+  }
+  return new URL(path, request.url);
 }
 
 export async function createSupabaseServerClient() {
