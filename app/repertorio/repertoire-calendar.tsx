@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Copy, MapPin, Music2, Plus, Trash2, X } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Church, Clock3, Copy, MapPin, Music2, Plus, Trash2, UsersRound, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { readJsonRecord, jsonString } from '../../lib/http-json';
 import { AppLink } from '../ui/app-link';
@@ -112,7 +112,7 @@ export default function RepertoireCalendar({ canEdit, displayName, role, initial
               const key=dateKey(day), dayEvents=eventsByDay.get(key)??[], outside=day.getMonth()!==cursor.getMonth();
               return <button key={key} className={`repertoire-day${outside?' outside':''}${selectedDate===key?' selected':''}`} onClick={()=>setSelectedDate(key)} aria-label={`${formatLongDate(day)}, ${dayEvents.length} actividades`}>
                 <span>{day.getDate()}</span>
-                <div>{dayEvents.slice(0,2).map(event=><small className={`event-${event.kind}`} key={event.id}>{event.kind==='rehearsal'?<Music2 size={10}/>:<CalendarDays size={10}/>} {formatTime(event.startsAt,event.allDay)} · {event.title}</small>)}{dayEvents.length>2&&<small className="event-more">+{dayEvents.length-2} más</small>}</div>
+                <div>{dayEvents.slice(0,2).map(event=><small className={`event-${event.kind}`} key={event.id} title={`${kindLabel(event.kind)} · ${formatTime(event.startsAt,event.allDay)} · ${event.title}`}>{event.kind==='rehearsal'?<Music2 size={11}/>:event.kind==='conference'?<UsersRound size={11}/>:<Church size={11}/>}<span>{formatTime(event.startsAt,event.allDay)} · {event.title}</span></small>)}{dayEvents.length>2&&<small className="event-more">+{dayEvents.length-2} más</small>}</div>
               </button>;
             })}
           </div>
