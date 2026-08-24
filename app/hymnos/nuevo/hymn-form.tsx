@@ -6,6 +6,7 @@ import { musicalKeyOptions } from '../../../lib/musical-keys';
 import { participationOptions } from '../../../lib/participation';
 import { timeSignatureOptions } from '../../../lib/time-signatures';
 import { isJsonRecord, jsonString, readJsonRecord } from '../../../lib/http-json';
+import { ConfirmationDialog } from '../../ui/confirmation-dialog';
 
 type Visibility = 'public' | 'private';
 type Upload = { id: string; file: File; label: string; kind: 'score' | 'chords' | 'audio'; visibility: Visibility };
@@ -30,13 +31,17 @@ export default function HymnForm({ userName, initialSong }: { userName: string; 
   const [saving,setSaving]=useState(false);
   const [dirty,setDirty]=useState(false);
   const [error,setError]=useState('');
+  const [leaveConfirmationOpen,setLeaveConfirmationOpen]=useState(false);
   const [catalogs,setCatalogs]=useState(initialCatalogs);
   const formRef=useRef<HTMLFormElement>(null);
   const dirtyRef=useRef(false);
   const returnUrl=initialSong?.state==='draft'?'/borradores':initialSong?.state==='archived'?'/archivo':initialSong?`/?song=${encodeURIComponent(initialSong.id)}#biblioteca`:'/';
   const markDirty=()=>{dirtyRef.current=true;setDirty(true);};
   const leaveForm=()=>{
-    if(dirtyRef.current&&!window.confirm('Tienes cambios sin guardar. ¿Quieres salir y descartarlos?'))return;
+    if(dirtyRef.current){setLeaveConfirmationOpen(true);return;}
+    window.location.assign(returnUrl);
+  };
+  const confirmLeave=()=>{
     dirtyRef.current=false;
     window.location.assign(returnUrl);
   };
@@ -133,5 +138,6 @@ export default function HymnForm({ userName, initialSong }: { userName: string; 
         </form>
       </section>
     </div>
+    <ConfirmationDialog open={leaveConfirmationOpen} title="Descartar cambios sin guardar" description="Los cambios realizados en esta ficha se perderán. Esta acción no afecta la versión que ya esté guardada en la biblioteca." confirmLabel="Descartar y salir" tone="danger" onCancel={()=>setLeaveConfirmationOpen(false)} onConfirm={confirmLeave}/>
   </main>;
 }

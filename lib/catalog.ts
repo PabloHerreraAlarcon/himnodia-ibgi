@@ -6,8 +6,8 @@ import { contributors, resources, songContributors, songResearchSources, songs, 
 import { getAccessContext } from '../app/permissions';
 import { musicalKeyName } from './musical-keys';
 
-export type CatalogResource={label:string;kind:'PDF'|'AUDIO';meta:string;visibility?:'public'|'private';url?:string|null;external?:boolean};
-export type ResearchSource={title:string;publisher:string;url:string;supports:string;notes:string;accessedAt:string};
+export type CatalogResource={label:string;kind:'SCORE'|'CHORDS'|'AUDIO';meta:string;visibility?:'public'|'private';url?:string|null;external?:boolean};
+export type ResearchSource={title:string;publisher:string;url:string;supports:string;notes?:string;accessedAt:string};
 export type CatalogViewer={signedIn:boolean;member:boolean;role:'admin'|'coordinator'|'musician'|null;displayName:string|null;canViewDirectorNotes:boolean;canEdit:boolean;isAdmin:boolean};
 export type CatalogSong={id:string;title:string;originalTitle:string;authors:string[];translator:string;year:number|string|null;key:string;keyName:string;timeSignature:string;bpm:number|null;themes:string[];musicians:string;scripture:string;history:string;researchSources?:ResearchSource[];directorNotes?:string;requiresAttention?:boolean;lyric:string[];category?:'hymn'|'worship'|'exaltation';youtubeUrl?:string|null;resources:CatalogResource[]};
 export type CatalogPayload={songs:CatalogSong[];viewer:CatalogViewer;catalogs:{titles:string[];contributors:string[];themes:string[]};workflow:{drafts:number;archived:number}};
@@ -31,7 +31,7 @@ export async function loadCatalogPayload(request?: NextRequest, response?: NextR
       .where(active).orderBy(asc(songThemes.songId),asc(themes.name)).all(),
     db.select({songId:resources.songId,id:resources.id,kind:resources.kind,label:resources.label,visibility:resources.visibility,objectKey:resources.objectKey,externalUrl:resources.externalUrl})
       .from(resources).innerJoin(songs,eq(resources.songId,songs.id)).where(active).orderBy(asc(resources.songId),asc(resources.id)).all(),
-    access.canEdit?db.select().from(songResearchSources).innerJoin(songs,eq(songResearchSources.songId,songs.id)).where(active).orderBy(asc(songResearchSources.songId),asc(songResearchSources.id)).all():Promise.resolve([]),
+    db.select().from(songResearchSources).innerJoin(songs,eq(songResearchSources.songId,songs.id)).where(active).orderBy(asc(songResearchSources.songId),asc(songResearchSources.id)).all(),
     db.select({name:contributors.name}).from(contributors).orderBy(asc(contributors.name)).all(),
     db.select({name:themes.name}).from(themes).orderBy(asc(themes.name)).all(),
   ]);
@@ -48,10 +48,10 @@ export async function loadCatalogPayload(request?: NextRequest, response?: NextR
       id:`db-${hymn.id}`,title:hymn.title,originalTitle:hymn.originalTitle??'',authors:authors.length?authors:splitList(hymn.author),translator,
       year:hymn.yearLabel??hymn.yearWritten,key:hymn.musicalKey??'',keyName:hymn.musicalKey?musicalKeyName(hymn.musicalKey):'',timeSignature:hymn.timeSignature??'',bpm:hymn.bpm,
       themes:hymnThemes.length?hymnThemes.map(theme=>theme.name):splitList(hymn.theme??''),musicians:access.canViewPrivate?hymn.instrumentation??'':'',scripture:hymn.scripture??'',
-      history:hymn.history??'',researchSources:access.canEdit?(sourcesBySong.get(hymn.id)??[]).map(row=>({title:row.song_research_sources.title,publisher:row.song_research_sources.publisher??'',url:row.song_research_sources.url,supports:row.song_research_sources.supports,notes:row.song_research_sources.notes??'',accessedAt:row.song_research_sources.accessedAt.toISOString()})):undefined,directorNotes:access.canViewDirectorNotes?hymn.directorNotes??'':undefined,requiresAttention:access.canViewDirectorNotes?Boolean(hymn.requiresAttention):undefined,lyric:hymn.lyrics.split(/\r?\n/).filter(Boolean),
+      history:hymn.history??'',researchSources:(sourcesBySong.get(hymn.id)??[]).map(row=>({title:row.song_research_sources.title,publisher:row.song_research_sources.publisher??'',url:row.song_research_sources.url,supports:row.song_research_sources.supports,notes:access.canEdit?row.song_research_sources.notes??'':undefined,accessedAt:row.song_research_sources.accessedAt.toISOString()})),directorNotes:access.canViewDirectorNotes?hymn.directorNotes??'':undefined,requiresAttention:access.canViewDirectorNotes?Boolean(hymn.requiresAttention):undefined,lyric:hymn.lyrics.split(/\r?\n/).filter(Boolean),
       category:hymn.category==='praise'?'worship':hymn.category as CatalogSong['category'],youtubeUrl:hymn.youtubeUrl,
       resources:(filesBySong.get(hymn.id)??[]).filter(file=>file.kind!=='video'&&(access.canViewPrivate||file.visibility==='public')).map(file=>({
-        label:file.label,kind:file.kind==='audio'?'AUDIO':'PDF',visibility:file.visibility==='private'?'private':'public',
+        label:file.label,kind:file.kind==='audio'?'AUDIO':file.kind==='chords'?'CHORDS':'SCORE',visibility:file.visibility==='private'?'private':'public',
         meta:file.externalUrl?(file.kind==='audio'?'Audio en Google Drive':'Archivo en Google Drive'):file.kind==='audio'?'Audio subido':file.kind==='chords'?'Cifrado o acordes':'Partitura PDF',
         url:file.objectKey?`/api/resources/${file.id}`:file.externalUrl,external:Boolean(file.externalUrl&&!file.objectKey),
       })),
