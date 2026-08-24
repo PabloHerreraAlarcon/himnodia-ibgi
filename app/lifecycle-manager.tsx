@@ -19,6 +19,7 @@ export default function LifecycleManager({state}:{state:'draft'|'archived'}){
   const [query,setQuery]=useState('');
   const [undo,setUndo]=useState<UndoAction|null>(null);
   const [pending,setPending]=useState<{song:ManagedSong;kind:'status'|'trash'}|null>(null);
+  const [trashPhrase,setTrashPhrase]=useState('');
   const archived=state==='archived';
 
   useEffect(()=>{
@@ -53,11 +54,11 @@ export default function LifecycleManager({state}:{state:'draft'|'archived'}){
     finally{setBusy('');}
   };
   const trash=async()=>{
-    if(!pending)return;
+    if(!pending||pending.kind!=='trash'||trashPhrase!=='BORRAR')return;
     const song=pending.song;
     setBusy(song.id);setError('');
-    try{const response=await fetch(`/api/songs/${encodeURIComponent(song.id)}/trash`,{method:'POST',headers:{Accept:'application/json'}});const data=await readJsonRecord(response);if(!response.ok)throw new Error(jsonString(data.error)||'No pudimos enviar el himno a la papelera.');setSongs(current=>current.filter(item=>item.id!==song.id));setPending(null);}
-    catch(reason){setPending(null);setError(reason instanceof Error?reason.message:'No pudimos completar la acción.');}
+    try{const response=await fetch(`/api/songs/${encodeURIComponent(song.id)}/trash`,{method:'POST',headers:{Accept:'application/json','X-Confirm-Delete':trashPhrase}});const data=await readJsonRecord(response);if(!response.ok)throw new Error(jsonString(data.error)||'No pudimos enviar el himno a la papelera.');setSongs(current=>current.filter(item=>item.id!==song.id));setPending(null);setTrashPhrase('');}
+    catch(reason){setPending(null);setTrashPhrase('');setError(reason instanceof Error?reason.message:'No pudimos completar la acción.');}
     finally{setBusy('');}
   };
 
@@ -72,11 +73,11 @@ export default function LifecycleManager({state}:{state:'draft'|'archived'}){
       <div className="trash-card">{loading?<p className="trash-empty">Cargando…</p>:filtered.length===0?<div className="trash-empty"><b>{query?'No encontramos resultados':archived?'El archivo está vacío':'No hay borradores'}</b><p>{query?'Prueba con otra búsqueda.':archived?'Los himnos que archives aparecerán aquí.':'Crea un himno y elige “Guardar borrador”.'}</p></div>:filtered.map(song=><article className="trash-row" key={song.id}>
         <span className="trash-icon">{archived?'▤':'✎'}</span>
         <div className="lifecycle-song-info"><span className={`state-badge ${archived?'state-archived':'state-draft'}`}>{archived?'Archivado':'Borrador'}</span><h2>{song.title}</h2><p>{song.authors.join(' · ')||'Autoría pendiente'}</p><small>{archived&&song.archivedAt?`Archivado ${formatDate(song.archivedAt)}`:`Actualizado ${formatDate(song.updatedAt??song.createdAt)}`}{archived&&song.archiveReason?` · ${song.archiveReason}`:''}</small>{!archived&&<MissingData song={song}/>}</div>
-        <div className="trash-actions"><Link className="secondary lifecycle-link" href={`/hymnos/${encodeURIComponent(song.id)}/editar`}>Editar</Link><button className="primary" disabled={busy===song.id} onClick={()=>setPending({song,kind:'status'})}>{archived?'Restaurar':'Publicar'}</button><button className="danger-button" disabled={busy===song.id} onClick={()=>setPending({song,kind:'trash'})}>Papelera</button></div>
+        <div className="trash-actions"><Link className="secondary lifecycle-link" href={`/hymnos/${encodeURIComponent(song.id)}/editar`}>Editar</Link><button className="primary" disabled={busy===song.id} onClick={()=>setPending({song,kind:'status'})}>{archived?'Restaurar':'Publicar'}</button><button className="danger-button" disabled={busy===song.id} onClick={()=>{setPending({song,kind:'trash'});setTrashPhrase('');}}>Papelera</button></div>
       </article>)}</div>
       <p className="trash-note">Solo administradores y coordinadores pueden acceder a esta sección. Todas las transiciones quedan registradas.</p>
     </section>
-    <ConfirmationDialog open={pending!==null} title={pending?.kind==='trash'?`Mover “${pending.song.title}” a la papelera`:archived?`Restaurar “${pending?.song.title}”`:`Publicar “${pending?.song.title}”`} description={pending?.kind==='trash'?'El himno dejará esta sección y podrá restaurarse posteriormente desde la Papelera.':archived?'El himno volverá a estar disponible en la biblioteca pública.':'El himno quedará visible para todas las personas que visiten la biblioteca.'} confirmLabel={pending?.kind==='trash'?'Mover a papelera':archived?'Restaurar himno':'Publicar himno'} tone={pending?.kind==='trash'?'danger':'default'} busy={Boolean(busy)} onCancel={()=>setPending(null)} onConfirm={()=>pending?.kind==='trash'?void trash():void statusAction()}/>
+    <ConfirmationDialog open={pending!==null} title={pending?.kind==='trash'?`Mover “${pending.song.title}” a la papelera`:archived?`Restaurar “${pending?.song.title}”`:`Publicar “${pending?.song.title}”`} description={pending?.kind==='trash'?'El himno dejará esta sección y podrá restaurarse posteriormente desde la Papelera.':archived?'El himno volverá a estar disponible en la biblioteca pública.':'El himno quedará visible para todas las personas que visiten la biblioteca.'} confirmLabel={pending?.kind==='trash'?'Mover a papelera':archived?'Restaurar himno':'Publicar himno'} tone={pending?.kind==='trash'?'danger':'default'} busy={Boolean(busy)} confirmDisabled={pending?.kind==='trash'&&trashPhrase!=='BORRAR'} onCancel={()=>{setPending(null);setTrashPhrase('');}} onConfirm={()=>pending?.kind==='trash'?void trash():void statusAction()}>{pending?.kind==='trash'&&<label className="repertoire-confirm-field"><span>Escribe BORRAR para confirmar</span><input value={trashPhrase} autoComplete="off" spellCheck={false} onChange={event=>setTrashPhrase(event.target.value)} placeholder="BORRAR"/></label>}</ConfirmationDialog>
   </main>;
 }
 

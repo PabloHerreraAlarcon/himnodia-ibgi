@@ -23,6 +23,8 @@ El control de acceso está centralizado en `app/permissions.ts` a través de la 
 | **`coordinator`**<br>*(Coordinador)* | Líderes y directores de música con cuenta en estado `active`. | • Mismas capacidades que el rol `musician`.<br>• Acceso al campo de notas de dirección (`director_notes` en D1 / `directorNotes` en el payload).<br>• Creación (`POST /api/songs`) y edición (`PATCH /api/songs/[id]`) de canciones y recursos.<br>• Envío a la papelera (`POST /api/songs/[id]/trash`) y restauración (`DELETE /api/songs/[id]/trash`).<br>• Consulta de canciones en papelera (`GET /api/trash`). |
 | **`admin`**<br>*(Administrador)* | Administradores de la plataforma con cuenta en estado `active`. | • Mismas capacidades que el rol `coordinator`.<br>• Acceso a la página de administración `/admin`.<br>• Invitación de usuarios (`POST /api/admin/users`) y modificación de roles y estados (`PATCH /api/admin/users`).<br>• Envío de correos de recuperación de contraseña (`POST /api/admin/users/recovery`).<br>• Eliminación definitiva de canciones en papelera (`DELETE /api/songs/[id]`).<br>• Importación masiva por lotes desde Google Drive (`POST /api/admin/import-drive`). |
 
+El calendario de repertorios y ensayos requiere una cuenta activa. Los músicos solo reciben actividades publicadas o realizadas; administradores y coordinadores pueden consultar borradores y crear actividades. La autorización se valida en servidor en `/api/repertoire`.
+
 ---
 
 ## Mecanismos de seguridad implementados

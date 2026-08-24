@@ -48,6 +48,9 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 - `/papelera`: Gestor de canciones en estado de borrado lógico (*soft delete*) con opción de restaurar o eliminar definitivamente.
 - `/borradores`: Área privada para que administradores y coordinadores completen y publiquen futuros himnos sin mostrarlos en la biblioteca. Indica el estado y los datos esenciales aún pendientes.
 - `/archivo`: Área privada y reversible para conservar himnos fuera del repertorio activo, con estado visible, motivo opcional, restauración y opción de deshacer.
+- `/repertorio`: Calendario anual privado para músicos, coordinadores y administradores. Permite crear cultos, conferencias y ensayos; ordenar secciones e himnos; publicar, duplicar y eliminar actividades; consultar el historial de uso de himnos; y abrir un visor imprimible o descargable en formatos tradicional e Himnodia.
+- `/repertorio/[id]`: Constructor protegido del programa de una actividad, con ordenamiento por arrastre y edición de secciones e himnos. Para músicos funciona como visor de actividades publicadas.
+- `/repertorio/[id]/ver`: Visor de lectura de un repertorio publicado, preparado para impresión, PDF y descarga como imagen.
 - `/admin`: Panel administrativo con secciones:
   - `Resumen`: Métricas generales del sistema.
   - `Usuarios y roles`: Invitación de integrantes, asignación de roles y estados, y envío de correos de acceso.
@@ -77,6 +80,14 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 - `PATCH /api/admin/users`: Cambio de rol o estado (`active`, `invited`, `suspended`).
 - `POST /api/admin/users/recovery`: Envío de correo administrativo de recuperación.
 - `POST /api/admin/import-drive`: Proceso de importación masiva en lotes de 1 a 20 canciones.
+- `GET /api/repertoire`: Consulta protegida de actividades del calendario dentro de un período acotado.
+- `POST /api/repertoire`: Creación protegida de cultos, conferencias y ensayos por administradores o coordinadores.
+- `GET`, `PATCH` y `DELETE /api/repertoire/[id]`: Consulta, publicación o retorno a borrador y eliminación de una actividad según rol y estado.
+- `POST /api/repertoire/[id]/duplicate`: Duplicación protegida de una actividad y su programa en una nueva fecha.
+- `POST`, `PATCH` y `DELETE /api/repertoire/[id]/sections`: Creación, edición y retiro de secciones visuales del programa.
+- `POST` y `DELETE /api/repertoire/[id]/songs`: Incorporación o retiro de himnos publicados en una actividad.
+- `PUT /api/repertoire/[id]/order`: Persistencia del orden combinado de secciones e himnos.
+- `GET /api/repertoire/songs`: Búsqueda protegida de himnos publicados para el constructor y consulta de su último uso en cultos o conferencias.
 
 ---
 

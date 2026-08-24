@@ -194,6 +194,20 @@ Tabla clave-valor utilizada para registrar flags de semillas, backfills y otras 
 | `key` | `TEXT` | `PRIMARY KEY` | Clave única del metadato (ej. `'catalog_seed_v1'`, `'drive_tonalities_v1'`). |
 | `value` | `TEXT` | `NOT NULL` | Valor o JSON de control asociado. |
 
+### 11. Planificación de cultos, conferencias y ensayos
+
+La planificación musical utiliza tablas aditivas que no modifican los registros existentes del catálogo:
+
+- `ministry_events`: actividad principal con tipo (`service`, `conference`, `rehearsal`), fecha, horario, lugar, estado y responsables.
+- `event_sections`: separadores visuales ordenados dentro del programa, como bienvenida, oración, locución, lectura bíblica, sermón u ofrenda. No contienen canciones.
+- `event_songs`: himnos publicados que ocupan posiciones independientes dentro de la misma secuencia del programa. `section_id` se conserva solamente para compatibilidad con registros iniciales y no se utiliza al añadir nuevos himnos.
+- `event_assignments`: músicos convocados por rol. `electric_guitar` y `acoustic_guitar` son roles independientes.
+- `rehearsal_targets`: cultos o conferencias futuras preparados por un ensayo.
+- `rehearsal_studies`: título, resumen, transcripción y enlace de Google Forms del estudio bíblico de un ensayo.
+- `study_materials`: presentaciones, documentos, transcripciones o enlaces asociados al estudio.
+
+`event_songs` referencia `songs.id` y no guarda una tonalidad paralela. La tonalidad visible siempre procede de `songs.musical_key`; cualquier corrección debe realizarse en la ficha del himno.
+
 ---
 
 ## Políticas de borrado

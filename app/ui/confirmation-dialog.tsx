@@ -11,21 +11,24 @@ type ConfirmationDialogProps = {
   cancelLabel?: string;
   tone?: 'default' | 'danger';
   busy?: boolean;
+  confirmDisabled?: boolean;
   children?: ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
 };
 
-export function ConfirmationDialog({open,title,description,confirmLabel,cancelLabel='Cancelar',tone='default',busy=false,children,onConfirm,onCancel}:ConfirmationDialogProps) {
+export function ConfirmationDialog({open,title,description,confirmLabel,cancelLabel='Cancelar',tone='default',busy=false,confirmDisabled=false,children,onConfirm,onCancel}:ConfirmationDialogProps) {
   const dialogRef=useRef<HTMLElement|null>(null);
+  const onCancelRef=useRef(onCancel);
+  useEffect(()=>{onCancelRef.current=onCancel;},[onCancel]);
 
   useEffect(()=>{
     if(!open)return;
     const previousFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
     const dialog=dialogRef.current;
-    window.requestAnimationFrame(()=>dialog?.querySelector<HTMLElement>('[data-dialog-primary]')?.focus());
+    window.requestAnimationFrame(()=>dialog?.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled]), [data-dialog-primary]')?.focus());
     const handleKey=(event:KeyboardEvent)=>{
-      if(event.key==='Escape'&&!busy){event.preventDefault();onCancel();return;}
+      if(event.key==='Escape'&&!busy){event.preventDefault();onCancelRef.current();return;}
       if(event.key!=='Tab'||!dialog)return;
       const focusable=[...dialog.querySelectorAll<HTMLElement>('button:not([disabled]),textarea,input,[href],[tabindex]:not([tabindex="-1"])')];
       if(!focusable.length)return;
@@ -36,7 +39,7 @@ export function ConfirmationDialog({open,title,description,confirmLabel,cancelLa
     document.body.style.overflow='hidden';
     window.addEventListener('keydown',handleKey);
     return()=>{document.body.style.overflow='';window.removeEventListener('keydown',handleKey);previousFocus?.focus();};
-  },[busy,onCancel,open]);
+  },[busy,open]);
 
   if(!open)return null;
   return <div className="confirm-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)onCancel();}}>
@@ -44,7 +47,7 @@ export function ConfirmationDialog({open,title,description,confirmLabel,cancelLa
       <span className="confirm-dialog-icon" aria-hidden="true">{tone==='danger'?<AlertTriangle size={22}/>:<CheckCircle2 size={22}/>}</span>
       <div className="confirm-dialog-copy"><p className="eyebrow">CONFIRMAR ACCIÓN</p><h2 id="confirm-dialog-title">{title}</h2><p id="confirm-dialog-description">{description}</p></div>
       {children&&<div className="confirm-dialog-content">{children}</div>}
-      <footer><button type="button" className="secondary" disabled={busy} onClick={onCancel}>{cancelLabel}</button><button data-dialog-primary type="button" className={tone==='danger'?'danger-button':'primary'} disabled={busy} onClick={onConfirm}>{busy?'Procesando…':confirmLabel}</button></footer>
+      <footer><button type="button" className="secondary" disabled={busy} onClick={onCancel}>{cancelLabel}</button><button data-dialog-primary type="button" className={tone==='danger'?'danger-button':'primary'} disabled={busy||confirmDisabled} onClick={onConfirm}>{busy?'Procesando…':confirmLabel}</button></footer>
     </section>
   </div>;
 }

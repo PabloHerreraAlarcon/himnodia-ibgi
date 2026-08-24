@@ -64,6 +64,13 @@
       "when": 1787536763110,
       "tag": "0008_public_living_tribunal",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1787582795974,
+      "tag": "0009_gigantic_chameleon",
+      "breakpoints": true
     }
   ]
 }

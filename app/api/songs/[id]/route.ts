@@ -131,6 +131,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 
 export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if (!sameOrigin(request)) return NextResponse.json({ error:'Origen de solicitud no permitido.' },{ status:403 });
+  if(request.headers.get('x-confirm-delete')!=='BORRAR')return NextResponse.json({error:'Escribe BORRAR para confirmar la eliminación definitiva.'},{status:422});
   const id=await numericId(context); if(!id)return NextResponse.json({error:'Himno no válido.'},{status:404});
   await ensureCatalogSchema(); const access=await getAccessContext({ request });
   if(!access.user)return NextResponse.json({error:'Debes iniciar sesión.'},{status:401});
