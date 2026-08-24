@@ -29,6 +29,7 @@ El control de acceso está centralizado en `app/permissions.ts` a través de la 
 
 ### 1. Filtrado de datos en el servidor
 - En `lib/catalog.ts`, las notas del director (`directorNotes` en el objeto serializado / columna `director_notes` en D1) y la instrumentación detallada (`musicians` en el objeto serializado / columna `instrumentation` en D1) se omiten condicionalmente del payload JSON antes de enviarse al cliente si el usuario no cuenta con los permisos requeridos (`canViewDirectorNotes` o `canViewPrivate`).
+- Los enlaces de `song_research_sources` se entregan únicamente a administradores y coordinadores (`canEdit`). El catálogo público no recibe estos datos de trabajo.
 - Los recursos marcados como privados (`visibility = 'private'`) se excluyen del listado devuelto al cliente a menos que el usuario posea `canViewPrivate`.
 
 ### 2. Control de entrega de recursos privados (Cloudflare R2)
@@ -57,6 +58,8 @@ El control de acceso está centralizado en `app/permissions.ts` a través de la 
 
 ### 6. Registro de eventos en `audit_log`
 El código fuente registra formalmente eventos en la tabla `audit_log` para las siguientes acciones comprobadas:
+- `song.draft_created`, `song.published`, `song.returned_to_draft`, `song.archived` y `song.archive_restored`: Transiciones privadas y reversibles del ciclo de vida del repertorio.
+- `drive.time_signature.backfill`: Aplicación controlada de compases explícitos verificados en los PDF de acordes de Google Drive.
 - `song.created`: Creación de un himno y metadatos de recursos (`app/api/songs/route.ts`).
 - `song.updated`: Edición de metadatos o recursos de un himno (`app/api/songs/[id]/route.ts`).
 - `song.trashed`: Envío de una canción a la papelera (`app/api/songs/[id]/trash/route.ts`).

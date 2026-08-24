@@ -1,0 +1,153 @@
+import type { HymnResearchBatchItem } from './hymn-research-batch-1';
+
+export const hymnResearchBatch4: ReadonlyArray<HymnResearchBatchItem> = [
+  {
+    id: 56,
+    title: 'Cuando combatido',
+    authors: ['Johnson Oatman, Jr.'],
+    originalTitle: 'Count Your Blessings',
+    translator: 'Desconocido',
+    year: 1897,
+    scripture: 'Salmo 40:1–5; Salmo 103:2; Efesios 1:3; 1 Tesalonicenses 5:18',
+    history: [
+      '“Cuando combatido” es una versión española de “Count Your Blessings”, himno escrito por Johnson Oatman, Jr. en 1897. La melodía BLESSINGS fue compuesta por Edwin O. Excell y apareció con el texto en Songs for Young People, publicado ese mismo año.',
+      'La versión española conserva la estructura central del original: frente a la adversidad, las cargas o la comparación con la prosperidad ajena, invita a recordar las bendiciones y promesas de Dios. La ficha de Hymnary atribuye la traducción a una persona no identificada.',
+      'Salmo 40:1–5 y Salmo 103:2 llaman a recordar las obras y beneficios de Dios. Efesios 1:3 presenta las bendiciones espirituales en Cristo, mientras 1 Tesalonicenses 5:18 sitúa la gratitud dentro de toda circunstancia.',
+    ].join('\n\n'),
+    sources: [
+      {
+        title: 'Cuando combatido por la adversidad — autoridad del texto español',
+        publisher: 'Hymnary.org',
+        url: 'https://hymnary.org/text/cuando_combatido_por_la_adversidad',
+        supports: 'primera línea, autor, traducción anónima, título inglés, melodía y referencias bíblicas',
+        notes: 'La letra coincide de forma inequívoca. Hymnary no identifica al traductor.',
+      },
+      {
+        title: 'Count Your Blessings — autoridad del texto inglés',
+        publisher: 'Hymnary.org',
+        url: 'https://hymnary.org/text/when_upon_lifes_billows_you_are_tempest',
+        supports: 'autoría, fecha de 1897, texto original, melodía e historia editorial',
+        notes: 'Registra a Johnson Oatman, Jr., la melodía BLESSINGS de Edwin O. Excell y su publicación en 1897.',
+      },
+    ],
+  },
+  {
+    id: 50,
+    title: 'En Jesucristo, mártir de paz',
+    authors: ['Fanny Crosby'],
+    originalTitle: 'Blessed Assurance',
+    translator: 'E. A. Monfort Díaz',
+    year: 1914,
+    scripture: 'Salmo 25:4–7; Marcos 6:45–56; Gálatas 1:3–5; 1 Tesalonicenses 5:23–24',
+    history: [
+      '“En Jesucristo, mártir de paz” es un texto español de E. A. Monfort Díaz documentado en 1914. Hymnary lo relaciona con Fanny Crosby y con la melodía ASSURANCE, compuesta por Phoebe P. Knapp para “Blessed Assurance” en 1873.',
+      'La letra española no reproduce literalmente “Blessed Assurance”: desarrolla un texto propio sobre el consuelo de Cristo durante la tempestad, el dolor, la duda y el desfallecimiento. Por esta razón resulta más preciso describirla como una adaptación o nuevo texto asociado a la obra de Crosby y a su melodía.',
+      'Marcos 6:45–56 presenta a Cristo acercándose a sus discípulos en medio del viento y el temor. Salmo 25:4–7, Gálatas 1:3–5 y 1 Tesalonicenses 5:23–24 amplían los temas de dirección, gracia, rescate y fidelidad divina.',
+    ].join('\n\n'),
+    sources: [
+      {
+        title: 'En Jesucristo, mártir de paz — autoridad del texto español',
+        publisher: 'Hymnary.org',
+        url: 'https://hymnary.org/text/en_jesucristo_martir_de_paz',
+        supports: 'primera línea, autoría relacionada, responsable español, fecha de 1914, melodía y referencias bíblicas',
+        notes: 'La autoridad identifica a Monfort Díaz y Fanny Crosby. Las variantes “mártir”, “puerto” y “fuente” muestran una transmisión textual diversa.',
+      },
+      {
+        title: 'Blessed Assurance — autoridad del texto y melodía originales',
+        publisher: 'Hymnary.org',
+        url: 'https://hymnary.org/text/blessed_assurance_jesus_is_mine',
+        supports: 'texto de Fanny Crosby, fecha de 1873 y melodía ASSURANCE de Phoebe P. Knapp',
+        notes: 'Se utiliza para explicar la obra inglesa relacionada; la versión española no es una traducción literal de su texto.',
+      },
+    ],
+  },
+  {
+    id: 33,
+    title: 'En la vergonzosa Cruz',
+    authors: ['Sarah Jean Graham'],
+    originalTitle: 'On the Cross of Calvary',
+    translator: 'Desconocido',
+    scripture: '1 Corintios 15:1–10; 1 Corintios 15:17–24; 1 Pedro 2:21–25',
+    history: [
+      '“En la vergonzosa cruz” es una traducción de “On the Cross of Calvary”, himno de Sarah Jean Graham. La autora perteneció al Ejército de Salvación en Canadá durante la segunda mitad del siglo XIX. Las fuentes consultadas no identifican a la persona responsable de la versión española ni establecen con seguridad el año de composición.',
+      'El texto contempla la muerte de Jesús como sacrificio por el pecado y responde con consagración personal. Su coro insiste en el carácter personal de la obra de Cristo, mientras las estrofas enlazan el perdón, la entrega del creyente y una vida dedicada al Redentor.',
+      'Las referencias de 1 Corintios 15 sitúan la muerte y resurrección de Cristo en el centro del evangelio y de la esperanza cristiana. 1 Pedro 2:21–25 relaciona su sufrimiento con el perdón, la sanidad y el llamado a seguir sus pisadas.',
+    ].join('\n\n'),
+    sources: [
+      {
+        title: 'En la vergonzosa cruz — autoridad del texto español',
+        publisher: 'Hymnary.org',
+        url: 'https://hymnary.org/text/en_la_vergonzosa_cruz',
+        supports: 'letra exacta, autora, carácter de traducción, melodía y referencias bíblicas',
+        notes: 'La ficha confirma a Sarah Jean Graham, pero no identifica al traductor ni proporciona una fecha segura.',
+      },
+      {
+        title: 'On the Cross of Calvary — texto inglés documentado',
+        publisher: 'Hymnary.org',
+        url: 'https://hymnary.org/hymn/CYBER/5358',
+        supports: 'título original, autora, texto inglés y compositor atribuido',
+        notes: 'Registra a Sarah Jean Graham y atribuye la melodía a William J. Kirkpatrick.',
+      },
+    ],
+  },
+  {
+    id: 34,
+    title: 'Oh, amor de Dios',
+    authors: ['Frederick M. Lehman'],
+    originalTitle: 'The Love of God',
+    translator: 'W. Roberto Adell',
+    year: 1917,
+    scripture: 'Jeremías 31:3; Juan 3:16; Romanos 8:28–39; Efesios 2:1–10; Efesios 3:14–21; 1 Juan 4:8',
+    history: [
+      '“Oh, amor de Dios” es la versión española de “The Love of God”, escrito por Frederick M. Lehman en 1917. La traducción se atribuye a W. Roberto Adell y sus derechos fueron registrados en 1979.',
+      'Lehman escribió las dos primeras estrofas del texto inglés. La tercera retoma una imagen poética mucho más antigua: aun si el mar fuera tinta y el cielo pergamino, no sería posible describir por completo el amor de Dios. Hymnary relaciona esa estrofa con un poema arameo medieval asociado a Meir de Worms.',
+      'Jeremías 31:3 y Juan 3:16 expresan la permanencia y entrega del amor divino. Romanos 8:28–39, Efesios 2:1–10, Efesios 3:14–21 y 1 Juan 4:8 desarrollan su alcance salvador, su inmensidad y su inseparable presencia.',
+    ].join('\n\n'),
+    sources: [
+      {
+        title: 'Oh, amor de Dios — autoridad del texto español',
+        publisher: 'Hymnary.org',
+        url: 'https://hymnary.org/text/o_amor_de_dios_tu_inmensidad',
+        supports: 'autor, traductor, título inglés, derechos de traducción y referencias bíblicas',
+        notes: 'Registra a Frederick M. Lehman, W. Roberto Adell y derechos de traducción de 1979.',
+      },
+      {
+        title: 'The Love of God — autoridad del texto inglés',
+        publisher: 'Hymnary.org',
+        url: 'https://hymnary.org/text/the_love_of_god_is_greater_far',
+        supports: 'autoría, fecha de 1917, estructura e historia de la tercera estrofa',
+        notes: 'Distingue las estrofas de Lehman de la imagen poética medieval incorporada en la tercera.',
+      },
+    ],
+  },
+  {
+    id: 38,
+    title: 'Oh, yo quiero andar con Cristo',
+    authors: ['Charles F. Weigle'],
+    originalTitle: 'I Love to Walk with Jesus',
+    translator: 'H. C. Ball',
+    year: 1902,
+    scripture: '1 Samuel 15:22; Lucas 9:57; Efesios 5:1–10; 1 Pedro 2:21; 2 Pedro 3:8–14; 1 Juan 1',
+    history: [
+      '“Oh, yo quiero andar con Cristo” se relaciona con “I Love to Walk with Jesus”, escrito y musicalizado por Charles F. Weigle en 1902. Hymnary atribuye la versión española a H. C. Ball y la vincula con la melodía original de Weigle.',
+      'La versión española conserva el llamado a caminar con Jesús, pero modifica ampliamente las estrofas y el coro ingleses. Su énfasis recae en escuchar la Palabra, obedecer la voluntad de Dios, imitar la santidad de Cristo, dar testimonio y esperar la vida eterna; debe entenderse como una adaptación libre.',
+      '1 Samuel 15:22 destaca la obediencia; Lucas 9:57 y 1 Pedro 2:21 presentan el llamado a seguir a Cristo. Efesios 5:1–10, 2 Pedro 3:8–14 y 1 Juan 1 desarrollan una vida de luz, santidad y esperanza.',
+    ].join('\n\n'),
+    sources: [
+      {
+        title: 'Oh, yo quiero andar con Cristo — autoridad del texto español',
+        publisher: 'Hymnary.org',
+        url: 'https://hymnary.org/text/o_yo_quiero_andar_con_cristo',
+        supports: 'letra exacta, autor, traductor, título inglés, melodía y referencias bíblicas',
+        notes: 'Confirma a Charles F. Weigle y H. C. Ball. La comparación textual muestra que se trata de una adaptación libre.',
+      },
+      {
+        title: 'I Love to Walk with Jesus — autoridad del texto inglés',
+        publisher: 'Hymnary.org',
+        url: 'https://hymnary.org/text/o_i_love_to_walk_with_jesus',
+        supports: 'autoría, fecha de 1902, texto original y melodía',
+        notes: 'Documenta a Charles F. Weigle como autor del texto y compositor en 1902.',
+      },
+    ],
+  },
+] as const;

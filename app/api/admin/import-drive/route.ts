@@ -11,7 +11,7 @@ const categories = new Set(['hymn', 'worship', 'exaltation']);
 const participation = new Set(['Músicos', 'Instrumentistas']);
 const resourceKinds = new Set(['score', 'chords', 'audio']);
 const visibilities = new Set(['public', 'private']);
-const verifiedKeysByTitle = new Map(driveTonalityBackfill.map(([, title, musicalKey]) => [title.toLocaleLowerCase('es'), musicalKey]));
+const documentedKeysByTitle = new Map(driveTonalityBackfill.map(([, title, musicalKey]) => [title.toLocaleLowerCase('es'), musicalKey]));
 
 type ImportResource = { label: string; kind: 'score'|'chords'|'audio'; visibility: 'public'|'private'; url: string };
 type ImportSong = { sourceFileId: string; title: string; category: 'hymn'|'worship'|'exaltation'; instrumentation: 'Músicos'|'Instrumentistas'; musicalKey?: string; lyrics: string; resources: ImportResource[] };
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     const title=clean(String(value.title??''),160);
     const category=String(value.category??'');
     const instrumentation=String(value.instrumentation??'');
-    const musicalKey=clean(String(value.musicalKey??''),12)||verifiedKeysByTitle.get(title.toLocaleLowerCase('es'))||'';
+    const musicalKey=clean(String(value.musicalKey??''),12)||documentedKeysByTitle.get(title.toLocaleLowerCase('es'))||'';
     const lyrics=clean(String(value.lyrics??''),20000);
     if(!/^[A-Za-z0-9_-]{10,}$/.test(sourceFileId)||sourceIds.has(sourceFileId)||!title||!categories.has(category)||!participation.has(instrumentation)||!(musicalKey===''||musicalKeyValues.has(musicalKey))||!lyrics) return NextResponse.json({error:`El registro “${title||'sin nombre'}” no es válido.`},{status:422});
     sourceIds.add(sourceFileId);

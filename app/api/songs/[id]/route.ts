@@ -1,12 +1,13 @@
 import { env } from 'cloudflare:workers';
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
-import { NextResponse } from 'next/server';
+import { type NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../../db';
 import { ensureCatalogSchema } from '../../../../db/ensure-schema';
 import { contributors, resources, songs, themes } from '../../../../db/schema';
 import { getAccessContext } from '../../../permissions';
 import { musicalKeyValues } from '../../../../lib/musical-keys';
 import { participationOptions } from '../../../../lib/catalog';
+import { timeSignatureValues } from '../../../../lib/time-signatures';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,6 +15,7 @@ type Visibility = 'public' | 'private';
 type Kind = 'score' | 'chords' | 'audio';
 type ExistingResourceInput = { id: number; label: string; kind: Kind; visibility: Visibility };
 type NewResourceInput = { label: string; kind: Kind; visibility: Visibility; url: string };
+type ResearchSourceInput = { title:string;publisher:string;url:string;supports:string;notes:string };
 const kinds = new Set<Kind>(['score','chords','audio']);
 const visibilities = new Set<Visibility>(['public','private']);
 const categories = new Set(['hymn','worship','exaltation']);
@@ -38,7 +40,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   const authors=uniqueList(field(form,'authors',500)), themeNames=uniqueList(field(form,'themes',500));
   const year=yearField(form), bpm=numberField(form,'bpm',30,260);
   const requestedCategory=field(form,'category',20), category=(categories.has(requestedCategory)?requestedCategory:'hymn') as 'hymn'|'worship'|'exaltation';
-  const instrumentation=field(form,'instrumentation',40), musicalKey=field(form,'musicalKey',12), scripture=field(form,'scripture',180);
+  const instrumentation=field(form,'instrumentation',40), musicalKey=field(form,'musicalKey',12), timeSignature=field(form,'timeSignature',8), scripture=field(form,'scripture',800);
+  const publicationIntent=field(form,'publicationIntent',12);
   const lyrics=field(form,'lyrics',20000), history=field(form,'history',12000), directorNotes=field(form,'directorNotes',8000);
   const requiresAttention=form.get('requiresAttention')==='on'||form.get('requiresAttention')==='true'?1:0;
   const rawYoutube=field(form,'youtubeUrl',500), youtubeUrl=safeYouTube(rawYoutube);
@@ -46,7 +49,10 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   if (year==='invalid'||bpm==='invalid') return NextResponse.json({ error:'Revisa el año o periodo y el tempo. Usa un año válido o “Siglo XX”.' },{ status:422 });
   if (instrumentation&&!participation.has(instrumentation)) return NextResponse.json({ error:'La participación no es válida.' },{ status:422 });
   if (musicalKey&&!musicalKeyValues.has(musicalKey)) return NextResponse.json({ error:'La tonalidad seleccionada no es válida.' },{ status:422 });
+  if (timeSignature&&!timeSignatureValues.has(timeSignature)) return NextResponse.json({ error:'El compás seleccionado no es válido.' },{ status:422 });
+  if (!['preserve','draft','publish'].includes(publicationIntent)) return NextResponse.json({ error:'La acción de guardado no es válida.' },{ status:422 });
   if (rawYoutube&&!youtubeUrl) return NextResponse.json({ error:'La referencia debe ser un enlace válido de YouTube.' },{ status:422 });
+  const researchSources=sourceFields(form);if(researchSources==='invalid')return NextResponse.json({error:'Revisa los enlaces de las fuentes documentales.'},{status:422});
   const duplicate=await db.select({id:songs.id}).from(songs).where(and(ne(songs.id,id),isNull(songs.deletedAt),sql`lower(trim(${songs.title})) = ${title.toLowerCase()}`)).get();
   if (duplicate) return NextResponse.json({ error:'Ya existe otro himno con este nombre.' },{ status:409 });
 
@@ -93,17 +99,19 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     const themeIds=await resolvedThemeIds(themeNames);
     const now=Math.floor(Date.now()/1000), actor=access.member!.id;
     const statements=[
-      env.DB.prepare(`UPDATE songs SET title=?, original_title=?, year_written=?, year_label=?, author=?, translator=?, category=?, theme=?, history=?, director_notes=?, requires_attention=?, instrumentation=?, scripture=?, musical_key=?, bpm=?, lyrics=?, youtube_url=?, updated_by=?, updated_at=? WHERE id=? AND deleted_at IS NULL`).bind(title,originalTitle||null,year.yearWritten,year.yearLabel,authors.join(', '),translator||null,category,themeNames.join(', '),history,directorNotes,requiresAttention,instrumentation,scripture,musicalKey,bpm,lyrics,youtubeUrl,actor,now,id),
+      env.DB.prepare(`UPDATE songs SET title=?, original_title=?, year_written=?, year_label=?, author=?, translator=?, category=?, theme=?, history=?, director_notes=?, requires_attention=?, instrumentation=?, scripture=?, musical_key=?, time_signature=?, bpm=?, lyrics=?, youtube_url=?, published=CASE WHEN ?='publish' THEN 1 WHEN ?='draft' THEN 0 ELSE published END, updated_by=?, updated_at=? WHERE id=? AND deleted_at IS NULL`).bind(title,originalTitle||null,year.yearWritten,year.yearLabel,authors.join(', '),translator||null,category,themeNames.join(', '),history,directorNotes,requiresAttention,instrumentation,scripture,musicalKey,timeSignature,bpm,lyrics,youtubeUrl,publicationIntent,publicationIntent,actor,now,id),
       env.DB.prepare('DELETE FROM song_contributors WHERE song_id=?').bind(id),
       env.DB.prepare('DELETE FROM song_themes WHERE song_id=?').bind(id),
+      env.DB.prepare('DELETE FROM song_research_sources WHERE song_id=?').bind(id),
       ...authorIds.map((contributorId,index)=>env.DB.prepare("INSERT OR IGNORE INTO song_contributors (song_id, contributor_id, role, position) VALUES (?, ?, 'author', ?)").bind(id,contributorId,index)),
       ...(translatorId?[env.DB.prepare("INSERT OR IGNORE INTO song_contributors (song_id, contributor_id, role, position) VALUES (?, ?, 'translator', 0)").bind(id,translatorId)]:[]),
       ...themeIds.map(themeId=>env.DB.prepare('INSERT OR IGNORE INTO song_themes (song_id, theme_id) VALUES (?, ?)').bind(id,themeId)),
+      ...researchSources.map(source=>env.DB.prepare('INSERT INTO song_research_sources (song_id, title, publisher, url, supports, notes, accessed_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(id,source.title,source.publisher||null,source.url,source.supports,source.notes||null,now,now)),
       ...[...retained.values()].map(resource=>env.DB.prepare('UPDATE resources SET label=?, kind=?, visibility=? WHERE id=? AND song_id=?').bind(resource.label,resource.kind,resource.visibility,resource.id,id)),
       ...existingRows.filter(resource=>!retained.has(resource.id)).map(resource=>env.DB.prepare('DELETE FROM resources WHERE id=? AND song_id=?').bind(resource.id,id)),
       ...uploaded.map(resource=>env.DB.prepare('INSERT INTO resources (song_id, kind, label, visibility, object_key, mime_type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id,resource.kind,resource.label,resource.visibility,resource.objectKey,resource.mimeType,now)),
       ...driveResources.map(resource=>env.DB.prepare('INSERT INTO resources (song_id, kind, label, visibility, external_url, mime_type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id,resource.kind,resource.label,resource.visibility,resource.url,resource.kind==='audio'?'audio/mpeg':'application/pdf',now)),
-      env.DB.prepare("INSERT INTO audit_log (actor_id, action, entity_type, entity_id, details, created_at) VALUES (?, 'song.updated', 'song', ?, ?, ?)").bind(actor,String(id),JSON.stringify({title,newUploads:uploaded.length,newDriveResources:driveResources.length}),now),
+      env.DB.prepare("INSERT INTO audit_log (actor_id, action, entity_type, entity_id, details, created_at) VALUES (?, ?, 'song', ?, ?, ?)").bind(actor,publicationIntent==='publish'&&!current.published?'song.published':'song.updated',String(id),JSON.stringify({title,publicationIntent,newUploads:uploaded.length,newDriveResources:driveResources.length,sources:researchSources.length}),now),
     ];
     await env.DB.batch(statements);
   } catch (error) {
@@ -112,7 +120,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     return NextResponse.json({ error:'No pudimos guardar los cambios. El himno anterior se conserva.' },{ status:500 });
   }
   await Promise.allSettled(existingRows.filter(resource=>!retained.has(resource.id)&&resource.objectKey).map(resource=>env.FILES.delete(resource.objectKey!)));
-  return NextResponse.json({id:`db-${id}`,message:'Cambios guardados correctamente.'});
+  const state=current.archivedAt?'archived':publicationIntent==='draft'?'draft':publicationIntent==='publish'?'active':current.published?'active':'draft';
+  return NextResponse.json({id:`db-${id}`,state,message:'Cambios guardados correctamente.'});
 
   async function contributorIds(names:string[]) { const ids:number[]=[]; for (const name of names) { await db.insert(contributors).values({name}).onConflictDoNothing({target:contributors.name}).run(); const row=await db.select({id:contributors.id}).from(contributors).where(sql`lower(trim(${contributors.name})) = ${name.toLowerCase()}`).get(); if(!row)throw new Error('Contributor missing'); ids.push(row.id); } return ids; }
   async function resolvedThemeIds(names:string[]) { const ids:number[]=[]; for (const name of names) { const slug=slugify(name); await db.insert(themes).values({name,slug}).onConflictDoNothing({target:themes.slug}).run(); const row=await db.select({id:themes.id}).from(themes).where(eq(themes.slug,slug)).get(); if(!row)throw new Error('Theme missing'); ids.push(row.id); } return ids; }
@@ -147,3 +156,4 @@ function safeYouTube(value:string){if(!value)return null;try{const url=new URL(v
 function safeDrive(value:string){try{const url=new URL(value);if(url.protocol!=='https:'||url.hostname!=='drive.google.com')return null;const id=url.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})(?:\/|$)/)?.[1]??url.searchParams.get('id');return id&&/^[A-Za-z0-9_-]{10,}$/.test(id)?{id,url:`https://drive.google.com/file/d/${id}/view`}:null;}catch{return null;}}
 function slugify(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'').slice(0,100);}
 function normalize(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleLowerCase('es');}
+function sourceFields(form:FormData):ResearchSourceInput[]|'invalid'{let raw:unknown;try{raw=JSON.parse(String(form.get('researchSources')??'[]'));}catch{return'invalid';}if(!Array.isArray(raw)||raw.length>12)return'invalid';const sources:ResearchSourceInput[]=[];for(const item of raw){const value=item as Partial<ResearchSourceInput>;const title=clean(String(value.title??''),180),publisher=clean(String(value.publisher??''),120),supports=clean(String(value.supports??''),300),notes=clean(String(value.notes??''),1000);let url:URL;try{url=new URL(String(value.url??''));}catch{return'invalid';}if(!title||!supports||url.protocol!=='https:')return'invalid';sources.push({title,publisher,url:url.toString(),supports,notes});}return sources;}

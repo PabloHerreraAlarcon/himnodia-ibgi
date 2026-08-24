@@ -53,6 +53,7 @@ Contiene la información musical, himnológica, histórica y el contenido de las
 | `instrumentation`| `TEXT`| Opcional | Participación sugerida: `"Músicos"`, `"Instrumentistas"`, `"Voces + piano"`. |
 | `scripture` | `TEXT` | Opcional | Citas bíblicas relacionadas (ej. "Apocalipsis 4:8"). |
 | `musical_key` | `TEXT` | Opcional | Tonalidad musical (ej. `"C"`, `"Dm"`, `"F♯"`). |
+| `time_signature` | `TEXT` | Opcional | Compás musical verificado (ej. `"3/4"`, `"4/4"`, `"6/8"`). |
 | `bpm` | `INTEGER` | Opcional | Tempo en pulsaciones por minuto (30–260). |
 | `lyrics` | `TEXT` | `NOT NULL` | Letra completa con secciones y estrofas. |
 | `youtube_url` | `TEXT` | Opcional | Enlace a video de referencia en YouTube. |
@@ -61,6 +62,9 @@ Contiene la información musical, himnológica, histórica y el contenido de las
 | `created_at` | `INTEGER` (Timestamp) | `NOT NULL` | Fecha de creación. |
 | `updated_by` | `TEXT` | `REFERENCES users(id)` | Último usuario que modificó el registro. |
 | `updated_at` | `INTEGER` (Timestamp) | Opcional | Fecha de última modificación. |
+| `archived_by` | `TEXT` | `REFERENCES users(id)` | Usuario que archivó el himno. |
+| `archived_at` | `INTEGER` (Timestamp) | Opcional | Fecha de archivo; excluye el himno del repertorio activo. |
+| `archive_reason` | `TEXT` | Opcional | Motivo breve y privado del archivo. |
 | `deleted_by` | `TEXT` | `REFERENCES users(id)` | Usuario que envió el himno a la papelera. |
 | `deleted_at` | `INTEGER` (Timestamp) | Opcional | Fecha de envío a papelera (*soft delete*). |
 
@@ -146,7 +150,25 @@ Archivos adjuntos (partituras, audios, acordes) subidos a Cloudflare R2 o enlaza
 
 ---
 
-### 8. `audit_log` (Registro de auditoría)
+### 8. `song_research_sources` (Fuentes de investigación)
+
+Conserva la evidencia documental asociada a una propuesta de investigación himnológica.
+
+| Columna | Tipo SQLite / Drizzle | Restricciones | Descripción |
+| :--- | :--- | :--- | :--- |
+| `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Identificador de la fuente. |
+| `song_id` | `INTEGER` | `REFERENCES songs(id) ON DELETE CASCADE` | Himno investigado. |
+| `title` | `TEXT` | `NOT NULL` | Título reconocible de la página, ficha o publicación. |
+| `publisher` | `TEXT` | Opcional | Institución o publicación responsable. |
+| `url` | `TEXT` | `NOT NULL` | Enlace HTTPS consultado. |
+| `supports` | `TEXT` | `NOT NULL` | Campos o afirmaciones respaldados por la fuente. |
+| `notes` | `TEXT` | Opcional | Discrepancias, límites o advertencias editoriales. |
+| `accessed_at` | `INTEGER` | `NOT NULL` | Fecha de consulta. |
+| `created_at` | `INTEGER` | `NOT NULL` | Fecha de incorporación al sistema. |
+
+**Índice**: `idx_song_research_sources_song_id` sobre `song_id`.
+
+### 9. `audit_log` (Registro de auditoría)
 Registro persistente de acciones auditables realizadas en la aplicación.
 
 | Columna | Tipo SQLite / Drizzle | Restricciones | Descripción |
@@ -164,7 +186,7 @@ Registro persistente de acciones auditables realizadas en la aplicación.
 
 ---
 
-### 9. `app_meta` (Metadatos y control de tareas internas)
+### 10. `app_meta` (Metadatos y control de tareas internas)
 Tabla clave-valor utilizada para registrar flags de semillas, backfills y otras tareas internas de mantenimiento.
 
 | Columna | Tipo SQLite / Drizzle | Restricciones | Descripción |
@@ -177,4 +199,6 @@ Tabla clave-valor utilizada para registrar flags de semillas, backfills y otras 
 ## Políticas de borrado
 
 - **Canciones (songs)**: Se implementa *soft delete* mediante las columnas `deleted_at` y `deleted_by`. Las consultas del catálogo general excluyen registros con `deleted_at IS NOT NULL`. La eliminación física (*hard delete*) solo está permitida para el rol `admin` desde `/papelera` para canciones previamente enviadas a la papelera, eliminando en cascada sus relaciones y los archivos físicos en R2.
+- **Ciclo de vida**: `published = 0` con `archived_at IS NULL` representa un borrador; `published = 1` con `archived_at IS NULL` representa el repertorio activo; `archived_at IS NOT NULL` representa el archivo histórico. Archivar y restaurar son operaciones reversibles y diferentes de la papelera.
+- **Compases verificados**: el backfill `drive_time_signatures_v1` completa únicamente `time_signature` vacío, exige coincidencia simultánea de ID y título y conserva en `app_meta` el resumen de la revisión de 184 PDF de acordes de Drive.
 - **Relaciones intermedias y recursos**: Configurados con `ON DELETE CASCADE` en las claves foráneas hacia `songs.id`.

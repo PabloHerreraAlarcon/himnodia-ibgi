@@ -4,9 +4,10 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { getAccessContext } from '../../permissions';
 import { getDb } from '../../../db';
 import { ensureCatalogSchema } from '../../../db/ensure-schema';
-import { auditLog, contributors, resources, songContributors, songs, songThemes, themes } from '../../../db/schema';
+import { auditLog, contributors, resources, songContributors, songResearchSources, songs, songThemes, themes } from '../../../db/schema';
 import { loadCatalogPayload, participationOptions } from '../../../lib/catalog';
 import { musicalKeyValues } from '../../../lib/musical-keys';
+import { timeSignatureValues } from '../../../lib/time-signatures';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +23,7 @@ const RESOURCE_KINDS = new Set(['score', 'chords', 'audio']);
 type ResourceVisibility = 'public' | 'private';
 type UploadMeta = { label: string; kind: 'score' | 'chords' | 'audio'; visibility: ResourceVisibility };
 type DriveResourceMeta = UploadMeta & { url: string };
+type ResearchSourceInput={title:string;publisher:string;url:string;supports:string;notes:string};
 const RESOURCE_VISIBILITY = new Set<ResourceVisibility>(['public', 'private']);
 
 export async function GET(request: NextRequest) {
@@ -51,8 +53,10 @@ export async function POST(request: NextRequest) {
   const category = (CATEGORIES.has(requestedCategory) ? requestedCategory : 'hymn') as 'hymn' | 'worship' | 'exaltation';
   const instrumentation = field(form, 'instrumentation', 40, false);
   const musicalKey = field(form, 'musicalKey', 12, false);
+  const timeSignature = field(form, 'timeSignature', 8, false);
   const bpm = optionalNumberField(form, 'bpm', 30, 260);
-  const scripture = field(form, 'scripture', 180, false);
+  const publicationIntent = form.get('publicationIntent') === 'draft' ? 'draft' : 'publish';
+  const scripture = field(form, 'scripture', 800, false);
   const themeNames = uniqueList(field(form, 'themes', 500, false));
   const lyrics = field(form, 'lyrics', 20000, false);
   const history = field(form, 'history', 12000, false);
@@ -63,6 +67,7 @@ export async function POST(request: NextRequest) {
   if (year === 'invalid' || bpm === 'invalid') return NextResponse.json({ error: 'Revisa el año o periodo y el tempo. Usa un año válido o “Siglo XX”.' }, { status: 422 });
   if (instrumentation && !PARTICIPATION.has(instrumentation)) return NextResponse.json({ error: 'La participación seleccionada no es válida.' }, { status: 422 });
   if (musicalKey && !musicalKeyValues.has(musicalKey)) return NextResponse.json({ error: 'La tonalidad seleccionada no es válida.' }, { status: 422 });
+  if (timeSignature && !timeSignatureValues.has(timeSignature)) return NextResponse.json({ error: 'El compás seleccionado no es válido.' }, { status: 422 });
   if (form.get('youtubeUrl') && !youtubeUrl) return NextResponse.json({ error: 'La referencia debe ser un enlace válido de YouTube.' }, { status: 422 });
 
   const normalizedTitle = normalizeForComparison(title);
@@ -78,6 +83,8 @@ export async function POST(request: NextRequest) {
   try { requestedDriveResources = JSON.parse(String(form.get('driveResources') ?? '[]')); }
   catch { return NextResponse.json({ error: 'Los enlaces de Google Drive no son válidos.' }, { status: 422 }); }
   if (!Array.isArray(uploadMeta) || !Array.isArray(requestedDriveResources)) return NextResponse.json({ error: 'Los datos de los recursos no son válidos.' }, { status: 422 });
+  const researchSources=sourceFields(form);
+  if (researchSources==='invalid') return NextResponse.json({ error:'Revisa los enlaces de las fuentes documentales.' },{ status:422 });
   if (files.length > MAX_FILES || files.length !== uploadMeta.length) return NextResponse.json({ error: `Puedes subir hasta ${MAX_FILES} recursos por himno.` }, { status: 422 });
   for (let index = 0; index < files.length; index++) {
     const file = files[index]; const meta = uploadMeta[index];
@@ -103,8 +110,8 @@ export async function POST(request: NextRequest) {
   const createdAt = new Date();
   const inserted = await db.insert(songs).values({
     title, originalTitle: originalTitle || null, yearWritten: year.yearWritten, yearLabel: year.yearLabel, author: authorNames.join(', '), translator: translator || null,
-    category, theme: themeNames.join(', '), history, directorNotes, requiresAttention, instrumentation, scripture, musicalKey, bpm, lyrics,
-    youtubeUrl, published: true, createdBy: access.member!.id, createdAt,
+    category, theme: themeNames.join(', '), history, directorNotes, requiresAttention, instrumentation, scripture, musicalKey, timeSignature, bpm, lyrics,
+    youtubeUrl,published: publicationIntent === 'publish', createdBy: access.member!.id, createdAt,
   }).returning({ id: songs.id }).get();
 
   const objectKeys: string[] = [];
@@ -121,14 +128,15 @@ export async function POST(request: NextRequest) {
       await db.insert(resources).values({ songId: inserted.id, kind: meta.kind, label: clean(meta.label, 120), visibility: meta.visibility, objectKey, mimeType: file.type, createdAt }).run();
     }
     for (const resource of driveResources) await db.insert(resources).values({ songId: inserted.id, kind: resource.kind, label: resource.label, visibility: resource.visibility, externalUrl: resource.url, mimeType: resource.kind === 'audio' ? 'audio/mpeg' : 'application/pdf', createdAt }).run();
-    await db.insert(auditLog).values({ actorId: access.member!.id, action: 'song.created', entityType: 'song', entityId: String(inserted.id), details: JSON.stringify({ title, uploadedResources: files.length, driveResources: driveResources.length }), createdAt }).run();
+    for(const source of researchSources)await db.insert(songResearchSources).values({songId:inserted.id,...source,accessedAt:createdAt,createdAt}).run();
+    await db.insert(auditLog).values({ actorId: access.member!.id, action: publicationIntent === 'publish' ? 'song.created' : 'song.draft_created', entityType: 'song', entityId: String(inserted.id), details: JSON.stringify({ title, state: publicationIntent, uploadedResources: files.length, driveResources: driveResources.length }), createdAt }).run();
   } catch (error) {
     await Promise.allSettled(objectKeys.map(key => env.FILES.delete(key)));
     await db.delete(songs).where(eq(songs.id, inserted.id)).run();
     console.error('Failed to create hymn', error);
     return NextResponse.json({ error: 'No pudimos guardar el himno completo. No se conservaron datos parciales.' }, { status: 500 });
   }
-  return NextResponse.json({ id: `db-${inserted.id}`, message: 'Himno publicado correctamente.' }, { status: 201 });
+  return NextResponse.json({ id: `db-${inserted.id}`, state: publicationIntent === 'publish' ? 'active' : 'draft', message: publicationIntent === 'publish' ? 'Himno publicado correctamente.' : 'Borrador guardado correctamente.' }, { status: 201 });
 
   async function linkContributor(songId: number, name: string, role: 'author' | 'translator', position: number) {
     let contributor = await db.select({ id: contributors.id }).from(contributors).where(sql`lower(trim(${contributors.name})) = ${name.trim().toLowerCase()}`).get();
@@ -161,3 +169,4 @@ function normalizeForComparison(value: string) { return value.normalize('NFD').r
 function slugify(value: string) { return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 100); }
 function safeYouTubeUrl(value: string) { if (!value) return null; try { const url = new URL(value); return url.protocol === 'https:' && ['youtube.com', 'www.youtube.com', 'youtu.be'].includes(url.hostname) ? url.toString() : null; } catch { return null; } }
 function safeDriveFileUrl(value: string) { try { const url = new URL(value); if (url.protocol !== 'https:' || url.hostname !== 'drive.google.com') return null; const match = url.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})(?:\/|$)/); const id = match?.[1] ?? url.searchParams.get('id'); if (!id || !/^[A-Za-z0-9_-]{10,}$/.test(id)) return null; return { id, url: `https://drive.google.com/file/d/${id}/view` }; } catch { return null; } }
+function sourceFields(form:FormData):ResearchSourceInput[]|'invalid'{let raw:unknown;try{raw=JSON.parse(String(form.get('researchSources')??'[]'));}catch{return'invalid';}if(!Array.isArray(raw)||raw.length>12)return'invalid';const sources:ResearchSourceInput[]=[];for(const item of raw){const value=item as Partial<ResearchSourceInput>;const title=clean(String(value.title??''),180),publisher=clean(String(value.publisher??''),120),supports=clean(String(value.supports??''),300),notes=clean(String(value.notes??''),1000);let url:URL;try{url=new URL(String(value.url??''));}catch{return'invalid';}if(!title||!supports||url.protocol!=='https:')return'invalid';sources.push({title,publisher,url:url.toString(),supports,notes});}return sources;}

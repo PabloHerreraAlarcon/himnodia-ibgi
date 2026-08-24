@@ -38,7 +38,7 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 ## Rutas y páginas de la aplicación
 
 ### Interfaz de usuario (App Router)
-- `/`: Catálogo y biblioteca principal interactiva (búsqueda, filtros por categoría y tonalidad, paginación adaptativa, visor de letras, historias, notas y visor modal de Drive).
+- `/`: Catálogo y biblioteca principal interactiva (búsqueda, filtros por categoría y tonalidad, paginación adaptativa, visor de letras, historias, fuentes documentales, notas y visor integrado de Drive y YouTube).
 - `/login`: Inicio de sesión para miembros con correo y contraseña.
 - `/activar-cuenta`: Solicitud de enlace OTP para la activación de cuentas invitadas.
 - `/recuperar-contrasena`: Formulario para solicitar reestablecimiento de contraseña.
@@ -46,6 +46,8 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 - `/hymnos/nuevo`: Formulario de creación y publicación de canciones (requiere rol `coordinator` o `admin`).
 - `/hymnos/[id]/editar`: Formulario de edición completa de canciones (requiere rol `coordinator` o `admin`).
 - `/papelera`: Gestor de canciones en estado de borrado lógico (*soft delete*) con opción de restaurar o eliminar definitivamente.
+- `/borradores`: Área privada para que administradores y coordinadores completen y publiquen futuros himnos sin mostrarlos en la biblioteca. Indica el estado y los datos esenciales aún pendientes.
+- `/archivo`: Área privada y reversible para conservar himnos fuera del repertorio activo, con estado visible, motivo opcional, restauración y opción de deshacer.
 - `/admin`: Panel administrativo con secciones:
   - `Resumen`: Métricas generales del sistema.
   - `Usuarios y roles`: Invitación de integrantes, asignación de roles y estados, y envío de correos de acceso.
@@ -66,6 +68,8 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 - `PATCH /api/songs/[id]`: Modificación de metadatos, letras y recursos de un himno.
 - `DELETE /api/songs/[id]`: Eliminación permanente de base de datos y archivos en R2 (solo admin, canción en papelera).
 - `POST /api/songs/[id]/trash`: Envío de himno a la papelera (*soft delete*).
+- `POST /api/songs/[id]/status`: Publicación de borradores, archivo y restauración al repertorio con registro de auditoría.
+- `GET /api/workflow`: Consulta protegida de borradores o himnos archivados.
 - `DELETE /api/songs/[id]/trash`: Restauración de himno desde la papelera.
 - `GET /api/trash`: Listado de himnos en papelera.
 - `GET /api/resources/[id]`: Streaming / descarga de recursos en R2 con validación de permisos privados.
@@ -110,3 +114,4 @@ Las variables con prefijo `NEXT_PUBLIC_*` son expuestas al cliente (navegador) y
 
 1. **Colecciones y Favoritos**: Las opciones figuran en el menú de navegación con el indicador *"Próximamente"*, pendientes de diseño de modelo de datos e interfaz.
 2. **Revisión de observaciones de seguridad**: Evaluación y resolución de las observaciones técnicas identificadas durante la auditoría.
+3. **Documentación de repertorio**: Continuar en lotes pequeños siguiendo `docs/EDITORIAL_RESEARCH.md`, conservando los datos existentes y asociando cada aporte a sus fuentes.

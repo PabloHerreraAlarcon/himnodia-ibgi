@@ -1,0 +1,162 @@
+import type { HymnResearchBatchItem } from './hymn-research-batch-1';
+
+export const worshipResearchBatch2: ReadonlyArray<HymnResearchBatchItem> = [
+  {
+    id: 87,
+    title: 'Contempla a Dios',
+    authors: ['Jonathan Baird', 'Meghan Baird', 'Ryan Baird', 'Stephen Altrogge'],
+    originalTitle: 'Behold Our God',
+    year: 2011,
+    scripture: 'Salmo 46:6–10; Isaías 25:9; Isaías 35:4; Isaías 40:12–17; Romanos 11:33–36',
+    history: [
+      '“Contempla a Dios” es la traducción española de “Behold Our God”, obra de Jonathan Baird, Meghan Baird, Ryan Baird y Stephen Altrogge. Sovereign Grace Music publica la letra española exacta, identifica la composición original y registra el copyright de 2011 y el número CCLI 6563426.',
+      'La fuente oficial no identifica al responsable de la traducción española. Para no convertir una inferencia en un dato bibliográfico, ese campo permanece vacío hasta que pueda localizarse un crédito editorial explícito.',
+      'Las preguntas iniciales retoman el lenguaje de Isaías 40 sobre quien mide las aguas, cuenta el polvo y aconseja al Señor. El canto avanza desde la soberanía del Creador hasta Cristo crucificado, resucitado y entronizado. Salmo 46:6–10 presenta a Dios soberano entre las naciones; Isaías 25:9 y 35:4 llaman a contemplar al Dios que viene a salvar; Isaías 40:12–17 sustenta las imágenes de la primera estrofa; y Romanos 11:33–36 expresa la insondable sabiduría divina.',
+    ].join('\n\n'),
+    sources: [
+      {
+        title: 'Contempla a Dios — letra y créditos oficiales',
+        publisher: 'Sovereign Grace Music',
+        url: 'https://sovereigngracemusic.com/music/songs/contempla-a-dios/',
+        supports: 'título original, cuatro autores, copyright de 2011, CCLI, letra española y referencias bíblicas',
+        notes: 'La letra coincide exactamente con la versión conservada. La página no atribuye la traducción española.',
+      },
+      {
+        title: 'Behold Our God — ficha de la obra original',
+        publisher: 'Sovereign Grace Music',
+        url: 'https://sovereigngracemusic.com/music/songs/behold-our-god/',
+        supports: 'título inglés, autoría, letra original, temas y copyright de 2011',
+        notes: 'Permite contrastar la traducción con la edición original de la misma editorial.',
+      },
+    ],
+  },
+  {
+    id: 85,
+    title: 'Es nuestro Dios',
+    authors: ['Sergio Villanueva'],
+    scripture: 'Juan 1:1–14; Isaías 9:6–7; Isaías 53:4–6; 1 Pedro 3:18; 1 Corintios 15:20–22; Apocalipsis 19:11–16',
+    history: [
+      '“Es nuestro Dios” está acreditado a Sergio Villanueva como autor y compositor. La edición de Himnos de Gracia reproduce la letra exacta y la vincula expresamente con 1 Pedro 3:18. Aunque el catálogo muestra “He Is Our God” como título en inglés, no establece que el canto sea una traducción de una obra inglesa; por esa razón los campos título original y traductor permanecen vacíos.',
+      'Las fuentes consultadas tampoco ofrecen una fecha inequívoca de composición o copyright para esta obra concreta. No se emplea la fecha de una grabación, álbum o publicación web como sustituto del año autoral.',
+      'La letra sigue una secuencia cristológica: el Verbo creador se encarna, muere por los injustos, resucita y regresará como Rey. Juan 1:1–14 presenta al Verbo creador hecho carne; Isaías 9:6–7 anuncia al Rey y su reino; Isaías 53:4–6 y 1 Pedro 3:18 explican su sufrimiento vicario; 1 Corintios 15:20–22 afirma su resurrección; y Apocalipsis 19:11–16 aporta las imágenes de su retorno victorioso.',
+    ].join('\n\n'),
+    sources: [
+      {
+        title: 'Es nuestro Dios — letra, autoría y referencia bíblica',
+        publisher: 'Himnos de Gracia',
+        url: 'https://himnosdegracia.com/es-nuestro-dios/',
+        supports: 'letra exacta, Sergio Villanueva como autor y compositor, título inglés de catálogo y 1 Pedro 3:18',
+        notes: 'La indicación “Título en inglés” no demuestra por sí sola que exista una obra inglesa anterior; se conserva únicamente en la fuente.',
+      },
+      {
+        title: 'Es nuestro Dios — hoja de letra acreditada',
+        publisher: 'Himnos de Gracia',
+        url: 'https://himnosdegracia.com/wp-content/uploads/2020/07/Es-nuestro-Dios-letra.pdf',
+        supports: 'autor, compositor, letra española y referencia a 1 Pedro 3:18',
+        notes: 'Corrobora los datos principales sin aportar año de composición ni crédito de traducción.',
+      },
+    ],
+  },
+  {
+    id: 99,
+    title: 'Mi esperanza está en Jesús (BT)',
+    authors: ['Brian Johnson', 'Phil Wickham'],
+    originalTitle: 'Living Hope',
+    translator: 'Edward Rivera, Christine D’Clario',
+    year: 2017,
+    scripture: '1 Pedro 1:3–5; Efesios 2:12–13; Filipenses 2:6–11; Colosenses 2:13–15; 1 Corintios 15:54–57',
+    history: [
+      '“Mi esperanza está en Jesús” es la traducción oficial española de “Living Hope”, escrita por Brian Johnson y Phil Wickham. La partitura oficial de Bethel Music acredita la traducción a Edward Rivera y Christine D’Clario y reproduce la letra aquí conservada.',
+      'La documentación distingue dos fechas relacionadas: la partitura de la obra original señala copyright de 2017, mientras que el registro editorial de la adaptación española consigna 2018. El año de la ficha corresponde a la composición original; 2018 documenta la adaptación y no reemplaza ese dato.',
+      'El texto presenta la condición humana como un abismo imposible de salvar, la encarnación y cruz de Cristo, el perdón, la ruptura de las cadenas y la victoria de la resurrección. 1 Pedro 1:3–5 denomina a esa realidad “esperanza viva”; Efesios 2:12–13 describe a quienes estaban lejos y fueron acercados; Filipenses 2:6–11 desarrolla la humillación y exaltación de Cristo; Colosenses 2:13–15 habla del perdón y triunfo de la cruz; y 1 Corintios 15:54–57 proclama la derrota de la muerte.',
+    ].join('\n\n'),
+    sources: [
+      {
+        title: 'Living Hope / Mi Esperanza — traducción oficial',
+        publisher: 'Bethel Music',
+        url: 'https://cdn.bethelmusic.com/20190227124746/Living-Hope_Spanish_Official-Translation_Grace-House-Publishing.pdf',
+        supports: 'título original, Brian Johnson, Phil Wickham, Edward Rivera, Christine D’Clario, letra exacta y copyright original de 2017',
+        notes: 'Fuente primaria para identificar tanto la obra como la versión española conservada.',
+      },
+      {
+        title: 'Living Hope — registro de la adaptación española',
+        publisher: 'Essential Music Publishing',
+        url: 'https://essentialmusicpublishing.com/songs/living-hope-2/',
+        supports: 'autores, traductores, letra española y fecha editorial de 2018 para la adaptación',
+        notes: 'La fecha de 2018 se documenta en la reseña, pero no sustituye el copyright original de 2017 usado en el campo Año.',
+      },
+    ],
+  },
+  {
+    id: 97,
+    title: 'Grande es tu fidelidad',
+    authors: ['Jonathan Jerez'],
+    year: 2017,
+    scripture: 'Salmo 145:8–13; Salmo 121:3–4; Lamentaciones 3:22–23; Santiago 1:17; Efesios 2:4–10; Salmo 78:4–7',
+    history: [
+      '“Grande es tu fidelidad” es una obra original en español con letra y música de Jonathan Jerez. La edición oficial del álbum “Periscopio” y el cancionero de Jerez Music sitúan su copyright en 2017. Aunque la grabación aparece bajo el nombre artístico Jonathan & Sarah Jerez, las fuentes acreditan la composición únicamente a Jonathan Jerez; Sarah Jerez no se incorpora como coautora.',
+      'La canción fue publicada en el álbum “Periscopio” el 15 de octubre de 2017. Al tratarse de una obra compuesta en español, los campos título original y traductor no se completan artificialmente.',
+      'El texto celebra el reino, la constancia, la provisión, la gracia salvadora y el testimonio transmitido a la siguiente generación. Salmo 145:8–13 reúne fidelidad, reino y misericordia; Salmo 121:3–4 presenta al Dios que no duerme; Lamentaciones 3:22–23 proclama nuevas misericordias; Santiago 1:17 habla del Padre sin mudanza; Efesios 2:4–10 fundamenta la salvación por gracia; y Salmo 78:4–7 manda contar sus obras a la generación venidera.',
+    ].join('\n\n'),
+    sources: [
+      {
+        title: 'Grande es tu fidelidad — edición oficial en Periscopio',
+        publisher: 'Jonathan & Sarah Jerez / Bandcamp',
+        url: 'https://jonathanysarahjerez.bandcamp.com/track/grande-es-tu-fidelidad',
+        supports: 'letra exacta, Jonathan Jerez como autor y compositor, copyright y publicación de 2017',
+        notes: 'Distingue el nombre artístico de la grabación del crédito autoral individual.',
+      },
+      {
+        title: 'Periscopio — cancionero oficial',
+        publisher: 'Jerez Music',
+        url: 'https://static1.squarespace.com/static/63c5b56bcb463e12352e734d/t/64bb2b6ec48ef14d857cfee6/1689987955077/Cifrados%2BPeriscopio%2B-%2BJerezMusic.pdf',
+        supports: 'letra, música y copyright de 2017 atribuidos a Jonathan Jerez',
+        notes: 'Fuente editorial primaria para autoría y fecha.',
+      },
+      {
+        title: 'Grande Es Tu Fidelidad — ficha musical',
+        publisher: 'MultiTracks',
+        url: 'https://www.multitracks.com/songs/Jonathan-And-Sarah-Jerez/Periscopio/Grande-Es-Tu-Fidelidad/overview/',
+        supports: 'álbum, sello Jerez Music, letra y año 2017',
+        notes: 'Corrobora el contexto fonográfico; la autoría se toma de las fuentes oficiales del artista y la editorial.',
+      },
+    ],
+  },
+  {
+    id: 123,
+    title: 'Eres mi respirar',
+    authors: ['Marie Barnett'],
+    originalTitle: 'Breathe',
+    translator: 'Ingrid Rosario',
+    year: 1995,
+    scripture: 'Deuteronomio 8:3; Job 23:12; Salmo 42:1–2; Salmo 63:1–8; Isaías 26:8–9; Mateo 4:4',
+    history: [
+      '“Eres mi respirar” corresponde a “Breathe”, canción escrita por Marie Barnett y registrada en 1995 por Mercy/Vineyard Publishing. La edición bilingüe de “Voices Together” atribuye a Ingrid Rosario la traducción española y reproduce el texto exacto conservado en esta ficha.',
+      'Existen numerosas grabaciones posteriores en inglés y español. Sus fechas identifican interpretaciones concretas y no modifican el año de copyright de la obra. La edición oficial de Vineyard confirma el título, la autora, el número CCLI 1874117 y el copyright de 1995.',
+      'La letra emplea el aire y el pan como imágenes de dependencia espiritual: la presencia y la palabra de Dios se presentan como necesidades vitales. Deuteronomio 8:3 y Mateo 4:4 relacionan la vida con la palabra que procede de Dios; Job 23:12 expresa que esa palabra se estima más que el alimento; Salmos 42:1–2 y 63:1–8 describen la sed del alma; e Isaías 26:8–9 presenta el deseo perseverante de buscar a Dios.',
+    ].join('\n\n'),
+    sources: [
+      {
+        title: 'Breathe — letra y créditos oficiales',
+        publisher: 'Vineyard Worship',
+        url: 'https://vineyardsongs.com/wp-content/uploads/2024/06/Breathe-Lyrics.pdf',
+        supports: 'título original, Marie Barnett, letra inglesa, CCLI 1874117 y copyright de 1995',
+        notes: 'Fuente editorial primaria para la obra original.',
+      },
+      {
+        title: 'This Is the Air I Breathe (Eres mi respirar)',
+        publisher: 'Hymnary.org / Voices Together',
+        url: 'https://hymnary.org/hymn/VT2020/139',
+        supports: 'Marie Barnett, traducción de Ingrid Rosario, texto bilingüe, copyright de 1995 y referencias bíblicas',
+        notes: 'La letra española coincide con la versión conservada.',
+      },
+      {
+        title: 'Eres Mi Respirar — grabación oficial reciente',
+        publisher: 'Vineyard Worship / Adoración Viña',
+        url: 'https://www.shazam.com/song/1791324683/eres-mi-respirar',
+        supports: 'vigencia de la versión española, letra exacta y Marie Barnett como compositora',
+        notes: 'La fecha de 2024 corresponde a esta grabación y no al año de la composición.',
+      },
+    ],
+  },
+] as const;

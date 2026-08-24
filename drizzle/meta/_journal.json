@@ -50,6 +50,20 @@
       "when": 1787369165808,
       "tag": "0006_mixed_cerise",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1787533844345,
+      "tag": "0007_blushing_green_goblin",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1787536763110,
+      "tag": "0008_public_living_tribunal",
+      "breakpoints": true
     }
   ]
 }
