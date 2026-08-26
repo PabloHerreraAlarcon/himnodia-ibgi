@@ -15,7 +15,8 @@
     {
       "binding": "DB",
       "database_name": "himnodia-ibgi-production",
-      "database_id": "89c13625-8de3-4c58-8d0b-cb59e4fceb1d"
+      "database_id": "89c13625-8de3-4c58-8d0b-cb59e4fceb1d",
+      "migrations_dir": "drizzle"
     }
   ],
 
