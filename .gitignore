@@ -46,3 +46,4 @@ catalogo-produccion-backup.json
 seed-catalog-local.sql
 /backups/
 
+seed-catalog-production.sql
