@@ -39,6 +39,7 @@ const youtubeEmbedUrl = (value?: string | null) => {
 
 export default function LibraryClient({initialPayload,initialSelectedId}:{initialPayload:CatalogPayload;initialSelectedId?:string}) {
   const [songs,setSongs]=useState<Song[]>(initialPayload.songs);
+  const [catalogLoading,setCatalogLoading]=useState(initialPayload.songs.length<initialPayload.totalSongs);
   const [selectedId,setSelectedId]=useState<string>(initialSelectedId||initialPayload.songs[0]?.id||'');
   const [query,setQuery]=useState('');
   const [categoryFilter,setCategoryFilter]=useState<'all'|'hymn'|'worship'|'exaltation'>('all');
@@ -68,6 +69,26 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
   const detailPanelRef=useRef<HTMLElement|null>(null);
 
   const viewer:Viewer=initialPayload.viewer;
+
+  useEffect(()=>{
+    if(initialPayload.songs.length>=initialPayload.totalSongs)return;
+    const controller=new AbortController();
+    fetch('/api/songs',{headers:{Accept:'application/json'},cache:'no-store',signal:controller.signal})
+      .then(async response=>{
+        if(!response.ok)throw new Error('No pudimos completar la carga de la biblioteca.');
+        return response.json() as Promise<CatalogPayload>;
+      })
+      .then(payload=>{
+        if(!Array.isArray(payload.songs))throw new Error('La respuesta de la biblioteca no es válida.');
+        setSongs(payload.songs);
+      })
+      .catch(reason=>{
+        if(reason instanceof DOMException&&reason.name==='AbortError')return;
+        setActionError(reason instanceof Error?reason.message:'No pudimos completar la carga de la biblioteca.');
+      })
+      .finally(()=>setCatalogLoading(false));
+    return()=>controller.abort();
+  },[initialPayload.songs.length,initialPayload.totalSongs]);
 
   const activeAdvancedCount =
     (keyFilter !== 'all' ? 1 : 0) +
@@ -299,7 +320,7 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
             </div>
           </div>
           <div className="library-results-count">
-            <span>{filtered.length} {filtered.length===1?'resultado':'resultados'}</span>
+            <span>{catalogLoading&&query===''&&categoryFilter==='all'&&activeAdvancedCount===0?initialPayload.totalSongs:filtered.length} {(catalogLoading?initialPayload.totalSongs:filtered.length)===1?'resultado':'resultados'}</span>
           </div>
           <div className="song-list">{filtered.map((song,index)=><button key={song.id} className={`song-row ${viewer.member?'':'public-song-row'} ${selected.id===song.id?'selected':''} ${index>=mobileStart&&index<mobileEnd?'mobile-page-visible':''} ${index>=desktopStart&&index<desktopEnd?'desktop-page-visible':''}`} onClick={()=>selectSong(song.id)}><span className="song-index">{String(index+1).padStart(2,'0')}</span><span className="song-main"><b>{song.title}{viewer.canViewDirectorNotes&&(song.requiresAttention?<span className="status-dot dot-attention" role="img" title="Requiere atención del liderazgo" aria-label="Requiere atención del liderazgo"/>:Boolean(song.directorNotes)?<span className="status-dot dot-note" role="img" title="Tiene nota del liderazgo" aria-label="Tiene nota del liderazgo"/>:null)}</b><small>{song.authors.join(' · ')||'-'}</small></span>{viewer.member&&<span className="song-meta musicians-meta"><small>PARTICIPACIÓN</small><b>{song.musicians||'-'}</b></span>}<span className="chevron">›</span></button>)}{filtered.length===0&&<p className="empty">No encontramos resultados para “{query}”.</p>}</div>
           {filtered.length>desktopPageSize&&<nav className="desktop-song-pagination" aria-label="Páginas del repertorio"><button type="button" disabled={safeDesktopPage===0} onClick={()=>goToDesktopPage(safeDesktopPage-1)}>← Anterior</button><span>Página {safeDesktopPage+1} de {desktopPageCount}</span><button type="button" disabled={safeDesktopPage===desktopPageCount-1} onClick={()=>goToDesktopPage(safeDesktopPage+1)}>Siguiente →</button></nav>}

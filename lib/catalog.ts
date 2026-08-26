@@ -10,7 +10,7 @@ export type CatalogResource={label:string;kind:'SCORE'|'CHORDS'|'AUDIO';meta:str
 export type ResearchSource={title:string;publisher:string;url:string;supports:string;notes?:string;accessedAt:string};
 export type CatalogViewer={signedIn:boolean;member:boolean;role:'admin'|'coordinator'|'musician'|null;displayName:string|null;canViewDirectorNotes:boolean;canEdit:boolean;isAdmin:boolean};
 export type CatalogSong={id:string;title:string;originalTitle:string;authors:string[];translator:string;year:number|string|null;key:string;keyName:string;timeSignature:string;bpm:number|null;themes:string[];musicians:string;scripture:string;history:string;researchSources?:ResearchSource[];directorNotes?:string;requiresAttention?:boolean;lyric:string[];category?:'hymn'|'worship'|'exaltation';youtubeUrl?:string|null;resources:CatalogResource[]};
-export type CatalogPayload={songs:CatalogSong[];viewer:CatalogViewer;catalogs:{titles:string[];contributors:string[];themes:string[]};workflow:{drafts:number;archived:number}};
+export type CatalogPayload={songs:CatalogSong[];totalSongs:number;viewer:CatalogViewer;catalogs:{titles:string[];contributors:string[];themes:string[]};workflow:{drafts:number;archived:number}};
 
 export const seedTitles=['Santo, Santo, Santo','Castillo fuerte es nuestro Dios','Oh, criaturas del Señor','En Cristo solamente'];
 export { participationOptions, type ParticipationOption } from './participation';
@@ -62,7 +62,7 @@ export async function loadCatalogPayload(request?: NextRequest, response?: NextR
     db.select({count:sql<number>`count(*)`}).from(songs).where(and(eq(songs.published,false),isNull(songs.archivedAt),isNull(songs.deletedAt))).get(),
     db.select({count:sql<number>`count(*)`}).from(songs).where(and(isNotNull(songs.archivedAt),isNull(songs.deletedAt))).get(),
   ]):[{count:0},{count:0}];
-  return {songs:result,viewer:{signedIn:Boolean(access.user),member:access.canViewPrivate,role:access.role,displayName:access.user?.displayName??null,canViewDirectorNotes:access.canViewDirectorNotes,canEdit:access.canEdit,isAdmin:access.isAdmin},catalogs:{
+  return {songs:result,totalSongs:result.length,viewer:{signedIn:Boolean(access.user),member:access.canViewPrivate,role:access.role,displayName:access.user?.displayName??null,canViewDirectorNotes:access.canViewDirectorNotes,canEdit:access.canEdit,isAdmin:access.isAdmin},catalogs:{
     titles:uniqueCaseInsensitive([...seedTitles,...hymnRows.map(hymn=>hymn.title)]),
     contributors:uniqueCaseInsensitive([...seedContributors,...contributorRows.map(row=>row.name)]),
     themes:uniqueCaseInsensitive([...seedThemes,...themeRows.map(row=>row.name)]),

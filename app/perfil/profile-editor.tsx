@@ -1,0 +1,148 @@
+'use client';
+
+import { Camera, Check, KeyRound, Trash2, UserRound } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { jsonString, readJsonRecord } from '../../lib/http-json';
+import { optimizeProfileImage } from '../../lib/profile-image-client';
+import { userDisplayName, userInitials } from '../../lib/user-profile';
+import styles from './profile.module.css';
+
+type ProfileEditorProps = {
+  profile: {
+    firstName: string;
+    lastName: string;
+    age: number | null;
+    email: string;
+    musicalCode: string | null;
+    roleLabel: string;
+    lastAccess: string;
+  };
+};
+
+export default function ProfileEditor({ profile }: ProfileEditorProps) {
+  const [tab, setTab] = useState<'personal' | 'security'>('personal');
+  const [firstName, setFirstName] = useState(profile.firstName);
+  const [lastName, setLastName] = useState(profile.lastName);
+  const [age, setAge] = useState(profile.age?.toString() ?? '');
+  const [avatarVersion, setAvatarVersion] = useState(0);
+  const [avatarMissing, setAvatarMissing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const displayName = userDisplayName(firstName, lastName);
+  const initials = userInitials(firstName, lastName);
+
+  const saveProfile = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const response = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ firstName, lastName, age }),
+      });
+      const body = await readJsonRecord(response);
+      if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos guardar tu perfil.');
+      setNotice('Tus datos personales quedaron actualizados.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No pudimos guardar tu perfil.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const changePhoto = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setBusy(true); setError(''); setNotice('Preparando la foto en WebP…');
+    try {
+      const optimized = await optimizeProfileImage(file);
+      const response = await fetch('/api/profile/avatar', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'image/webp', Accept: 'application/json' },
+        body: optimized,
+      });
+      const body = await readJsonRecord(response);
+      if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos guardar la foto.');
+      setAvatarMissing(false);
+      setAvatarVersion(value => value + 1);
+      setNotice(`Foto actualizada y optimizada (${Math.max(1, Math.round(optimized.size / 1024))} KB).`);
+    } catch (reason) {
+      setNotice('');
+      setError(reason instanceof Error ? reason.message : 'No pudimos guardar la foto.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removePhoto = async () => {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const response = await fetch('/api/profile/avatar', { method: 'DELETE', headers: { Accept: 'application/json' } });
+      const body = await readJsonRecord(response);
+      if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos quitar la foto.');
+      setAvatarMissing(true);
+      setAvatarVersion(value => value + 1);
+      setNotice('Foto retirada. Volverán a mostrarse tus iniciales.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No pudimos quitar la foto.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <div className={styles.content}>
+    <section className={styles.identityCard} aria-labelledby="profile-name">
+      <div className={styles.avatarWrap}>
+        <span className={styles.avatar}>
+          {!avatarMissing&&<img key={avatarVersion} src={`/api/profile/avatar?v=${avatarVersion}`} alt="" onError={()=>setAvatarMissing(true)}/>}
+          <strong aria-hidden="true">{initials}</strong>
+        </span>
+        <input ref={inputRef} className={styles.fileInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={changePhoto}/>
+      </div>
+
+      <div className={styles.identityCopy}>
+        <div className={styles.nameLine}>
+          <h2 id="profile-name">{displayName}</h2>
+          {profile.musicalCode&&<span className={styles.musicalCode} title="Nomenclatura musical">{profile.musicalCode}</span>}
+        </div>
+        <span className={styles.rolePill}><i aria-hidden="true"/>{profile.roleLabel}</span>
+        <div className={styles.photoActions}>
+          <button type="button" className="primary" disabled={busy} onClick={()=>inputRef.current?.click()}><Camera size={15}/> Cambiar foto</button>
+          <button type="button" className="secondary" disabled={busy||avatarMissing} onClick={removePhoto}><Trash2 size={14}/> Quitar</button>
+        </div>
+        <small>JPG, PNG o WebP · Recorte cuadrado y conversión automática a WebP.</small>
+      </div>
+
+      <dl className={styles.identityFacts}>
+        <div><dt>Correo</dt><dd title={profile.email}>{profile.email}</dd></div>
+        <div><dt>Edad</dt><dd>{age || 'No informada'}</dd></div>
+        <div><dt>Último acceso</dt><dd>{profile.lastAccess}</dd></div>
+      </dl>
+    </section>
+
+    <nav className={styles.tabs} aria-label="Secciones del perfil">
+      <button type="button" className={tab==='personal'?styles.active:''} onClick={()=>setTab('personal')}><UserRound size={16}/> Datos personales</button>
+      <button type="button" className={tab==='security'?styles.active:''} onClick={()=>setTab('security')}><KeyRound size={16}/> Seguridad</button>
+    </nav>
+
+    {error&&<div className={styles.error} role="alert">{error}</div>}
+    {notice&&<div className={styles.notice} role="status"><Check size={15}/>{notice}</div>}
+
+    {tab==='personal'?<form className={styles.panel} onSubmit={saveProfile}>
+      <div className={styles.panelHeading}><div><p className="eyebrow">INFORMACIÓN PERSONAL</p><h2>Datos de tu cuenta</h2></div><p>Estos datos identifican tu perfil dentro del equipo de alabanza.</p></div>
+      <div className={styles.formGrid}>
+        <label><span>Nombres</span><input value={firstName} onChange={event=>setFirstName(event.target.value)} required maxLength={80} autoComplete="given-name"/></label>
+        <label><span>Apellidos</span><input value={lastName} onChange={event=>setLastName(event.target.value)} required maxLength={120} autoComplete="family-name"/></label>
+        <label><span>Edad <small>Opcional</small></span><input value={age} onChange={event=>setAge(event.target.value)} type="number" min={0} max={120} inputMode="numeric"/></label>
+        <label><span>Correo electrónico</span><input value={profile.email} readOnly aria-readonly="true"/></label>
+      </div>
+      <div className={styles.formFooter}><p>El correo y el rol solo pueden ser administrados desde Usuarios y roles.</p><button className="primary" disabled={busy} type="submit">{busy?'Guardando…':'Guardar cambios'}</button></div>
+    </form>:<section className={styles.panel}>
+      <div className={styles.panelHeading}><div><p className="eyebrow">ACCESO SEGURO</p><h2>Contraseña y sesión</h2></div><p>La contraseña se administra de forma segura mediante el servicio de autenticación.</p></div>
+      <article className={styles.securityRow}><div><KeyRound size={19}/><span><b>Cambiar contraseña</b><small>Recibirás un enlace seguro en {profile.email}.</small></span></div><a className="secondary" href="/recuperar-contrasena">Solicitar enlace</a></article>
+    </section>}
+  </div>;
+}

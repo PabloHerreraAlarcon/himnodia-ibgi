@@ -239,3 +239,7 @@ Los backfills editoriales históricos permanecen disponibles por compatibilidad,
 Cuando `d1_migrations` confirma la migración vigente, `ensureCatalogSchema()` termina inmediatamente y no ejecuta DDL con tráfico normal. La inicialización compatible solo se conserva para bases locales antiguas sin historial de migraciones.
 
 La sincronización operativa local→producción se genera con `scripts/build-operational-sync.mjs`. El proceso exige una instantánea remota, comprueba integridad y claves foráneas, mapea el administrador remoto y emite exclusivamente inserciones controladas y actualizaciones explícitas de ciclo de vida.
+
+## Fotografías de perfil
+
+Las fotografías no añaden columnas ni tablas a D1. Se guardan en R2 con la clave estable `profiles/{userId}/avatar.webp`; por ello una actualización reemplaza el objeto anterior y no afecta repertorios, designaciones ni relaciones del usuario.

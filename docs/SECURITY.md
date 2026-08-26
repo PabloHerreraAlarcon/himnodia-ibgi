@@ -38,6 +38,7 @@ El calendario de repertorios y ensayos requiere una cuenta activa. Los músicos 
 - El endpoint `GET /api/resources/[id]` (`app/api/resources/[id]/route.ts`) consulta la base de datos para comprobar si el recurso solicitado tiene `visibility = 'private'`.
 - En caso de ser privado, valida la sesión del usuario mediante `getAccessContext()` y comprueba que cuente con `canViewPrivate`. Si la condición no se cumple, retorna una respuesta HTTP 401 o 403 y no solicita el objeto al bucket Cloudflare R2 (`env.FILES`).
 - Para recursos entregados, establece encabezados HTTP de control de caché (`Cache-Control: private, max-age=300` si es privado) y prevención de MIME-sniffing (`X-Content-Type-Options: nosniff`).
+- Las fotografías de perfil se entregan únicamente al propietario autenticado mediante `/api/profile/avatar`, con caché privada desactivada. Las escrituras validan origen, tamaño, MIME y firma binaria WebP antes de almacenar.
 
 ### 3. Gestión de credenciales y contraseñas
 - La autenticación, verificación y almacenamiento de contraseñas se delegan a **Supabase Auth**.
@@ -70,6 +71,7 @@ El código fuente registra formalmente eventos en la tabla `audit_log` para las 
 - `user.invited`: Creación de un registro de usuario invitado (`app/api/admin/users/route.ts`).
 - `user.permissions_updated`: Modificación de rol o estado de un integrante (`app/api/admin/users/route.ts`).
 - `user.password_recovery_sent`: Envío administrativo de solicitud de recuperación (`app/api/admin/users/recovery/route.ts`).
+- `user.profile_updated`, `user.avatar_updated` y `user.avatar_removed`: cambios personales realizados por el integrante autenticado.
 - `drive.import.batch`: Proceso de importación masiva por lotes (`app/api/admin/import-drive/route.ts`).
 - `drive.tonality.backfill`: Aplicación de backfill de tonalidades inicial (`db/ensure-schema.ts`).
 

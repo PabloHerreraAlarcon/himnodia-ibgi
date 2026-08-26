@@ -74,6 +74,13 @@ Himnodia IBGI utiliza una arquitectura dual de recursos:
    - En el frontend, se renderizan directamente mediante el visor modal interactivo (`driveViewer` con `iframe`) o descarga directa, evitando duplicar contenido pesado en el servidor.
    - Los videos o audios de referencia externa en YouTube se validan y normalizan según los dominios admitidos por la implementación actual.
 
+### Fotografías de perfil
+
+- La ruta `/perfil` permite que cada integrante activo edite exclusivamente sus datos personales autorizados.
+- Las fotografías se recortan en el navegador a formato cuadrado, se reducen a un máximo de 512 px y se convierten a WebP antes de enviarse.
+- R2 utiliza la clave estable `profiles/{userId}/avatar.webp`; reemplazar una fotografía no crea archivos huérfanos ni requiere una columna adicional en D1.
+- La entrega y modificación se centralizan en `/api/profile/avatar`, siempre para el integrante autenticado.
+
 ---
 
 ## Autenticación y contexto de permisos

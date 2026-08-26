@@ -127,6 +127,6 @@ Las variables con prefijo `NEXT_PUBLIC_*` son expuestas al cliente (navegador) y
 
 ## Funcionalidades pendientes / Próximos pasos
 
-1. **Perfil de integrantes**: completar el flujo de edición personal y futura fotografía de perfil sin exponer datos privados.
+1. **Perfil de integrantes**: implementado y desplegado en `/perfil`, con edición de datos personales, fotografía privada optimizada a WebP y acceso al flujo seguro de contraseña.
 2. **Modularización del constructor**: dividir progresivamente el componente principal de repertorio en piezas probadas y reversibles.
 3. **Documentación de repertorio**: continuar en lotes pequeños siguiendo `docs/EDITORIAL_RESEARCH.md`, conservando los datos existentes y asociando cada aporte a sus fuentes.

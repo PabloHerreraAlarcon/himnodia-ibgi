@@ -1,25 +1,4 @@
 import { env } from 'cloudflare:workers';
-import { seedSongs } from '../lib/seed-songs';
-import { driveTonalityBackfill } from '../lib/drive-tonality-backfill';
-import { driveTimeSignatureBackfill } from '../lib/drive-time-signature-backfill';
-import { hymnResearchPilot } from '../lib/hymn-research-pilot';
-import { hymnResearchBatch1 } from '../lib/hymn-research-batch-1';
-import { hymnResearchBatch2 } from '../lib/hymn-research-batch-2';
-import { hymnResearchBatch3 } from '../lib/hymn-research-batch-3';
-import { hymnResearchBatch4 } from '../lib/hymn-research-batch-4';
-import { hymnResearchBatch5 } from '../lib/hymn-research-batch-5';
-import { hymnResearchBatch6 } from '../lib/hymn-research-batch-6';
-import { hymnResearchBatch7 } from '../lib/hymn-research-batch-7';
-import { hymnResearchBatch8 } from '../lib/hymn-research-batch-8';
-import { hymnResearchBatch9 } from '../lib/hymn-research-batch-9';
-import { hymnResearchBatch10 } from '../lib/hymn-research-batch-10';
-import { hymnResearchBatch11 } from '../lib/hymn-research-batch-11';
-import { hymnResearchBatch12 } from '../lib/hymn-research-batch-12';
-import { hymnResearchBatch13 } from '../lib/hymn-research-batch-13';
-import { hymnResearchBatch14 } from '../lib/hymn-research-batch-14';
-import { hymnResearchBatch15 } from '../lib/hymn-research-batch-15';
-import { worshipResearchBatch1 } from '../lib/worship-research-batch-1';
-import { worshipResearchBatch2 } from '../lib/worship-research-batch-2';
 
 let ready: Promise<void> | null = null;
 const CURRENT_MIGRATION = '0011_thick_shaman.sql';
@@ -35,6 +14,54 @@ export function ensureCatalogSchema() {
 async function initialize() {
   const db = env.DB;
   if (await hasCurrentMigration(db)) return;
+  // Las bases ya migradas toman la salida rápida anterior. Estos catálogos
+  // históricos solo se cargan para recuperar una base local antigua; dejarlos
+  // como imports estáticos aumentaba innecesariamente el arranque del Worker.
+  const [
+    { seedSongs },
+    { driveTonalityBackfill },
+    { driveTimeSignatureBackfill },
+    { hymnResearchPilot },
+    { hymnResearchBatch1 },
+    { hymnResearchBatch2 },
+    { hymnResearchBatch3 },
+    { hymnResearchBatch4 },
+    { hymnResearchBatch5 },
+    { hymnResearchBatch6 },
+    { hymnResearchBatch7 },
+    { hymnResearchBatch8 },
+    { hymnResearchBatch9 },
+    { hymnResearchBatch10 },
+    { hymnResearchBatch11 },
+    { hymnResearchBatch12 },
+    { hymnResearchBatch13 },
+    { hymnResearchBatch14 },
+    { hymnResearchBatch15 },
+    { worshipResearchBatch1 },
+    { worshipResearchBatch2 },
+  ] = await Promise.all([
+    import('../lib/seed-songs'),
+    import('../lib/drive-tonality-backfill'),
+    import('../lib/drive-time-signature-backfill'),
+    import('../lib/hymn-research-pilot'),
+    import('../lib/hymn-research-batch-1'),
+    import('../lib/hymn-research-batch-2'),
+    import('../lib/hymn-research-batch-3'),
+    import('../lib/hymn-research-batch-4'),
+    import('../lib/hymn-research-batch-5'),
+    import('../lib/hymn-research-batch-6'),
+    import('../lib/hymn-research-batch-7'),
+    import('../lib/hymn-research-batch-8'),
+    import('../lib/hymn-research-batch-9'),
+    import('../lib/hymn-research-batch-10'),
+    import('../lib/hymn-research-batch-11'),
+    import('../lib/hymn-research-batch-12'),
+    import('../lib/hymn-research-batch-13'),
+    import('../lib/hymn-research-batch-14'),
+    import('../lib/hymn-research-batch-15'),
+    import('../lib/worship-research-batch-1'),
+    import('../lib/worship-research-batch-2'),
+  ]);
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY NOT NULL, auth_subject TEXT, email TEXT NOT NULL, first_name TEXT NOT NULL, last_name TEXT NOT NULL, age INTEGER, musical_code TEXT, instruments TEXT, status TEXT DEFAULT 'invited' NOT NULL, role TEXT DEFAULT 'musician' NOT NULL, created_at INTEGER NOT NULL, last_login_at INTEGER)`),
     db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users (email)`),
