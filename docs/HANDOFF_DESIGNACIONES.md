@@ -212,3 +212,41 @@ apariencia de plantilla SaaS genérica, exceso de iconos o controles ambiguos.
 
 El mockup aprobado es una guía de decisiones y flujo. Si el código real exige
 una adaptación, conservar primero el comportamiento y la claridad acordados.
+
+## Distribución de instrumentistas implementada
+
+El flujo incorpora un tercer paso de distribución antes de la vista para
+compartir. El plano físico y los documentos organizan los grupos como Bronces,
+Guitarras y Mandolinas, de arriba hacia abajo. Cada integrante puede quedar
+ubicado en un puesto o en descanso.
+La interacción admite arrastre, flechas y selectores nativos para
+teclado y pantallas táctiles.
+
+Cada grupo ofrece controles para añadir o retirar puestos vacíos y las
+asignaciones pueden reordenarse entre posiciones exactas. El máximo de puestos
+se calcula con la cantidad de integrantes activos compatibles con Bronces,
+Guitarras o Mandolinas; aumenta automáticamente cuando se incorpora una nueva
+persona habilitada. La interfaz impide añadir puestos por encima de ese máximo
+o retirar una posición ocupada. La convocatoria se presenta como cuadrícula
+compacta para evitar una columna vertical extensa.
+Los integrantes disponibles se presentan agrupados por Mandolinas, Guitarras
+y Bronces, con orden alfabético dentro de cada grupo. Una persona con varias
+capacidades aparece una sola vez y conserva todas sus opciones de asignación.
+
+La detección se centraliza en `SEATING_GROUPS`: cada grupo declara nombre,
+orden en el plano, orden en la convocatoria, capacidades musicales
+relacionadas, puestos iniciales y rol persistido.
+Cuando se incorpore una capacidad futura como violín, deberá registrarse allí
+y en el catálogo de capacidades del perfil; el constructor, los límites, la
+convocatoria, el visor y la imagen la consumirán desde la misma configuración.
+
+La distribución reutiliza `event_assignments`: `brass` identifica Bronces,
+`mandolin` identifica Mandolinas y el rol genérico existente `other` queda
+reservado para el conjunto de Guitarras. No se añadió tabla ni migración. La API valida en el
+servidor actividad, capacidad musical, integrantes duplicados y puestos
+ocupados antes de guardar todo en el mismo lote que las designaciones.
+
+La vista para compartir ofrece el documento Distribución, alterna entre
+nomenclaturas y nombres completos, permite impresión/PDF y genera una imagen
+PNG independiente del DOM. También mantiene los dos lenguajes visuales del
+resto del módulo: Himnodia IBGI y Tradicional.

@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  computeMusicalCode,
+  getEligibleMembersForInstrument,
+  getEligibleMembersForVoice,
+  getVoiceRoles,
+  hasCapability,
+  parseMusicalCapabilities,
+} from '../lib/musical-members.ts';
+import {
+  validateBaseAssignments,
+  validateSongDesignations,
+} from '../lib/designations-validation.ts';
+import {
+  clampSeatingCounts,
+  memberSeatingGroups,
+  seatingCountsFromAssignments,
+  seatingLimitsFromMembers,
+  validateSeatingAssignments,
+} from '../lib/instrumentalist-seating.ts';
+
+const members = [
+  member('member-a', 'Ana', 'Pérez', 'AP', 'vocals,piano'),
+  member('member-b', 'Bruno', 'Soto', 'BS', 'vocals,drums'),
+  member('member-c', 'Camila', 'Ríos', 'CR', 'bass'),
+  member('member-d', 'Daniel', 'Rojas', 'DR', 'generic_guitar'),
+  member('member-e', 'Elena', 'Mora', 'EM', 'mandolin'),
+  member('member-f', 'Felipe', 'Lagos', 'FL', 'saxophone,trombone'),
+  member('member-g', 'Gabriela', 'Núñez', 'GN', 'generic_guitar'),
+];
+
+test('las voces se limitan al rango aprobado de 1 a 4', () => {
+  assert.equal(getVoiceRoles(0).length, 1);
+  assert.equal(getVoiceRoles(12).length, 4);
+  assert.equal(getVoiceRoles(4)[0].isLead, true);
+  assert.equal(getVoiceRoles(4)[0].label, 'Voz 1');
+});
+
+test('las capacidades se normalizan y descartan valores desconocidos', () => {
+  assert.deepEqual(parseMusicalCapabilities('Voz, piano,PIANO,desconocido'), ['vocals', 'piano']);
+  assert.equal(hasCapability(members[0], 'vocals'), true);
+  assert.equal(hasCapability(members[0], 'drums'), false);
+});
+
+test('cada selector recibe solamente integrantes habilitados', () => {
+  assert.deepEqual(getEligibleMembersForInstrument(members, 'piano').map(item => item.id), ['member-a']);
+  assert.deepEqual(getEligibleMembersForVoice(members).map(item => item.id), ['member-a', 'member-b']);
+  assert.deepEqual(getEligibleMembersForVoice(members, 'member-a', ['member-b']).map(item => item.id), ['member-a']);
+});
+
+test('la nomenclatura explícita tiene prioridad y existe fallback estable', () => {
+  assert.equal(computeMusicalCode('Ana', 'Pérez', 'APX'), 'APX');
+  assert.equal(computeMusicalCode('Ana', 'Pérez'), 'AP');
+});
+
+test('el servidor rechaza integrantes sin capacidad y puestos simultáneos duplicados', () => {
+  const memberMap = new Map(members.map(item => [item.id, item]));
+  assert.match(validateBaseAssignments([{ role: 'bass', userId: 'member-a' }], memberMap).error, /capacidad/);
+  assert.match(validateBaseAssignments([
+    { role: 'piano', userId: 'member-a' },
+    { role: 'drums', userId: 'member-a' },
+  ], memberMap).error, /dos instrumentos/);
+});
+
+test('el servidor limita voces, evita duplicados y exige todas las alabanzas', () => {
+  const memberMap = new Map(members.map(item => [item.id, item]));
+  const songIds = new Set([10]);
+  assert.match(validateSongDesignations([], songIds, memberMap, 'fixed').error, /Faltan alabanzas/);
+  assert.match(validateSongDesignations([{ eventSongId: 10, voiceCount: 5, voices: {} }], songIds, memberMap, 'fixed').error, /1 y 4 voces/);
+  assert.match(validateSongDesignations([{
+    eventSongId: 10,
+    voiceCount: 2,
+    voices: { voice_1: 'member-a', voice_2: 'member-a' },
+  }], songIds, memberMap, 'fixed').error, /dos voces/);
+});
+
+test('una designación válida preserva Voz 1 como dirección', () => {
+  const memberMap = new Map(members.map(item => [item.id, item]));
+  const result = validateSongDesignations([{
+    eventSongId: 10,
+    voiceCount: 2,
+    voices: { voice_1: 'member-a', voice_2: 'member-b' },
+    overrideInstruments: false,
+  }], new Set([10]), memberMap, 'fixed');
+  assert.equal('error' in result, false);
+  if (!('error' in result)) assert.equal(result.designations[0].voices[0].role, 'voice_1');
+});
+
+test('la distribución reconoce grupos y persiste únicamente puestos concretos', () => {
+  const memberMap = new Map(members.map(item => [item.id, item]));
+  assert.deepEqual(memberSeatingGroups(members[3]), ['guitar']);
+  assert.deepEqual(memberSeatingGroups(members[5]), ['brass']);
+  const result = validateSeatingAssignments([
+    { userId: 'member-d', group: 'guitar', position: 0 },
+    { userId: 'member-e', group: 'mandolin', position: 0 },
+    { userId: 'member-f', group: 'brass', position: 0 },
+  ], memberMap);
+  assert.equal('error' in result, false);
+  if (!('error' in result)) assert.deepEqual(result.assignments.map(item => item.role), ['other', 'mandolin', 'brass']);
+});
+
+test('la distribución rechaza capacidades incorrectas, duplicados y puestos ocupados', () => {
+  const memberMap = new Map(members.map(item => [item.id, item]));
+  assert.match(validateSeatingAssignments([{ userId: 'member-a', group: 'mandolin', position: 0 }], memberMap).error, /no pertenece/);
+  assert.match(validateSeatingAssignments([{ userId: 'member-e', group: 'mandolin', position: -1 }], memberMap).error, /ubicación/);
+  assert.match(validateSeatingAssignments([{ userId: 'member-f', group: 'brass', position: 1 }], memberMap).error, /cantidad de integrantes/);
+  assert.match(validateSeatingAssignments([
+    { userId: 'member-d', group: 'guitar', position: 0 },
+    { userId: 'member-d', group: 'guitar', position: 1 },
+  ], memberMap).error, /dos lugares/);
+  assert.match(validateSeatingAssignments([
+    { userId: 'member-d', group: 'guitar', position: 0 },
+    { userId: 'member-g', group: 'guitar', position: 0 },
+  ], memberMap).error, /mismo puesto/);
+});
+
+test('la cantidad de puestos se limita por integrantes compatibles y conserva puestos ocupados', () => {
+  const limits = seatingLimitsFromMembers(members);
+  assert.deepEqual(limits, { brass: 1, guitar: 2, mandolin: 1 });
+  const counts = seatingCountsFromAssignments([
+    { userId: 'member-d', group: 'guitar', position: 8 },
+    { userId: 'member-e', group: 'mandolin', position: 6 },
+  ], limits);
+  assert.deepEqual(counts, { brass: 1, guitar: 2, mandolin: 1 });
+  assert.deepEqual(
+    clampSeatingCounts({ brass: 27, guitar: 4, mandolin: 5 }, limits),
+    { brass: 1, guitar: 2, mandolin: 1 },
+  );
+});
+
+function member(id, firstName, lastName, musicalCode, instruments) {
+  return { id, firstName, lastName, musicalCode, instruments, role: 'musician', status: 'active' };
+}

@@ -1,4 +1,5 @@
-import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
+import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 export const users=sqliteTable('users',{
   id:text('id').primaryKey(),
   authSubject:text('auth_subject'),
@@ -12,7 +13,7 @@ export const users=sqliteTable('users',{
   role:text('role',{enum:['admin','coordinator','musician','leader','viewer']}).notNull().default('musician'),
   createdAt:integer('created_at',{mode:'timestamp'}).notNull(),
   lastLoginAt:integer('last_login_at',{mode:'timestamp'})
-},t=>[uniqueIndex('idx_users_email').on(t.email),uniqueIndex('idx_users_auth_subject').on(t.authSubject)]);
+},t=>[uniqueIndex('idx_users_email').on(t.email),uniqueIndex('idx_users_auth_subject').on(t.authSubject),uniqueIndex('idx_users_musical_code').on(sql`lower(trim(${t.musicalCode}))`)]);
 export const songs=sqliteTable('songs',{id:integer('id').primaryKey({autoIncrement:true}),title:text('title').notNull(),originalTitle:text('original_title'),yearWritten:integer('year_written'),yearLabel:text('year_label'),author:text('author').notNull(),translator:text('translator'),category:text('category',{enum:['hymn','praise','worship','exaltation']}).notNull(),theme:text('theme'),history:text('history'),directorNotes:text('director_notes'),requiresAttention:integer('requires_attention',{mode:'boolean'}).notNull().default(false),instrumentation:text('instrumentation'),scripture:text('scripture'),musicalKey:text('musical_key'),timeSignature:text('time_signature'),bpm:integer('bpm'),lyrics:text('lyrics').notNull(),youtubeUrl:text('youtube_url'),published:integer('published',{mode:'boolean'}).notNull().default(false),createdBy:text('created_by').references(()=>users.id),createdAt:integer('created_at',{mode:'timestamp'}).notNull(),updatedBy:text('updated_by').references(()=>users.id),updatedAt:integer('updated_at',{mode:'timestamp'}),archivedBy:text('archived_by').references(()=>users.id),archivedAt:integer('archived_at',{mode:'timestamp'}),archiveReason:text('archive_reason'),deletedBy:text('deleted_by').references(()=>users.id),deletedAt:integer('deleted_at',{mode:'timestamp'})});
 export const appMeta=sqliteTable('app_meta',{key:text('key').primaryKey(),value:text('value').notNull()});
 export const contributors=sqliteTable('contributors',{id:integer('id').primaryKey({autoIncrement:true}),name:text('name').notNull(),displayName:text('display_name'),notes:text('notes')},t=>[uniqueIndex('idx_contributors_name').on(t.name)]);
@@ -90,13 +91,17 @@ export const eventSongAssignments=sqliteTable('event_song_assignments',{
   uniqueIndex('idx_event_song_assignments_slot').on(table.eventSongId,table.role),
   index('idx_event_song_assignments_song').on(table.eventSongId),
   index('idx_event_song_assignments_user').on(table.userId),
+  check('chk_event_song_assignments_role',sql`${table.role} IN ('piano','drums','bass','electric_guitar','acoustic_guitar','voice_1','voice_2','voice_3','voice_4')`),
 ]);
 
 export const eventSongSettings=sqliteTable('event_song_settings',{
   eventSongId:integer('event_song_id').primaryKey().references(()=>eventSongs.id,{onDelete:'cascade'}),
-  voiceCount:integer('voice_count').notNull().default(4),
+  voiceCount:integer('voice_count').notNull().default(1),
   overrideInstruments:integer('override_instruments',{mode:'boolean'}).notNull().default(false),
-});
+},table=>[
+  check('chk_event_song_settings_voice_count',sql`${table.voiceCount} BETWEEN 1 AND 4`),
+  check('chk_event_song_settings_override',sql`${table.overrideInstruments} IN (0,1)`),
+]);
 
 export const rehearsalTargets=sqliteTable('rehearsal_targets',{
   rehearsalId:integer('rehearsal_id').notNull().references(()=>ministryEvents.id,{onDelete:'cascade'}),

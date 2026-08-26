@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { isJsonRecord, jsonString, readJsonRecord } from '../../lib/http-json';
+import { MUSICAL_CAPABILITIES, parseMusicalCapabilities } from '../../lib/musical-members';
 
 export type ManagedUser = {
   id: string;
@@ -32,6 +33,8 @@ export default function UserAdmin({ initialUsers, currentUserId }: { initialUser
   const [savingId,setSavingId]=useState<string|null>(null);
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
+  const [profileId,setProfileId]=useState(initialUsers[0]?.id??'');
+  const profileMember=members.find(member=>member.id===profileId)??null;
 
   const invite=async(event:React.FormEvent<HTMLFormElement>)=>{
     event.preventDefault();setError('');setNotice('');const form=event.currentTarget;const data=new FormData(form);
@@ -43,12 +46,20 @@ export default function UserAdmin({ initialUsers, currentUserId }: { initialUser
     setMembers(current=>[user,...current]);form.reset();setShowInvite(false);setNotice('Usuario añadido. Ya puedes enviarle su enlace de activación.');
   };
 
-  const update=async(member:ManagedUser,patch:Partial<Pick<ManagedUser,'role'|'status'>>)=>{
+  const update=async(member:ManagedUser,patch:Partial<Pick<ManagedUser,'role'|'status'|'musicalCode'|'instruments'>>)=>{
     const next={...member,...patch};setSavingId(member.id);setError('');setNotice('');
-    const response=await fetch('/api/admin/users',{method:'PATCH',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({id:member.id,role:next.role,status:next.status})});
+    const response=await fetch('/api/admin/users',{method:'PATCH',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({id:member.id,...patch})});
     const result:Record<string,unknown>=await readJsonRecord(response).catch(()=>({error:'Respuesta inesperada.'}));
-    if(!response.ok){setError(jsonString(result.error)||'No pudimos actualizar los permisos.');setSavingId(null);return;}
-    setMembers(current=>current.map(item=>item.id===member.id?next:item));setSavingId(null);
+    if(!response.ok){setError(jsonString(result.error)||'No pudimos actualizar los permisos.');setSavingId(null);return false;}
+    setMembers(current=>current.map(item=>item.id===member.id?next:item));setSavingId(null);return true;
+  };
+
+  const saveMusicalProfile=async(event:React.FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();
+    if(!profileMember)return;
+    const data=new FormData(event.currentTarget);
+    const instruments=MUSICAL_CAPABILITIES.filter(capability=>data.getAll('capability').includes(capability.id)).map(capability=>capability.id).join(',');
+    if(await update(profileMember,{musicalCode:String(data.get('musicalCode')??''),instruments}))setNotice('Perfil musical actualizado.');
   };
 
   const sendAccountEmail=async(member:ManagedUser)=>{
@@ -68,6 +79,15 @@ export default function UserAdmin({ initialUsers, currentUserId }: { initialUser
     {error&&<div className="form-alert" role="alert">{error}</div>}
     {notice&&<div className="form-notice" role="status">{notice}</div>}
     <div className="user-table"><div className="user-row user-head"><span>USUARIO</span><span>ROL</span><span>ESTADO</span><span>ÚLTIMO ACCESO</span><span>CUENTA</span></div>{members.map(member=><div className="user-row" key={member.id}><span className="user-name"><i>{`${member.firstName[0]??''}${member.lastName[0]??''}`}</i><span><b>{member.firstName} {member.lastName}</b><small>{member.email}</small></span></span><span><select className="role-pill" value={member.role} disabled={savingId===member.id||member.id===currentUserId} onChange={event=>update(member,{role:event.target.value as ManagedUser['role']})}><option value="musician">Equipo de alabanza</option><option value="coordinator">Coordinador</option><option value="admin">Administrador</option></select></span><span><select className="status-select" value={member.status} disabled={savingId===member.id||member.id===currentUserId} onChange={event=>update(member,{status:event.target.value as ManagedUser['status']})}><option value="active">Activo</option><option value="invited">Invitado</option><option value="suspended">Suspendido</option></select></span><span>{member.lastLoginAt?new Intl.DateTimeFormat('es-CL',{dateStyle:'medium'}).format(new Date(member.lastLoginAt)):'Sin ingreso'}</span><span><button className="recovery-button" type="button" disabled={savingId!==null||member.status==='suspended'} onClick={()=>sendAccountEmail(member)}>{savingId===`recovery:${member.id}`?'Enviando…':member.status==='invited'?'Enviar activación':'Recuperar contraseña'}</button></span></div>)}</div>
+    <section className="musical-profile-editor" aria-labelledby="musical-profile-title">
+      <div><p className="eyebrow">DESIGNACIONES</p><h3 id="musical-profile-title">Perfil musical</h3><p>Define una nomenclatura única y las capacidades que habilitan a cada integrante en el constructor.</p></div>
+      <label><span>Integrante</span><select value={profileId} onChange={event=>setProfileId(event.target.value)}>{members.map(member=><option key={member.id} value={member.id}>{member.firstName} {member.lastName}</option>)}</select></label>
+      {profileMember&&<form key={`${profileMember.id}:${profileMember.musicalCode}:${profileMember.instruments}`} onSubmit={saveMusicalProfile}>
+        <label><span>Nomenclatura musical</span><input name="musicalCode" defaultValue={profileMember.musicalCode??''} maxLength={12} placeholder="Ej. PH"/></label>
+        <fieldset><legend>Capacidades musicales</legend><div className="musical-capability-grid">{MUSICAL_CAPABILITIES.map(capability=><label key={capability.id}><input type="checkbox" name="capability" value={capability.id} defaultChecked={parseMusicalCapabilities(profileMember.instruments).includes(capability.id)}/><span>{capability.name}</span></label>)}</div></fieldset>
+        <button className="primary" type="submit" disabled={savingId===profileMember.id}>{savingId===profileMember.id?'Guardando…':'Guardar perfil musical'}</button>
+      </form>}
+    </section>
     <p className="permission-help">Los visitantes públicos no requieren una cuenta. Los usuarios añadidos aquí obtienen acceso privado al iniciar sesión con el mismo correo.</p>
   </section>;
 }

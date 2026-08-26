@@ -2,8 +2,9 @@ export type PlantillaInstrumentRole = 'piano' | 'drums' | 'bass' | 'electric_gui
 export type SpecialInstrumentRole = 'generic_guitar' | 'mandolin' | 'saxophone' | 'trombone';
 export type InstrumentRole = PlantillaInstrumentRole;
 export type AnyMusicalCapability = PlantillaInstrumentRole | SpecialInstrumentRole | 'vocals';
-export type VoiceRole = `voice_${number}`;
-export type DesignationRole = InstrumentRole | VoiceRole;
+export type VoiceRole = 'voice_1' | 'voice_2' | 'voice_3' | 'voice_4';
+
+export const DEFAULT_VOICE_COUNT = 4;
 
 export interface ActiveMember {
   id: string;
@@ -30,6 +31,12 @@ export const SPECIAL_INSTRUMENT_ROLES: { id: SpecialInstrumentRole; name: string
   { id: 'trombone', name: 'Trombón' },
 ];
 
+export const MUSICAL_CAPABILITIES: { id: AnyMusicalCapability; name: string }[] = [
+  ...INSTRUMENT_ROLES,
+  ...SPECIAL_INSTRUMENT_ROLES,
+  { id: 'vocals', name: 'Voces' },
+];
+
 export interface VoiceRoleItem {
   id: VoiceRole;
   index: number;
@@ -38,7 +45,7 @@ export interface VoiceRoleItem {
 }
 
 export function getVoiceRoles(count: number): VoiceRoleItem[] {
-  const safeCount = Math.max(1, Math.min(12, count));
+  const safeCount = Math.max(1, Math.min(4, count));
   return Array.from({ length: safeCount }, (_, i) => {
     const num = i + 1;
     return {
@@ -69,21 +76,18 @@ export function memberDisplayName(member: { firstName: string; lastName: string;
   return `${member.firstName} ${member.lastName} · ${code}`;
 }
 
-export function memberShortFormat(member: { firstName: string; lastName: string; musicalCode?: string | null }): string {
-  return computeMusicalCode(member.firstName, member.lastName, member.musicalCode);
-}
-
-export function memberFullFormat(member: { firstName: string; lastName: string }): string {
-  return `${member.firstName} ${member.lastName}`;
-}
-
 export function hasCapability(member: ActiveMember, capability: AnyMusicalCapability): boolean {
-  if (!member.instruments) return false;
-  const list = member.instruments.split(',').map(s => s.trim().toLowerCase());
-  if (capability === 'vocals') {
-    return list.includes('vocals') || list.includes('voice') || list.includes('voz') || list.includes('voces');
-  }
-  return list.includes(capability.toLowerCase());
+  return parseMusicalCapabilities(member.instruments).includes(capability);
+}
+
+export function parseMusicalCapabilities(value: string | null | undefined): AnyMusicalCapability[] {
+  if (!value) return [];
+  const known = new Set(MUSICAL_CAPABILITIES.map(capability => capability.id));
+  const normalized = value.split(',').map(item => {
+    const clean = item.trim().toLowerCase();
+    return clean === 'voice' || clean === 'voz' || clean === 'voces' ? 'vocals' : clean;
+  });
+  return [...new Set(normalized.filter((item): item is AnyMusicalCapability => known.has(item as AnyMusicalCapability)))];
 }
 
 export function isMusicalMember(member: ActiveMember): boolean {

@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   CalendarCheck,
   CalendarDays,
+  ClipboardPaste,
+  Copy,
   Download,
   ExternalLink,
   FileText,
@@ -23,10 +25,12 @@ import {
   Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { jsonString, readJsonRecord } from '../../../lib/http-json';
 import { musicalKeyName } from '../../../lib/musical-keys';
 import {
   INSTRUMENT_ROLES,
+  DEFAULT_VOICE_COUNT,
   computeMusicalCode,
   getEligibleMembersForInstrument,
   getEligibleMembersForVoice,
@@ -40,6 +44,17 @@ import {
   downloadDesignationsImage,
   type DesignationProgramItem,
 } from '../../../lib/designations-canvas';
+import { downloadInstrumentalistSeatingImage } from '../../../lib/instrumentalist-seating-canvas';
+import {
+  seatingCountsFromAssignments,
+  seatingLimitsFromMembers,
+  type SeatingAssignment,
+  type SeatingSeatCounts,
+} from '../../../lib/instrumentalist-seating';
+import {
+  InstrumentalistSeatingBuilder,
+  InstrumentalistSeatingPreview,
+} from './instrumentalist-seating';
 import { ConfirmationDialog } from '../../ui/confirmation-dialog';
 import { AppLink } from '../../ui/app-link';
 
@@ -86,6 +101,7 @@ type PlannerPayload = {
   canEdit: boolean;
   event: EventDetail;
   baseAssignments?: Record<string, string>;
+  seatingAssignments?: SeatingAssignment[];
   sections: Section[];
   songs: EventSong[];
   activeMembers?: ActiveMember[];
@@ -96,7 +112,7 @@ type ProgramItem =
   | { type: 'section'; position: number; id: number; value: Section }
   | { type: 'song'; position: number; id: number; value: EventSong };
 
-type PlannerTab = 'program' | 'designations' | 'share';
+type PlannerTab = 'program' | 'designations' | 'seating' | 'share';
 type ShareTemplate = 'himnodia' | 'traditional';
 
 const sectionPresets = [
@@ -120,6 +136,7 @@ export default function EventPlanner({
   canEdit: boolean;
   viewMode?: boolean;
 }) {
+  const router = useRouter();
   const [data, setData] = useState<PlannerPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -128,7 +145,7 @@ export default function EventPlanner({
 
   // Tab state
   const [activeTab, setActiveTab] = useState<PlannerTab>('program');
-  const [shareDoc, setShareDoc] = useState<'repertoire' | 'designations'>('repertoire');
+  const [shareDoc, setShareDoc] = useState<'repertoire' | 'designations' | 'seating'>('repertoire');
   const [shareTemplate, setShareTemplate] = useState<ShareTemplate>('himnodia');
 
   // Program constructor state
@@ -160,9 +177,23 @@ export default function EventPlanner({
       }
     >
   >({});
+  const designationsInitializedRef = useRef(false);
+  const seatingInitializedRef = useRef(false);
+  const [seatingAssignments, setSeatingAssignments] = useState<SeatingAssignment[]>([]);
+  const [seatingSeatCounts, setSeatingSeatCounts] = useState<SeatingSeatCounts>(() => seatingCountsFromAssignments([]));
   const [selectedDesignationSongId, setSelectedDesignationSongId] = useState<number | null>(null);
-  const [customVoicePickerOpen, setCustomVoicePickerOpen] = useState(false);
   const voiceDesignerRef = useRef<HTMLDivElement | null>(null);
+  const [voiceClipboard, setVoiceClipboard] = useState<{
+    sourceSongId: number;
+    sourceTitle: string;
+    voiceCount: number;
+    voices: Record<string, string>;
+  } | null>(null);
+  const [instrumentClipboard, setInstrumentClipboard] = useState<{
+    sourceSongId: number;
+    sourceTitle: string;
+    instruments: Record<string, string>;
+  } | null>(null);
 
   // Share view state
   const [nameMode, setNameMode] = useState<'short' | 'full'>('short');
@@ -172,6 +203,7 @@ export default function EventPlanner({
     if (tab === 'designations') {
       return Object.values(songDesignations).some(d => Object.keys(d.voices).length > 0);
     }
+    if (tab === 'seating') return seatingAssignments.length > 0;
     if (tab === 'share') return data?.event.status === 'published';
     return false;
   };
@@ -186,18 +218,28 @@ export default function EventPlanner({
       const payload = body as PlannerPayload;
       setData(payload);
 
-      // Initialize or preserve designations state across reloads
-      setAssignmentMode(prev => prev || payload.event.assignmentMode || 'fixed');
-      setBaseAssignments(prev => (Object.keys(prev).length > 0 ? prev : (payload.baseAssignments || {})));
+      if (!designationsInitializedRef.current) {
+        setAssignmentMode(payload.event.assignmentMode || 'fixed');
+        setBaseAssignments(payload.baseAssignments || {});
+      }
+      if (!seatingInitializedRef.current) {
+        const loadedSeating = payload.seatingAssignments || [];
+        setSeatingAssignments(loadedSeating);
+        setSeatingSeatCounts(seatingCountsFromAssignments(
+          loadedSeating,
+          seatingLimitsFromMembers(payload.activeMembers || []),
+        ));
+        seatingInitializedRef.current = true;
+      }
 
       setSongDesignations(prev => {
         const next: typeof prev = {};
         for (const song of payload.songs) {
-          if (prev[song.id]) {
+          if (designationsInitializedRef.current && prev[song.id]) {
             next[song.id] = prev[song.id];
           } else {
             next[song.id] = {
-              voiceCount: song.voiceCount ?? 4,
+              voiceCount: song.voiceCount ?? DEFAULT_VOICE_COUNT,
               overrideInstruments: Boolean(song.overrideInstruments),
               voices: song.voices || {},
               instruments: song.instruments || {},
@@ -206,6 +248,7 @@ export default function EventPlanner({
         }
         return next;
       });
+      designationsInitializedRef.current = true;
 
       if (payload.songs.length > 0) {
         setSelectedDesignationSongId(prev => (prev && payload.songs.some(s => s.id === prev) ? prev : payload.songs[0].id));
@@ -320,7 +363,7 @@ export default function EventPlanner({
       const body = await readJsonRecord(response);
       if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos cambiar el estado.');
       if (action === 'publish' && data) {
-        window.location.assign(`/repertorio?date=${eventDateKey(data.event.startsAt)}&published=${eventId}`);
+        router.push(`/repertorio?date=${eventDateKey(data.event.startsAt)}&published=${eventId}`);
         return;
       }
       setNotice(jsonString(body.message) || 'Estado actualizado.');
@@ -455,6 +498,7 @@ export default function EventPlanner({
           voices: desig.voices,
           instruments: desig.instruments,
         })),
+        seatingAssignments,
       };
 
       const response = await fetch(`/api/repertoire/${eventId}/designations`, {
@@ -465,8 +509,7 @@ export default function EventPlanner({
       const body = await readJsonRecord(response);
       if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos guardar los cambios.');
 
-      // Redirigir al Calendario
-      window.location.assign(`/repertorio?date=${eventDateKey(data!.event.startsAt)}&saved=${eventId}`);
+      router.push(`/repertorio?date=${eventDateKey(data!.event.startsAt)}&saved=${eventId}`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No pudimos guardar los cambios.');
       setBusy(false);
@@ -481,19 +524,19 @@ export default function EventPlanner({
   };
 
   const handleUpdateSongVoicesCount = (songId: number, count: number) => {
-    const safeCount = Math.max(1, Math.min(12, count));
-    setSongDesignations(prev => ({
-      ...prev,
-      [songId]: {
-        ...(prev[songId] || { voiceCount: 4, overrideInstruments: false, voices: {}, instruments: {} }),
-        voiceCount: safeCount,
-      },
-    }));
+    const safeCount = Math.max(1, Math.min(4, count));
+    setSongDesignations(prev => {
+      const current = prev[songId] || { voiceCount: DEFAULT_VOICE_COUNT, overrideInstruments: false, voices: {}, instruments: {} };
+      const voices = Object.fromEntries(
+        Object.entries(current.voices).filter(([role]) => Number(role.replace('voice_', '')) <= safeCount),
+      );
+      return { ...prev, [songId]: { ...current, voiceCount: safeCount, voices } };
+    });
   };
 
   const handleUpdateSongVoiceMember = (songId: number, role: VoiceRole, userId: string) => {
     setSongDesignations(prev => {
-      const current = prev[songId] || { voiceCount: 4, overrideInstruments: false, voices: {}, instruments: {} };
+      const current = prev[songId] || { voiceCount: DEFAULT_VOICE_COUNT, overrideInstruments: false, voices: {}, instruments: {} };
       return {
         ...prev,
         [songId]: {
@@ -509,7 +552,7 @@ export default function EventPlanner({
 
   const handleToggleSongInstrumentOverride = (songId: number, enabled: boolean) => {
     setSongDesignations(prev => {
-      const current = prev[songId] || { voiceCount: 4, overrideInstruments: false, voices: {}, instruments: {} };
+      const current = prev[songId] || { voiceCount: DEFAULT_VOICE_COUNT, overrideInstruments: false, voices: {}, instruments: {} };
       return {
         ...prev,
         [songId]: {
@@ -523,7 +566,7 @@ export default function EventPlanner({
 
   const handleUpdateSongInstrumentMember = (songId: number, role: InstrumentRole, userId: string) => {
     setSongDesignations(prev => {
-      const current = prev[songId] || { voiceCount: 4, overrideInstruments: false, voices: {}, instruments: {} };
+      const current = prev[songId] || { voiceCount: DEFAULT_VOICE_COUNT, overrideInstruments: false, voices: {}, instruments: {} };
       return {
         ...prev,
         [songId]: {
@@ -535,6 +578,78 @@ export default function EventPlanner({
         },
       };
     });
+  };
+
+  const handleCopyVoices = (song: EventSong, designation: NonNullable<typeof currentSongDesignation>) => {
+    const assignedVoices = Object.fromEntries(Object.entries(designation.voices).filter(([, userId]) => Boolean(userId)));
+    if (Object.keys(assignedVoices).length === 0) return;
+    setVoiceClipboard({
+      sourceSongId: song.id,
+      sourceTitle: song.title,
+      voiceCount: designation.voiceCount,
+      voices: assignedVoices,
+    });
+    setNotice(`Voces de “${song.title}” copiadas.`);
+  };
+
+  const handlePasteVoices = (songId: number) => {
+    if (!voiceClipboard) return;
+    setSongDesignations(prev => {
+      const current = prev[songId] || {
+        voiceCount: DEFAULT_VOICE_COUNT,
+        overrideInstruments: false,
+        voices: {},
+        instruments: {},
+      };
+      return {
+        ...prev,
+        [songId]: {
+          ...current,
+          voiceCount: Math.max(current.voiceCount, voiceClipboard.voiceCount),
+          voices: { ...current.voices, ...voiceClipboard.voices },
+        },
+      };
+    });
+    setNotice(`Voces copiadas desde “${voiceClipboard.sourceTitle}”.`);
+  };
+
+  const effectiveSongInstruments = (designation: NonNullable<typeof currentSongDesignation>) => ({
+    ...baseAssignments,
+    ...designation.instruments,
+  });
+
+  const handleCopyInstruments = (song: EventSong, designation: NonNullable<typeof currentSongDesignation>) => {
+    const assignedInstruments = Object.fromEntries(
+      Object.entries(effectiveSongInstruments(designation)).filter(([, userId]) => Boolean(userId)),
+    );
+    if (Object.keys(assignedInstruments).length === 0) return;
+    setInstrumentClipboard({
+      sourceSongId: song.id,
+      sourceTitle: song.title,
+      instruments: assignedInstruments,
+    });
+    setNotice(`Músicos de “${song.title}” copiados.`);
+  };
+
+  const handlePasteInstruments = (songId: number) => {
+    if (!instrumentClipboard) return;
+    setSongDesignations(prev => {
+      const current = prev[songId] || {
+        voiceCount: DEFAULT_VOICE_COUNT,
+        overrideInstruments: false,
+        voices: {},
+        instruments: {},
+      };
+      return {
+        ...prev,
+        [songId]: {
+          ...current,
+          overrideInstruments: assignmentMode === 'fixed' ? true : current.overrideInstruments,
+          instruments: { ...effectiveSongInstruments(current), ...instrumentClipboard.instruments },
+        },
+      };
+    });
+    setNotice(`Músicos copiados desde “${instrumentClipboard.sourceTitle}”.`);
   };
 
   if (loading && !data) {
@@ -571,12 +686,26 @@ export default function EventPlanner({
   const selectedSongForDesignation = data.songs.find(s => s.id === selectedDesignationSongId) || data.songs[0];
   const currentSongDesignation = selectedSongForDesignation
     ? songDesignations[selectedSongForDesignation.id] || {
-        voiceCount: selectedSongForDesignation.voiceCount ?? 4,
+        voiceCount: selectedSongForDesignation.voiceCount ?? DEFAULT_VOICE_COUNT,
         overrideInstruments: Boolean(selectedSongForDesignation.overrideInstruments),
         voices: selectedSongForDesignation.voices || {},
         instruments: selectedSongForDesignation.instruments || {},
       }
     : null;
+  const currentHasAssignedVoices = currentSongDesignation
+    ? Object.values(currentSongDesignation.voices).some(Boolean)
+    : false;
+  const canPasteVoices = Boolean(
+    voiceClipboard && selectedSongForDesignation && voiceClipboard.sourceSongId !== selectedSongForDesignation.id,
+  );
+  const currentHasAssignedInstruments = currentSongDesignation
+    ? Object.values(effectiveSongInstruments(currentSongDesignation)).some(Boolean)
+    : false;
+  const canPasteInstruments = Boolean(
+    instrumentClipboard
+      && selectedSongForDesignation
+      && instrumentClipboard.sourceSongId !== selectedSongForDesignation.id,
+  );
 
   // Prepare items for the share sheet
   const designationItems: DesignationProgramItem[] = programItems.map(item => {
@@ -588,6 +717,9 @@ export default function EventPlanner({
       };
     }
     const songDesig = songDesignations[item.value.id];
+    const overrideInstruments = songDesig?.overrideInstruments ?? item.value.overrideInstruments ?? false;
+    const instruments = songDesig?.instruments || item.value.instruments || {};
+    const usesSongInstruments = assignmentMode === 'song' || overrideInstruments;
     return {
       type: 'song',
       id: item.value.id,
@@ -598,10 +730,10 @@ export default function EventPlanner({
         songId: item.value.songId,
         title: item.value.title,
         musicalKey: item.value.musicalKey,
-        voiceCount: songDesig?.voiceCount ?? item.value.voiceCount ?? 4,
-        overrideInstruments: songDesig?.overrideInstruments ?? item.value.overrideInstruments ?? false,
+        voiceCount: songDesig?.voiceCount ?? item.value.voiceCount ?? DEFAULT_VOICE_COUNT,
+        overrideInstruments: usesSongInstruments,
         voices: songDesig?.voices || item.value.voices || {},
-        instruments: songDesig?.instruments || item.value.instruments || {},
+        instruments: usesSongInstruments ? { ...baseAssignments, ...instruments } : {},
       },
     };
   });
@@ -665,11 +797,20 @@ export default function EventPlanner({
           </button>
           <span className="planner-step-line" aria-hidden="true" />
           <button
+            className={`planner-step-btn${activeTab === 'seating' ? ' is-active' : ''}${isStepCompleted('seating') ? ' is-completed' : ''}`}
+            type="button"
+            onClick={() => setActiveTab('seating')}
+          >
+            <span className="planner-step-badge">3</span>
+            <span className="planner-step-title">Distribución</span>
+          </button>
+          <span className="planner-step-line" aria-hidden="true" />
+          <button
             className={`planner-step-btn${activeTab === 'share' ? ' is-active' : ''}${isStepCompleted('share') ? ' is-completed' : ''}`}
             type="button"
             onClick={() => setActiveTab('share')}
           >
-            <span className="planner-step-badge">3</span>
+            <span className="planner-step-badge">4</span>
             <span className="planner-step-title">Vista para compartir</span>
           </button>
         </div>
@@ -1084,7 +1225,7 @@ export default function EventPlanner({
 
                   const song = item.value;
                   const desig = songDesignations[song.id];
-                  const voiceCount = desig?.voiceCount ?? song.voiceCount ?? 4;
+                  const voiceCount = desig?.voiceCount ?? song.voiceCount ?? DEFAULT_VOICE_COUNT;
                   const voiceCodes: string[] = [];
 
                   for (let v = 1; v <= voiceCount; v++) {
@@ -1129,66 +1270,48 @@ export default function EventPlanner({
                 <h3 id="hm-selected-song">{selectedSongForDesignation.title}</h3>
                 <p>Elige cuántas voces se requieren y asigna un integrante del equipo a cada puesto.</p>
 
+                {(currentHasAssignedVoices || canPasteVoices) && (
+                  <div className="hm-copy-actions" aria-label="Copiar o pegar voces">
+                    {currentHasAssignedVoices && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={!canEdit}
+                        onClick={() => handleCopyVoices(selectedSongForDesignation, currentSongDesignation)}
+                      >
+                        <Copy size={14} /> Copiar voces
+                      </button>
+                    )}
+                    {canPasteVoices && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={!canEdit}
+                        title={`Pegar voces desde ${voiceClipboard?.sourceTitle ?? ''}`}
+                        onClick={() => handlePasteVoices(selectedSongForDesignation.id)}
+                      >
+                        <ClipboardPaste size={14} /> Pegar voces
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 <label className="hm-form-label">CANTIDAD DE VOCES</label>
                 <div className="hm-voice-count" role="group" aria-label="Cantidad de voces">
                   {[1, 2, 3, 4].map(num => (
                     <button
                       key={num}
                       type="button"
-                      className={currentSongDesignation.voiceCount === num && !customVoicePickerOpen ? 'is-selected' : ''}
+                      className={currentSongDesignation.voiceCount === num ? 'is-selected' : ''}
                       disabled={!canEdit}
                       onClick={() => {
-                        setCustomVoicePickerOpen(false);
                         handleUpdateSongVoicesCount(selectedSongForDesignation.id, num);
                       }}
                     >
                       {num}
                     </button>
                   ))}
-                  <button
-                    type="button"
-                    className={currentSongDesignation.voiceCount > 4 || customVoicePickerOpen ? 'is-selected' : ''}
-                    disabled={!canEdit}
-                    onClick={() => setCustomVoicePickerOpen(prev => !prev)}
-                  >
-                    {currentSongDesignation.voiceCount > 4 ? `Más (${currentSongDesignation.voiceCount})` : 'Más…'}
-                  </button>
                 </div>
-
-                {(customVoicePickerOpen || currentSongDesignation.voiceCount > 4) && (
-                  <div className="hm-custom-voice-box">
-                    <span className="hm-custom-voice-label">Cantidad personalizada (1 a 12 voces):</span>
-                    <div className="hm-custom-voice-stepper">
-                      <button
-                        type="button"
-                        disabled={!canEdit || currentSongDesignation.voiceCount <= 1}
-                        onClick={() =>
-                          handleUpdateSongVoicesCount(
-                            selectedSongForDesignation.id,
-                            currentSongDesignation.voiceCount - 1,
-                          )
-                        }
-                      >
-                        −
-                      </button>
-                      <span className="hm-custom-voice-val">
-                        {currentSongDesignation.voiceCount} {currentSongDesignation.voiceCount === 1 ? 'voz' : 'voces'}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={!canEdit || currentSongDesignation.voiceCount >= 12}
-                        onClick={() =>
-                          handleUpdateSongVoicesCount(
-                            selectedSongForDesignation.id,
-                            currentSongDesignation.voiceCount + 1,
-                          )
-                        }
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-                )}
 
                 <div className="hm-voice-fields">
                   {getVoiceRoles(currentSongDesignation.voiceCount).map(vr => {
@@ -1251,7 +1374,33 @@ export default function EventPlanner({
                   </p>
 
                   {(currentSongDesignation.overrideInstruments || assignmentMode === 'song') && (
-                    <div className="hm-instrument-fields">
+                    <>
+                      {(currentHasAssignedInstruments || canPasteInstruments) && (
+                        <div className="hm-copy-actions hm-copy-actions-instruments" aria-label="Copiar o pegar músicos">
+                          {currentHasAssignedInstruments && (
+                            <button
+                              type="button"
+                              className="secondary"
+                              disabled={!canEdit}
+                              onClick={() => handleCopyInstruments(selectedSongForDesignation, currentSongDesignation)}
+                            >
+                              <Copy size={14} /> Copiar músicos
+                            </button>
+                          )}
+                          {canPasteInstruments && (
+                            <button
+                              type="button"
+                              className="secondary"
+                              disabled={!canEdit}
+                              title={`Pegar músicos desde ${instrumentClipboard?.sourceTitle ?? ''}`}
+                              onClick={() => handlePasteInstruments(selectedSongForDesignation.id)}
+                            >
+                              <ClipboardPaste size={14} /> Pegar músicos
+                            </button>
+                          )}
+                        </div>
+                      )}
+                      <div className="hm-instrument-fields">
                       {INSTRUMENT_ROLES.map(inst => {
                         const assignedUserId =
                           currentSongDesignation.instruments[inst.id] ?? baseAssignments[inst.id] ?? '';
@@ -1280,7 +1429,8 @@ export default function EventPlanner({
                           </label>
                         );
                       })}
-                    </div>
+                      </div>
+                    </>
                   )}
                 </div>
               </aside>
@@ -1289,12 +1439,23 @@ export default function EventPlanner({
         </section>
       )}
 
-      {/* TAB 3: VISTA PARA COMPARTIR */}
+      {/* TAB 3: DISTRIBUCIÓN DE INSTRUMENTISTAS */}
+      {activeTab === 'seating' && (
+        <InstrumentalistSeatingBuilder
+          members={activeMembersList}
+          assignments={seatingAssignments}
+          seatCounts={seatingSeatCounts}
+          onChange={setSeatingAssignments}
+          onSeatCountsChange={setSeatingSeatCounts}
+        />
+      )}
+
+      {/* TAB 4: VISTA PARA COMPARTIR */}
       {activeTab === 'share' && (
         <section className="hm-share-container" aria-label="Vista para compartir">
           <div className="share-page-header">
             <h1>Vista para compartir</h1>
-            <p>Prepara el repertorio o la designación musical en el formato que necesites.</p>
+            <p>Prepara el repertorio, las designaciones o la distribución en el formato que necesites.</p>
           </div>
 
           <div className="share-toolbar-panel" role="toolbar" aria-label="Configuración de vista para compartir">
@@ -1322,6 +1483,16 @@ export default function EventPlanner({
                   >
                     <Users size={15} />
                     <span>Designación musical</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={shareDoc === 'seating'}
+                    className={shareDoc === 'seating' ? 'is-selected' : ''}
+                    onClick={() => setShareDoc('seating')}
+                  >
+                    <LayoutGrid size={15} />
+                    <span>Distribución</span>
                   </button>
                 </div>
               </div>
@@ -1354,7 +1525,7 @@ export default function EventPlanner({
               </div>
 
               {/* Nivel 3: NOMBRES (Solo para Designaciones) */}
-              {shareDoc === 'designations' && (
+              {(shareDoc === 'designations' || shareDoc === 'seating') ? (
                 <div className="share-control-group">
                   <span className="share-control-label" id="share-names-label">NOMBRES</span>
                   <div className="share-segmented-control" role="radiogroup" aria-labelledby="share-names-label">
@@ -1382,7 +1553,7 @@ export default function EventPlanner({
                     </button>
                   </div>
                 </div>
-              )}
+              ) : <div className="share-control-group is-placeholder" aria-hidden="true" />}
             </div>
 
             {/* Nivel 4: ACCIONES */}
@@ -1396,11 +1567,20 @@ export default function EventPlanner({
                 onClick={() => {
                   if (shareDoc === 'repertoire') {
                     void downloadRepertoireImage(data.event, programItems, shareTemplate);
-                  } else {
+                  } else if (shareDoc === 'designations') {
                     void downloadDesignationsImage(
                       data.event,
                       designationItems,
                       baseAssignments,
+                      membersMap,
+                      nameMode,
+                      shareTemplate,
+                    );
+                  } else {
+                    void downloadInstrumentalistSeatingImage(
+                      data.event,
+                      seatingAssignments,
+                      seatingSeatCounts,
                       membersMap,
                       nameMode,
                       shareTemplate,
@@ -1417,7 +1597,7 @@ export default function EventPlanner({
           <div className="share-preview-stage">
             {shareDoc === 'repertoire' ? (
               <RepertoirePreviewCard event={data.event} items={programItems} template={shareTemplate} />
-            ) : (
+            ) : shareDoc === 'designations' ? (
               <DesignationsPreviewCard
                 event={data.event}
                 items={designationItems}
@@ -1426,12 +1606,23 @@ export default function EventPlanner({
                 nameMode={nameMode}
                 template={shareTemplate}
               />
+            ) : (
+              <InstrumentalistSeatingPreview
+                event={data.event}
+                members={membersMap}
+                assignments={seatingAssignments}
+                seatCounts={seatingSeatCounts}
+                nameMode={nameMode}
+                template={shareTemplate}
+              />
             )}
           </div>
           <p className="repertoire-share-help" style={{ margin: '18px auto 0' }}>
             {shareDoc === 'repertoire'
               ? 'Esta presentación es la versión de lectura del orden del culto para lectura, impresión o descarga.'
-              : 'Esta presentación corresponde a la planilla de designación musical para los músicos e instrumentistas del servicio.'}
+              : shareDoc === 'designations'
+                ? 'Esta presentación corresponde a la planilla de designación musical para los músicos e instrumentistas del servicio.'
+                : 'Esta presentación muestra la ubicación de los instrumentistas convocados para el servicio.'}
           </p>
         </section>
       )}

@@ -34,7 +34,7 @@ export function ensureCatalogSchema() {
 async function initialize() {
   const db = env.DB;
   await db.batch([
-    db.prepare(`CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY NOT NULL, auth_subject TEXT, email TEXT NOT NULL, first_name TEXT NOT NULL, last_name TEXT NOT NULL, age INTEGER, status TEXT DEFAULT 'invited' NOT NULL, role TEXT DEFAULT 'musician' NOT NULL, created_at INTEGER NOT NULL, last_login_at INTEGER)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY NOT NULL, auth_subject TEXT, email TEXT NOT NULL, first_name TEXT NOT NULL, last_name TEXT NOT NULL, age INTEGER, musical_code TEXT, instruments TEXT, status TEXT DEFAULT 'invited' NOT NULL, role TEXT DEFAULT 'musician' NOT NULL, created_at INTEGER NOT NULL, last_login_at INTEGER)`),
     db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users (email)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS songs (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, original_title TEXT, year_written INTEGER, year_label TEXT, author TEXT NOT NULL, translator TEXT, category TEXT NOT NULL, theme TEXT, history TEXT, director_notes TEXT, requires_attention INTEGER DEFAULT 0 NOT NULL, instrumentation TEXT, scripture TEXT, musical_key TEXT, time_signature TEXT, bpm INTEGER, lyrics TEXT NOT NULL, youtube_url TEXT, published INTEGER DEFAULT 0 NOT NULL, created_by TEXT REFERENCES users(id), created_at INTEGER NOT NULL, updated_by TEXT REFERENCES users(id), updated_at INTEGER, archived_by TEXT REFERENCES users(id), archived_at INTEGER, archive_reason TEXT, deleted_by TEXT REFERENCES users(id), deleted_at INTEGER)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_songs_published_created_at ON songs (published, created_at)`),
@@ -51,7 +51,7 @@ async function initialize() {
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_song_research_sources_song_id ON song_research_sources (song_id)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, actor_id TEXT REFERENCES users(id), action TEXT NOT NULL, entity_type TEXT NOT NULL, entity_id TEXT, details TEXT, created_at INTEGER NOT NULL)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_audit_log_entity ON audit_log (entity_type, entity_id)`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS ministry_events (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, starts_at INTEGER NOT NULL, ends_at INTEGER, all_day INTEGER DEFAULT 0 NOT NULL, location TEXT, status TEXT DEFAULT 'draft' NOT NULL, notes TEXT, invite_all INTEGER DEFAULT 0 NOT NULL, created_by TEXT NOT NULL REFERENCES users(id), created_at INTEGER NOT NULL, updated_by TEXT REFERENCES users(id), updated_at INTEGER, published_by TEXT REFERENCES users(id), published_at INTEGER)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS ministry_events (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, starts_at INTEGER NOT NULL, ends_at INTEGER, all_day INTEGER DEFAULT 0 NOT NULL, location TEXT, status TEXT DEFAULT 'draft' NOT NULL, assignment_mode TEXT DEFAULT 'fixed' NOT NULL CHECK (assignment_mode IN ('fixed','song')), notes TEXT, invite_all INTEGER DEFAULT 0 NOT NULL, created_by TEXT NOT NULL REFERENCES users(id), created_at INTEGER NOT NULL, updated_by TEXT REFERENCES users(id), updated_at INTEGER, published_by TEXT REFERENCES users(id), published_at INTEGER)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_ministry_events_starts_at ON ministry_events (starts_at)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_ministry_events_status_starts_at ON ministry_events (status, starts_at)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS event_sections (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, event_id INTEGER NOT NULL REFERENCES ministry_events(id) ON DELETE CASCADE, kind TEXT DEFAULT 'custom' NOT NULL, title TEXT NOT NULL, starts_at INTEGER, position INTEGER DEFAULT 0 NOT NULL)`),
@@ -62,11 +62,11 @@ async function initialize() {
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_event_songs_song_id ON event_songs (song_id)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS event_assignments (event_id INTEGER NOT NULL REFERENCES ministry_events(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT, role TEXT NOT NULL, notes TEXT, position INTEGER DEFAULT 0 NOT NULL, PRIMARY KEY (event_id, user_id, role))`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_event_assignments_user_id ON event_assignments (user_id)`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS event_song_assignments (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, event_song_id INTEGER NOT NULL REFERENCES event_songs(id) ON DELETE CASCADE, role TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT, position INTEGER DEFAULT 0 NOT NULL)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS event_song_assignments (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, event_song_id INTEGER NOT NULL REFERENCES event_songs(id) ON DELETE CASCADE, role TEXT NOT NULL CHECK (role IN ('piano','drums','bass','electric_guitar','acoustic_guitar','voice_1','voice_2','voice_3','voice_4')), user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT, position INTEGER DEFAULT 0 NOT NULL)`),
     db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_event_song_assignments_slot ON event_song_assignments (event_song_id, role)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_event_song_assignments_song ON event_song_assignments (event_song_id)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_event_song_assignments_user ON event_song_assignments (user_id)`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS event_song_settings (event_song_id INTEGER PRIMARY KEY NOT NULL REFERENCES event_songs(id) ON DELETE CASCADE, voice_count INTEGER DEFAULT 4 NOT NULL, override_instruments INTEGER DEFAULT 0 NOT NULL)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS event_song_settings (event_song_id INTEGER PRIMARY KEY NOT NULL REFERENCES event_songs(id) ON DELETE CASCADE, voice_count INTEGER DEFAULT 1 NOT NULL CHECK (voice_count BETWEEN 1 AND 4), override_instruments INTEGER DEFAULT 0 NOT NULL CHECK (override_instruments IN (0, 1)))`),
     db.prepare(`CREATE TABLE IF NOT EXISTS rehearsal_targets (rehearsal_id INTEGER NOT NULL REFERENCES ministry_events(id) ON DELETE CASCADE, target_event_id INTEGER NOT NULL REFERENCES ministry_events(id) ON DELETE CASCADE, PRIMARY KEY (rehearsal_id, target_event_id))`),
     db.prepare(`CREATE TABLE IF NOT EXISTS rehearsal_studies (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, rehearsal_id INTEGER NOT NULL REFERENCES ministry_events(id) ON DELETE CASCADE, title TEXT NOT NULL, summary TEXT, transcript TEXT, form_url TEXT, created_at INTEGER NOT NULL, updated_at INTEGER)`),
     db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_rehearsal_studies_rehearsal ON rehearsal_studies (rehearsal_id)`),
@@ -85,6 +85,10 @@ async function initialize() {
     await db.prepare('ALTER TABLE users ADD COLUMN instruments TEXT').run();
   }
   await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_auth_subject ON users (auth_subject)').run();
+  const duplicateMusicalCode = await db.prepare("SELECT lower(trim(musical_code)) AS normalized_code FROM users WHERE trim(coalesce(musical_code, '')) <> '' GROUP BY lower(trim(musical_code)) HAVING count(*) > 1 LIMIT 1").first();
+  if (!duplicateMusicalCode) {
+    await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_musical_code ON users (lower(trim(musical_code)))').run();
+  }
   const eventColumns = await db.prepare('PRAGMA table_info(ministry_events)').all<{ name: string }>();
   if (!eventColumns.results.some(column => column.name === 'assignment_mode')) {
     await db.prepare("ALTER TABLE ministry_events ADD COLUMN assignment_mode TEXT DEFAULT 'fixed' NOT NULL").run();

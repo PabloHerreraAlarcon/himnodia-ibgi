@@ -1,172 +1,123 @@
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
+import type { BatchItem } from 'drizzle-orm/batch';
 import { type NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../../../db';
-import { ensureCatalogSchema } from '../../../../../db/ensure-schema';
-import { auditLog, eventAssignments, eventSongAssignments, eventSongSettings, eventSongs, ministryEvents } from '../../../../../db/schema';
+import { auditLog, eventAssignments, eventSongAssignments, eventSongSettings, eventSongs, ministryEvents, users } from '../../../../../db/schema';
+import {
+  DESIGNATION_INSTRUMENT_ROLES,
+  validateBaseAssignments,
+  validateSongDesignations,
+} from '../../../../../lib/designations-validation';
+import { type ActiveMember } from '../../../../../lib/musical-members';
+import {
+  SEATING_EVENT_ROLES,
+  validateSeatingAssignments,
+} from '../../../../../lib/instrumentalist-seating';
 import { sameOrigin } from '../../../../auth/server';
 import { getAccessContext } from '../../../../permissions';
 
 export const dynamic = 'force-dynamic';
 
-interface BaseAssignmentInput {
-  role: 'piano' | 'drums' | 'bass' | 'electric_guitar' | 'acoustic_guitar';
-  userId: string;
-}
-
-interface SongDesignationInput {
-  eventSongId: number;
-  voiceCount: number;
-  overrideInstruments: boolean;
-  voices?: Record<string, string>; // e.g. { voice_1: "user_id", voice_2: "user_id" }
-  instruments?: Record<string, string>; // e.g. { piano: "user_id", ... }
-}
-
 export async function PUT(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if (!sameOrigin(request)) return NextResponse.json({ error: 'Origen no permitido.' }, { status: 403 });
   const id = parseId((await context.params).id);
   if (!id) return NextResponse.json({ error: 'Actividad no válida.' }, { status: 404 });
-  await ensureCatalogSchema();
-
   const access = await getAccessContext({ request });
   if (!access.user) return NextResponse.json({ error: 'Debes iniciar sesión.' }, { status: 401 });
   if (!access.canEdit || !access.member) return NextResponse.json({ error: 'Tu rol no permite editar designaciones.' }, { status: 403 });
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'No pudimos leer los datos de la designación.' }, { status: 400 });
+  const body = await safeJson(request);
+  if (!body) return NextResponse.json({ error: 'Formato de datos no válido.' }, { status: 422 });
+  if (body.assignmentMode !== 'fixed' && body.assignmentMode !== 'song') {
+    return NextResponse.json({ error: 'El modo de asignación no es válido.' }, { status: 422 });
+  }
+  if (!Array.isArray(body.baseAssignments) || !Array.isArray(body.songDesignations)) {
+    return NextResponse.json({ error: 'La designación está incompleta.' }, { status: 422 });
   }
 
-  if (!isRecord(body)) {
-    return NextResponse.json({ error: 'Formato de datos no válido.' }, { status: 422 });
-  }
-
-  const assignmentMode = body.assignmentMode === 'song' ? 'song' : 'fixed';
-  const baseAssignments = Array.isArray(body.baseAssignments) ? (body.baseAssignments as BaseAssignmentInput[]) : [];
-  const songDesignations = Array.isArray(body.songDesignations) ? (body.songDesignations as SongDesignationInput[]) : [];
-
+  const assignmentMode = body.assignmentMode;
   const db = getDb();
-  const event = await db.select().from(ministryEvents).where(eq(ministryEvents.id, id)).get();
+  const [event, currentEventSongs, activeUserRows] = await Promise.all([
+    db.select().from(ministryEvents).where(eq(ministryEvents.id, id)).get(),
+    db.select({ id: eventSongs.id }).from(eventSongs).where(eq(eventSongs.eventId, id)).all(),
+    db.select({
+      id: users.id,
+      firstName: users.firstName,
+      lastName: users.lastName,
+      musicalCode: users.musicalCode,
+      instruments: users.instruments,
+      role: users.role,
+      status: users.status,
+    }).from(users).where(eq(users.status, 'active')).all(),
+  ]);
   if (!event) return NextResponse.json({ error: 'La actividad no existe.' }, { status: 404 });
 
-  // Verify event songs belong to this event
-  const currentEventSongs = await db.select({ id: eventSongs.id }).from(eventSongs).where(eq(eventSongs.eventId, id)).all();
-  const validEventSongIds = new Set(currentEventSongs.map(s => s.id));
+  const activeMembers = new Map(activeUserRows.map(member => [member.id, member as ActiveMember]));
+  const baseResult = validateBaseAssignments(body.baseAssignments, activeMembers);
+  if ('error' in baseResult) return NextResponse.json({ error: baseResult.error }, { status: 422 });
+
+  const validEventSongIds = new Set(currentEventSongs.map(song => song.id));
+  const songResult = validateSongDesignations(body.songDesignations, validEventSongIds, activeMembers, assignmentMode);
+  if ('error' in songResult) return NextResponse.json({ error: songResult.error }, { status: 422 });
+  const seatingResult = Array.isArray(body.seatingAssignments)
+    ? validateSeatingAssignments(body.seatingAssignments, activeMembers)
+    : null;
+  if (seatingResult && 'error' in seatingResult) {
+    return NextResponse.json({ error: seatingResult.error }, { status: 422 });
+  }
 
   const now = new Date();
+  const currentSongIds = [...validEventSongIds];
+  const operations: BatchItem<'sqlite'>[] = [
+    db.update(ministryEvents).set({ assignmentMode, updatedAt: now, updatedBy: access.member.id }).where(eq(ministryEvents.id, id)),
+    db.delete(eventAssignments).where(and(eq(eventAssignments.eventId, id), inArray(eventAssignments.role, DESIGNATION_INSTRUMENT_ROLES))),
+  ];
 
-  // 1. Update event assignment mode
-  await db.update(ministryEvents)
-    .set({
-      assignmentMode,
-      updatedAt: now,
-      updatedBy: access.member.id,
-    })
-    .where(eq(ministryEvents.id, id))
-    .run();
+  if (baseResult.assignments.length > 0) {
+    operations.push(db.insert(eventAssignments).values(
+      baseResult.assignments.map(assignment => ({ eventId: id, ...assignment })),
+    ));
+  }
 
-  // 2. Update base assignments in event_assignments
-  await db.delete(eventAssignments).where(eq(eventAssignments.eventId, id)).run();
-
-  const validRoles = new Set(['piano', 'drums', 'bass', 'electric_guitar', 'acoustic_guitar', 'vocals', 'brass', 'mandolin', 'other']);
-  const baseInserts = baseAssignments
-    .filter(a => a && typeof a.userId === 'string' && a.userId.trim() && validRoles.has(a.role))
-    .map((a, index) => ({
-      eventId: id,
-      userId: a.userId.trim(),
-      role: a.role as 'piano' | 'drums' | 'bass' | 'electric_guitar' | 'acoustic_guitar',
-      position: index,
-    }));
-
-  if (baseInserts.length > 0) {
-    for (const insert of baseInserts) {
-      await db.insert(eventAssignments).values(insert).onConflictDoUpdate({
-        target: [eventAssignments.eventId, eventAssignments.userId, eventAssignments.role],
-        set: { position: insert.position },
-      }).run();
+  if (seatingResult && 'assignments' in seatingResult) {
+    operations.push(
+      db.delete(eventAssignments).where(and(eq(eventAssignments.eventId, id), inArray(eventAssignments.role, SEATING_EVENT_ROLES))),
+    );
+    if (seatingResult.assignments.length > 0) {
+      operations.push(db.insert(eventAssignments).values(
+        seatingResult.assignments.map(assignment => ({ eventId: id, ...assignment })),
+      ));
     }
   }
 
-  // 3. Update song-level settings and assignments
-  const currentSongIds = Array.from(validEventSongIds);
   if (currentSongIds.length > 0) {
-    await db.delete(eventSongAssignments).where(inArray(eventSongAssignments.eventSongId, currentSongIds)).run();
+    operations.push(db.delete(eventSongAssignments).where(inArray(eventSongAssignments.eventSongId, currentSongIds)));
+    operations.push(db.delete(eventSongSettings).where(inArray(eventSongSettings.eventSongId, currentSongIds)));
   }
 
-  const isVoiceRole = (role: string) => /^voice_([1-9]|1[0-2])$/.test(role);
-  const validInstrumentRoles = new Set(['piano', 'drums', 'bass', 'electric_guitar', 'acoustic_guitar']);
-
-  for (const designation of songDesignations) {
-    if (!validEventSongIds.has(designation.eventSongId)) continue;
-
-    const voiceCount = Math.min(12, Math.max(1, Number(designation.voiceCount) || 4));
-    const overrideInstruments = Boolean(designation.overrideInstruments);
-
-    await db.insert(eventSongSettings).values({
+  const settingsToInsert: (typeof eventSongSettings.$inferInsert)[] = [];
+  const assignmentsToInsert: (typeof eventSongAssignments.$inferInsert)[] = [];
+  for (const designation of songResult.designations) {
+    settingsToInsert.push({
       eventSongId: designation.eventSongId,
-      voiceCount,
-      overrideInstruments,
-    }).onConflictDoUpdate({
-      target: [eventSongSettings.eventSongId],
-      set: {
-        voiceCount,
-        overrideInstruments,
-      },
-    }).run();
-
-    // Insert voice assignments (with duplicate prevention in the same song)
-    if (designation.voices && typeof designation.voices === 'object') {
-      let voicePos = 0;
-      const seenUserIdsInSong = new Set<string>();
-
-      const sortedVoiceEntries = Object.entries(designation.voices)
-        .filter(([role]) => isVoiceRole(role))
-        .sort(([a], [b]) => Number(a.replace('voice_', '')) - Number(b.replace('voice_', '')));
-
-      for (const [role, userId] of sortedVoiceEntries) {
-        if (typeof userId === 'string' && userId.trim()) {
-          const cleanUid = userId.trim();
-          const roleIndex = Number(role.replace('voice_', ''));
-          if (roleIndex <= voiceCount && !seenUserIdsInSong.has(cleanUid)) {
-            seenUserIdsInSong.add(cleanUid);
-            await db.insert(eventSongAssignments).values({
-              eventSongId: designation.eventSongId,
-              role,
-              userId: cleanUid,
-              position: voicePos++,
-            }).onConflictDoUpdate({
-              target: [eventSongAssignments.eventSongId, eventSongAssignments.role],
-              set: { userId: cleanUid, position: voicePos },
-            }).run();
-          }
-        }
-      }
+      voiceCount: designation.voiceCount,
+      overrideInstruments: designation.overrideInstruments,
+    });
+    for (const voice of designation.voices) {
+      assignmentsToInsert.push({ eventSongId: designation.eventSongId, ...voice });
     }
-
-    // Insert instrument exception assignments if overrideInstruments is enabled or mode is per-song
-    if (overrideInstruments || assignmentMode === 'song') {
-      if (designation.instruments && typeof designation.instruments === 'object') {
-        let instPos = 0;
-        for (const [role, userId] of Object.entries(designation.instruments)) {
-          if (validInstrumentRoles.has(role) && typeof userId === 'string' && userId.trim()) {
-            await db.insert(eventSongAssignments).values({
-              eventSongId: designation.eventSongId,
-              role: role as 'piano' | 'drums' | 'bass' | 'electric_guitar' | 'acoustic_guitar',
-              userId: userId.trim(),
-              position: instPos++,
-            }).onConflictDoUpdate({
-              target: [eventSongAssignments.eventSongId, eventSongAssignments.role],
-              set: { userId: userId.trim(), position: instPos },
-            }).run();
-          }
-        }
-      }
+    for (const instrument of designation.instruments) {
+      assignmentsToInsert.push({ eventSongId: designation.eventSongId, ...instrument });
     }
   }
+  for (const chunk of chunkValues(settingsToInsert, 25)) {
+    operations.push(db.insert(eventSongSettings).values(chunk));
+  }
+  for (const chunk of chunkValues(assignmentsToInsert, 20)) {
+    operations.push(db.insert(eventSongAssignments).values(chunk));
+  }
 
-  // Audit log
-  await db.insert(auditLog).values({
+  operations.push(db.insert(auditLog).values({
     actorId: access.member.id,
     action: 'ministry_event.designations_updated',
     entityType: 'ministry_event',
@@ -174,14 +125,30 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
     details: JSON.stringify({
       title: event.title,
       assignmentMode,
-      baseAssignmentsCount: baseInserts.length,
-      songDesignationsCount: songDesignations.length,
+      baseAssignmentsCount: baseResult.assignments.length,
+      songDesignationsCount: songResult.designations.length,
+      seatingAssignmentsCount: seatingResult && 'assignments' in seatingResult ? seatingResult.assignments.length : undefined,
     }),
     createdAt: now,
-  }).run();
+  }));
 
+  await db.batch(operations as [typeof operations[number], ...typeof operations[number][]]);
   return NextResponse.json({ message: 'Designación guardada correctamente.' });
+}
+
+async function safeJson(request: Request): Promise<Record<string, unknown> | null> {
+  try {
+    const body: unknown = await request.json();
+    return isRecord(body) ? body : null;
+  } catch {
+    return null;
+  }
 }
 
 function parseId(value: string) { const id = Number(value); return Number.isInteger(id) && id > 0 ? id : null; }
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null && !Array.isArray(value); }
+function chunkValues<T>(values: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let index = 0; index < values.length; index += size) chunks.push(values.slice(index, index + size));
+  return chunks;
+}

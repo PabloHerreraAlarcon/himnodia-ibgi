@@ -3,7 +3,9 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../../db';
 import { ensureCatalogSchema } from '../../../../db/ensure-schema';
 import { auditLog, eventAssignments, eventSections, eventSongAssignments, eventSongSettings, eventSongs, ministryEvents, songs, users } from '../../../../db/schema';
-import { isMusicalMember, type ActiveMember } from '../../../../lib/musical-members';
+import { DEFAULT_VOICE_COUNT, isMusicalMember, type ActiveMember } from '../../../../lib/musical-members';
+import { seatingGroupFromRole } from '../../../../lib/instrumentalist-seating';
+import { DESIGNATION_INSTRUMENT_ROLES } from '../../../../lib/designations-validation';
 import { sameOrigin } from '../../../auth/server';
 import { getAccessContext } from '../../../permissions';
 
@@ -99,8 +101,13 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   }
 
   const baseAssignments: Record<string, string> = {};
+  const seatingAssignments: { userId: string; group: NonNullable<ReturnType<typeof seatingGroupFromRole>>; position: number }[] = [];
   for (const assignment of baseAssignmentRows) {
-    baseAssignments[assignment.role] = assignment.userId;
+    if (DESIGNATION_INSTRUMENT_ROLES.includes(assignment.role as typeof DESIGNATION_INSTRUMENT_ROLES[number])) {
+      baseAssignments[assignment.role] = assignment.userId;
+    }
+    const group = seatingGroupFromRole(assignment.role);
+    if (group) seatingAssignments.push({ userId: assignment.userId, group, position: assignment.position });
   }
 
   const lastEventBySong = new Map<number, { kind:'service'|'conference'; startsAt:Date }>();
@@ -125,6 +132,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       inviteAll: event.inviteAll,
     },
     baseAssignments,
+    seatingAssignments,
     sections: sectionRows.map(section => ({ id: section.id, kind: section.kind, title: section.title, startsAt: section.startsAt?.toISOString() ?? null, position: section.position })),
     songs: songRows.map(song => {
       const assignment = songAssignmentsBySong.get(song.id);
@@ -139,7 +147,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         musicalKey: song.musicalKey ?? '',
         notes: song.notes ?? '',
         position: song.position,
-        voiceCount: settings?.voiceCount ?? 4,
+        voiceCount: settings?.voiceCount ?? DEFAULT_VOICE_COUNT,
         overrideInstruments: settings?.overrideInstruments ?? false,
         voices: assignment?.voices ?? {},
         instruments: assignment?.instruments ?? {},

@@ -71,6 +71,20 @@
       "when": 1787582795974,
       "tag": "0009_gigantic_chameleon",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1787669343223,
+      "tag": "0010_redundant_the_leader",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1787670474567,
+      "tag": "0011_thick_shaman",
+      "breakpoints": true
     }
   ]
 }
