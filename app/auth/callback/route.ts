@@ -4,7 +4,7 @@ import { createSupabaseRouteClient, safeReturnPath } from '../server';
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get('code');
-  const tokenHash = request.nextUrl.searchParams.get('token_hash');
+  const tokenHash = request.nextUrl.searchParams.get('token_hash') ?? request.nextUrl.searchParams.get('token');
   const tokenType = request.nextUrl.searchParams.get('type');
   const next = safeReturnPath(request.nextUrl.searchParams.get('next'));
   const response = NextResponse.redirect(new URL(next, request.url), 303);
