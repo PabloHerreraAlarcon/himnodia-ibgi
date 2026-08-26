@@ -15,6 +15,7 @@ import {
 } from '../../../../../lib/instrumentalist-seating';
 import { sameOrigin } from '../../../../auth/server';
 import { getAccessContext } from '../../../../permissions';
+import { designationRevision } from '../../../../../lib/designation-revision';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,9 +38,10 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
 
   const assignmentMode = body.assignmentMode;
   const db = getDb();
-  const [event, currentEventSongs, activeUserRows] = await Promise.all([
+  const [event, currentEventSongs, currentEventAssignments, activeUserRows] = await Promise.all([
     db.select().from(ministryEvents).where(eq(ministryEvents.id, id)).get(),
     db.select({ id: eventSongs.id }).from(eventSongs).where(eq(eventSongs.eventId, id)).all(),
+    db.select().from(eventAssignments).where(eq(eventAssignments.eventId, id)).all(),
     db.select({
       id: users.id,
       firstName: users.firstName,
@@ -51,6 +53,23 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
     }).from(users).where(eq(users.status, 'active')).all(),
   ]);
   if (!event) return NextResponse.json({ error: 'La actividad no existe.' }, { status: 404 });
+
+  const currentSongIds = currentEventSongs.map(song => song.id);
+  const [currentSongAssignments, currentSongSettings] = currentSongIds.length > 0
+    ? await Promise.all([
+      db.select().from(eventSongAssignments).where(inArray(eventSongAssignments.eventSongId, currentSongIds)).all(),
+      db.select().from(eventSongSettings).where(inArray(eventSongSettings.eventSongId, currentSongIds)).all(),
+    ])
+    : [[], []];
+  const currentRevision = designationRevision({
+    assignmentMode: event.assignmentMode || 'fixed',
+    eventAssignments: currentEventAssignments,
+    songAssignments: currentSongAssignments,
+    songSettings: currentSongSettings,
+  });
+  if (body.designationRevision !== currentRevision) {
+    return NextResponse.json({ error: 'Las designaciones cambiaron desde que abriste esta página. Recarga para conservar la versión más reciente.' }, { status: 409 });
+  }
 
   const activeMembers = new Map(activeUserRows.map(member => [member.id, member as ActiveMember]));
   const baseResult = validateBaseAssignments(body.baseAssignments, activeMembers);
@@ -67,7 +86,6 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
   }
 
   const now = new Date();
-  const currentSongIds = [...validEventSongIds];
   const operations: BatchItem<'sqlite'>[] = [
     db.update(ministryEvents).set({ assignmentMode, updatedAt: now, updatedBy: access.member.id }).where(eq(ministryEvents.id, id)),
     db.delete(eventAssignments).where(and(eq(eventAssignments.eventId, id), inArray(eventAssignments.role, DESIGNATION_INSTRUMENT_ROLES))),

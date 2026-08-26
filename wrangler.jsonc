@@ -28,6 +28,18 @@
     }
   ],
 
+  // Protección de operaciones mutables costosas por integrante autenticado.
+  "ratelimits": [
+    {
+      "name": "MUTATION_RATE_LIMITER",
+      "namespace_id": "26082601",
+      "simple": {
+        "limit": 20,
+        "period": 60
+      }
+    }
+  ],
+
   // Variables de entorno runtime del Worker (vacío por ahora)
   // NEXT_PUBLIC_* se inyectan en el bundle del cliente durante vinext build,
   // no como vars del Worker. Se configurarán en .env.production local.

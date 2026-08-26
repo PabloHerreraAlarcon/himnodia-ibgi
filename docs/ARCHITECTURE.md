@@ -1,6 +1,6 @@
 # Himnodia IBGI — Arquitectura
 
-Última revisión técnica: 2026-08-22
+Última revisión técnica: 2026-08-26
 
 ## Principio
 
@@ -19,7 +19,7 @@ Este documento describe la arquitectura técnica real de la aplicación, comprob
                                │
 ┌──────────────────────────────▼──────────────────────────────┐
 │                    Runtime & Bundler                        │
-│   Vinext (v1.0.0-beta.3) + Vite 8                           │
+│   Vinext (v1.0.0-beta.8) + Vite 8                           │
 │   Cloudflare Workers Environment                            │
 └──────────────┬──────────────────────────────┬───────────────┘
                │                              │
@@ -38,7 +38,7 @@ Este documento describe la arquitectura técnica real de la aplicación, comprob
 - `app/`: Aplicación frontend, Server Components, Client Components, endpoints de API (`app/api/`) y rutas de autenticación (`app/auth/`).
 - `db/`: Conexión de Drizzle con Cloudflare D1 (`db/index.ts`), definición de esquemas (`db/schema.ts`) e inicialización/migración de esquemas en tiempo de ejecución (`db/ensure-schema.ts`).
 - `drizzle/`: Migraciones SQL generadas por Drizzle Kit.
-- `lib/`: Lógica de negocio reutilizable, serialización del catálogo (`lib/catalog.ts`), mapeo de tonalidades musicales (`lib/musical-keys.ts`), semillas y backfills.
+- `lib/`: Lógica de negocio reutilizable, validación de designaciones, revisión de concurrencia, exportación de imágenes, serialización del catálogo y mapeo de tonalidades musicales.
 - `public/`: Recursos estáticos e identidad gráfica (`/brand/ibgi.svg`, `/brand/sgv.svg`).
 - `.openai/hosting.json`: Configuración de bindings para D1 (`DB`) y R2 (`FILES`).
 
@@ -49,8 +49,15 @@ Este documento describe la arquitectura técnica real de la aplicación, comprob
 - **Proveedor**: **Cloudflare D1**, base de datos SQL basada en SQLite gestionada por Cloudflare.
 - **Capa ORM**: **Drizzle ORM** configurado con dialecto `sqlite` (`drizzle.config.ts`) e instanciado en tiempo de ejecución mediante `drizzle(env.DB, { schema })`.
 - **Mantenimiento de esquema**:
-  - `ensureCatalogSchema()` (`db/ensure-schema.ts`) comprueba y crea o ajusta parte del esquema requerido en tiempo de ejecución al iniciar las operaciones de base de datos.
+  - `ensureCatalogSchema()` (`db/ensure-schema.ts`) usa el historial de migraciones como ruta rápida. Solo conserva inicialización compatible para bases locales antiguas o mantenimiento autorizado.
   - La base de datos cuenta con claves foráneas con eliminación en cascada (`ON DELETE CASCADE`) para tablas intermedias y recursos, así como soporte para borrado lógico (*soft delete*) en canciones.
+
+## Planificación y exportación
+
+- El editor de actividades permanece en `app/repertorio/[id]/event-planner.tsx`.
+- La renderización descargable de repertorios está aislada en `lib/repertoire-canvas.ts`; la vista React y el lienzo descargable comparten datos, pero no mezclan sus responsabilidades.
+- `lib/designation-revision.ts` genera una revisión estable de las designaciones. Cada guardado debe presentar la revisión cargada; una edición concurrente se rechaza antes de modificar datos.
+- El reemplazo de designaciones se ejecuta en un lote atómico de D1, por lo que una operación fallida no deja una asignación parcialmente guardada.
 
 ---
 
@@ -81,7 +88,7 @@ Himnodia IBGI utiliza una arquitectura dual de recursos:
 
 ## Límites arquitectónicos conocidos
 
-- **Mantenimiento de esquema en runtime**: `ensureCatalogSchema()` ejecuta comprobaciones y ajustes de DDL en tiempo de ejecución; está pendiente evaluar si debe migrarse completamente a un flujo formal de migraciones de despliegue.
+- **Mantenimiento compatible**: aún existe una ruta de inicialización para bases antiguas sin historial, pero producción usa migraciones formales y evita DDL durante tráfico normal.
 - **Pipeline de calidad**: GitHub Actions ejecuta instalación reproducible, lint, TypeScript y build en cada pull request y push a `main`. El despliegue automatizado continúa siendo una decisión separada.
 - **Separación de servicios**: La identidad (Supabase), los datos estructurados (Cloudflare D1) y los archivos binarios (Cloudflare R2 / Google Drive) utilizan servicios independientes que requieren coordinación a nivel de aplicación.
 

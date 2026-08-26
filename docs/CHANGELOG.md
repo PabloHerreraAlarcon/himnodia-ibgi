@@ -1,5 +1,20 @@
 # Himnodia IBGI — Registro de cambios
 
+## 2026-08-26
+
+### Estabilización operacional y seguridad
+
+- Se respaldó y sincronizó de forma aditiva el estado operativo local con D1 de producción, preservando el administrador remoto y verificando cero claves foráneas huérfanas.
+- La base productiva quedó verificada con 181 alabanzas, 27 integrantes y 4 actividades, incluidas sus secciones y designaciones.
+- Los scripts que trabajan con D1 local ahora rechazan selecciones ambiguas y permiten indicar `--database` explícitamente.
+- Se añadió una prueba automatizada para impedir que una utilidad opere accidentalmente sobre una base SQLite equivocada.
+- Se incorporó limitación de tasa por integrante para creación y edición de alabanzas e importaciones administrativas.
+- El arranque productivo evita reconstruir el schema cuando la migración vigente ya está registrada.
+- El guardado de designaciones ahora detecta ediciones concurrentes y rechaza una pestaña desactualizada antes de que sobrescriba músicos, voces o distribución de instrumentistas.
+- Se añadió una prueba de regresión para comprobar que la revisión es estable y cambia ante una modificación real.
+- La generación de imágenes del repertorio se separó del editor principal en un módulo independiente, reduciendo el tamaño y las responsabilidades del componente sin cambiar el diseño visible.
+- Se documentaron con precisión las operaciones que conservan designaciones y las dos acciones deliberadamente destructivas: retirar una alabanza o eliminar la actividad completa.
+
 ## 2026-08-23
 
 ### Investigación himnológica verificable

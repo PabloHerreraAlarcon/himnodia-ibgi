@@ -10,7 +10,7 @@
     "build": "vinext build",
     "start": "vinext start",
     "lint": "eslint app lib db",
-    "test": "node --experimental-strip-types --test scripts/designations.test.mjs",
+    "test": "node --experimental-strip-types --test scripts/designations.test.mjs scripts/local-d1-path.test.mjs",
     "typecheck": "tsc --noEmit --incremental false",
     "check": "npm run lint && npm run test && npm run typecheck && npm run build",
     "db:generate": "drizzle-kit generate"

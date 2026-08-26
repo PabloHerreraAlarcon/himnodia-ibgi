@@ -10,6 +10,7 @@ import { musicalKeyValues } from '../../../lib/musical-keys';
 import { timeSignatureValues } from '../../../lib/time-signatures';
 import { sameOrigin } from '../../auth/server';
 import { fileMatchesDeclaredType } from '../../../lib/upload-validation';
+import { mutationAllowed } from '../../../lib/mutation-rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,6 +41,7 @@ export async function POST(request: NextRequest) {
   const access = await getAccessContext({ request });
   if (!access.user) return NextResponse.json({ error: 'Debes iniciar sesión.' }, { status: 401 });
   if (!access.canEdit) return NextResponse.json({ error: 'Tu rol no permite crear o editar himnos.' }, { status: 403 });
+  if (!(await mutationAllowed(access.member!.id, 'songs:create'))) return NextResponse.json({ error: 'Has realizado demasiados intentos. Espera un minuto antes de volver a guardar.' }, { status: 429 });
 
   let form: FormData;
   try { form = await request.formData(); }

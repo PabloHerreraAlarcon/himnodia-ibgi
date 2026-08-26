@@ -22,6 +22,7 @@ import { worshipResearchBatch1 } from '../lib/worship-research-batch-1';
 import { worshipResearchBatch2 } from '../lib/worship-research-batch-2';
 
 let ready: Promise<void> | null = null;
+const CURRENT_MIGRATION = '0011_thick_shaman.sql';
 
 export function ensureCatalogSchema() {
   ready ??= initialize().catch(error => {
@@ -33,6 +34,7 @@ export function ensureCatalogSchema() {
 
 async function initialize() {
   const db = env.DB;
+  if (await hasCurrentMigration(db)) return;
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY NOT NULL, auth_subject TEXT, email TEXT NOT NULL, first_name TEXT NOT NULL, last_name TEXT NOT NULL, age INTEGER, musical_code TEXT, instruments TEXT, status TEXT DEFAULT 'invited' NOT NULL, role TEXT DEFAULT 'musician' NOT NULL, created_at INTEGER NOT NULL, last_login_at INTEGER)`),
     db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users (email)`),
@@ -548,4 +550,17 @@ async function initialize() {
     await db.batch([db.prepare("INSERT INTO app_meta (key,value) VALUES ('hymn_research_batch_5_conservation_v2',?)").bind(details),db.prepare("INSERT INTO audit_log (actor_id,action,entity_type,entity_id,details,created_at) VALUES (NULL,'hymn.research_unsupported_assumption_removed','song','36',?,?)").bind(details,now)]);
   }
   await db.prepare('PRAGMA optimize').run();
+}
+
+async function hasCurrentMigration(db: D1Database) {
+  try {
+    const migration = await db.prepare('SELECT 1 AS applied FROM d1_migrations WHERE name = ? LIMIT 1')
+      .bind(CURRENT_MIGRATION)
+      .first<{ applied: number }>();
+    return migration?.applied === 1;
+  } catch {
+    // Las bases locales antiguas pueden no tener el registro de migraciones.
+    // En ese caso conservamos la inicialización compatible que sigue abajo.
+    return false;
+  }
 }

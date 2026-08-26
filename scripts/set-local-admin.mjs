@@ -1,6 +1,6 @@
 import path from 'node:path';
-import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { resolveLocalD1Path } from './local-d1-path.mjs';
 
 const emailArg = process.argv[2]?.trim().toLowerCase();
 
@@ -10,24 +10,8 @@ if (!emailArg || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailArg)) {
 }
 
 const projectRoot = process.cwd();
-const d1Dir = path.join(projectRoot, '.wrangler', 'state', 'v3', 'd1', 'miniflare-D1DatabaseObject');
-
-if (!fs.existsSync(d1Dir)) {
-  console.error(`Error: Directorio local D1 no encontrado en ${d1Dir}`);
-  process.exit(1);
-}
-
-// Detectar base de datos SQLite local activa de Miniflare
-const files = fs.readdirSync(d1Dir);
-const targetFile = files.find(f => f.endsWith('.sqlite') && !f.startsWith('metadata') && !f.includes('backup') && !f.includes('bak'));
-
-if (!targetFile) {
-  console.error('Error: No se encontró el archivo de base de datos SQLite local de D1.');
-  process.exit(1);
-}
-
-const dbPath = path.join(d1Dir, targetFile);
-console.log(`[TARGET] Conectando a base de datos D1 local: ${targetFile}`);
+const dbPath = resolveLocalD1Path();
+console.log(`[TARGET] Conectando a base de datos D1 local: ${path.basename(dbPath)}`);
 
 const db = new DatabaseSync(dbPath);
 

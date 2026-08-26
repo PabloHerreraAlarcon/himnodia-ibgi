@@ -10,6 +10,7 @@ import { participationOptions } from '../../../../lib/catalog';
 import { timeSignatureValues } from '../../../../lib/time-signatures';
 import { sameOrigin } from '../../../auth/server';
 import { fileMatchesDeclaredType } from '../../../../lib/upload-validation';
+import { mutationAllowed } from '../../../../lib/mutation-rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,6 +33,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   const access = await getAccessContext({ request });
   if (!access.user) return NextResponse.json({ error:'Debes iniciar sesión.' },{ status:401 });
   if (!access.canEdit) return NextResponse.json({ error:'Tu rol no permite editar himnos.' },{ status:403 });
+  if (!(await mutationAllowed(access.member!.id, 'songs:update'))) return NextResponse.json({ error:'Has realizado demasiados intentos. Espera un minuto antes de volver a guardar.' },{ status:429 });
   const db = getDb();
   const current = await db.select().from(songs).where(and(eq(songs.id,id),isNull(songs.deletedAt))).get();
   if (!current) return NextResponse.json({ error:'El himno no existe o está en la papelera.' },{ status:404 });

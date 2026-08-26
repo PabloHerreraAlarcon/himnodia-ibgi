@@ -1,32 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { resolveLocalD1Path } from './local-d1-path.mjs';
 
 const projectRoot = process.cwd();
-const d1Dir = path.join(projectRoot, '.wrangler', 'state', 'v3', 'd1', 'miniflare-D1DatabaseObject');
 const sqlPath = path.join(projectRoot, 'seed-catalog-local.sql');
-
-if (!fs.existsSync(d1Dir)) {
-  console.error(`Error: D1 directory not found at ${d1Dir}`);
-  process.exit(1);
-}
 
 if (!fs.existsSync(sqlPath)) {
   console.error(`Error: SQL seed file not found at ${sqlPath}`);
   process.exit(1);
 }
 
-// Find active sqlite file (excluding metadata and backups)
-const files = fs.readdirSync(d1Dir);
-const targetFile = files.find(f => f.endsWith('.sqlite') && !f.startsWith('metadata') && !f.includes('backup') && !f.includes('bak'));
-
-if (!targetFile) {
-  console.error('Error: Could not find active local D1 sqlite database file.');
-  process.exit(1);
-}
-
-const dbPath = path.join(d1Dir, targetFile);
-console.log(`[TARGET] Applying seed to local SQLite file: ${targetFile}`);
+const dbPath = resolveLocalD1Path();
+console.log(`[TARGET] Applying seed to local SQLite file: ${path.basename(dbPath)}`);
 
 const sqlContent = fs.readFileSync(sqlPath, 'utf8');
 const db = new DatabaseSync(dbPath);

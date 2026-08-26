@@ -1,6 +1,6 @@
 # Himnodia IBGI — Seguridad y Control de Acceso
 
-Última revisión técnica: 2026-08-22
+Última revisión técnica: 2026-08-26
 
 > **Nota de alcance**: Este documento describe los controles de acceso y mecanismos de protección implementados en el código fuente actual del repositorio. No constituye una auditoría formal de seguridad, prueba de penetración (*pentest*) ni certificación de ausencia de vulnerabilidades.
 
@@ -92,7 +92,9 @@ La estabilización posterior a la auditoría dejó el siguiente estado:
    - Los enlaces de activación y recuperación priorizan el origen configurado en `NEXT_PUBLIC_SITE_URL` mediante `appUrl()`.
 3. **Validación de archivos — reforzada**:
    - Además del MIME y tamaño declarados, los PDF y audios subidos se validan por su firma binaria antes de almacenarse en R2.
-4. **Control de tasa de solicitudes (*rate limiting*) — pendiente de infraestructura**:
-   - Los endpoints `POST /api/songs` y `PATCH /api/songs/[id]` reciben y almacenan archivos binarios en Cloudflare R2 sin implementar un mecanismo propio de límite de tasa en el repositorio. No se analizan aquí las protecciones externas que los proveedores de infraestructura puedan ofrecer a nivel perimetral.
-5. **Mantenimiento de DDL en tiempo de ejecución — transición parcial**:
-   - Las comprobaciones compatibles de schema permanecen temporalmente en `ensureCatalogSchema()`. Los backfills y cambios de datos históricos ya no se ejecutan con tráfico normal y requieren `ALLOW_RUNTIME_DATA_MAINTENANCE=true` dentro de una ventana controlada y con respaldo.
+4. **Control de tasa de solicitudes (*rate limiting*) — resuelto**:
+   - `POST /api/songs`, `PATCH /api/songs/[id]` y la importación administrativa usan el binding `MUTATION_RATE_LIMITER`. El límite se calcula por integrante autenticado y operación, devuelve HTTP 429 con un mensaje visible y evita depender de direcciones IP compartidas.
+   - El contador de Cloudflare es local por centro de datos y deliberadamente aproximado; protege recursos costosos, pero no se utiliza como sistema de contabilidad.
+5. **Mantenimiento de DDL en tiempo de ejecución — reducido a compatibilidad local**:
+   - Si D1 registra la migración vigente, `ensureCatalogSchema()` retorna antes de ejecutar DDL. Solo bases antiguas sin historial de migraciones recorren la inicialización compatible.
+   - Los backfills y cambios históricos requieren `ALLOW_RUNTIME_DATA_MAINTENANCE=true` dentro de una ventana controlada y con respaldo.

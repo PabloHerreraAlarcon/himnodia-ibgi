@@ -1,6 +1,6 @@
 # Himnodia IBGI — Estado actual del proyecto
 
-Última revisión técnica: 2026-08-22
+Última revisión técnica: 2026-08-26
 
 ## Objetivo
 
@@ -26,7 +26,7 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 ## Stack tecnológico comprobado
 
 - **Framework principal**: Next.js 16 (App Router) + React 19 + TypeScript 5.9
-- **Empaquetador y entorno de ejecución**: `vinext` (v1.0.0-beta.3) con Vite 8 y `@cloudflare/vite-plugin` (Cloudflare Workers)
+- **Empaquetador y entorno de ejecución**: `vinext` (v1.0.0-beta.8) con Vite 8 y `@cloudflare/vite-plugin` (Cloudflare Workers)
 - **Base de datos relacional**: Cloudflare D1 (SQLite en el edge) mediante binding `env.DB`
 - **ORM**: Drizzle ORM (`drizzle-orm/d1`) con dialecto SQLite
 - **Almacenamiento de archivos**: Cloudflare R2 mediante binding `env.FILES`
@@ -51,6 +51,7 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 - `/repertorio`: Calendario anual privado para músicos, coordinadores y administradores. Permite crear cultos, conferencias y ensayos; ordenar secciones e himnos; publicar, duplicar y eliminar actividades; consultar el historial de uso de himnos; y abrir un visor imprimible o descargable en formatos tradicional e Himnodia.
 - `/repertorio/[id]`: Constructor protegido del programa de una actividad, con ordenamiento por arrastre y edición de secciones e himnos. Para músicos funciona como visor de actividades publicadas.
 - `/repertorio/[id]/ver`: Visor de lectura de un repertorio publicado, preparado para impresión, PDF y descarga como imagen.
+- El constructor incorpora designación musical por alabanza, voces (con `Voz 1 · Dirige`) y distribución visual de instrumentistas en puestos escalables por familia instrumental.
 - `/admin`: Panel administrativo con secciones:
   - `Resumen`: Métricas generales del sistema.
   - `Usuarios y roles`: Invitación de integrantes, asignación de roles y estados, y envío de correos de acceso.
@@ -103,6 +104,7 @@ Las variables con prefijo `NEXT_PUBLIC_*` son expuestas al cliente (navegador) y
 ### Bindings de Cloudflare (definidos en hosting/Wrangler)
 - `DB`: Instancia de base de datos Cloudflare D1.
 - `FILES`: Bucket de almacenamiento Cloudflare R2.
+- `MUTATION_RATE_LIMITER`: protección por integrante autenticado para creaciones, ediciones e importaciones costosas.
 
 ---
 
@@ -110,19 +112,21 @@ Las variables con prefijo `NEXT_PUBLIC_*` son expuestas al cliente (navegador) y
 
 - **Autenticación y RBAC**: Implementados mediante Supabase Auth y sincronizados con la tabla `users` en D1 (`admin`, `coordinator`, `musician`, acceso público).
 - **Control de acceso y filtrado**: Implementados en servidor (filtrado de campos como `director_notes` e `instrumentation`, y verificación de visibilidad de recursos en `/api/resources/[id]`).
-- **Estado de auditoría**: Existen observaciones técnicas identificadas (tales como validación de origen en formularios, ejecución de DDL en arranque y límites de tasa de subida) pendientes de revisión específica antes de considerar cerrada una auditoría formal de seguridad.
+- **Protecciones adicionales**: validación de origen, firmas binarias para archivos y límite de tasa en las operaciones costosas de catálogo.
+- **Schema en producción**: si la migración vigente está registrada, el arranque evita el bloque de DDL compatible; las bases locales antiguas conservan una vía de inicialización segura.
 
 ---
 
 ## Estado de despliegue
 
-- **Entorno de ejecución**: Arquitectura y configuración preparadas para Cloudflare Workers con `vinext` (Vite 8), bindings D1 (`DB`) y R2 (`FILES`).
-- **Pipeline de despliegue automatizado (CI/CD)**: Pendiente de verificación.
+- **Entorno productivo verificado**: Cloudflare Workers en `https://himnodia-ibgi.phdigital.workers.dev/`, con D1 y R2 enlazados.
+- **Datos verificados al 2026-08-26**: 181 alabanzas, 27 integrantes y 4 actividades; integridad referencial comprobada sin registros huérfanos.
+- **Pipeline de calidad**: lint, pruebas, TypeScript y build agrupados en `npm run check`.
 
 ---
 
 ## Funcionalidades pendientes / Próximos pasos
 
-1. **Colecciones y Favoritos**: Las opciones figuran en el menú de navegación con el indicador *"Próximamente"*, pendientes de diseño de modelo de datos e interfaz.
-2. **Revisión de observaciones de seguridad**: Evaluación y resolución de las observaciones técnicas identificadas durante la auditoría.
-3. **Documentación de repertorio**: Continuar en lotes pequeños siguiendo `docs/EDITORIAL_RESEARCH.md`, conservando los datos existentes y asociando cada aporte a sus fuentes.
+1. **Perfil de integrantes**: completar el flujo de edición personal y futura fotografía de perfil sin exponer datos privados.
+2. **Modularización del constructor**: dividir progresivamente el componente principal de repertorio en piezas probadas y reversibles.
+3. **Documentación de repertorio**: continuar en lotes pequeños siguiendo `docs/EDITORIAL_RESEARCH.md`, conservando los datos existentes y asociando cada aporte a sus fuentes.

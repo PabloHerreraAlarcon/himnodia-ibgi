@@ -1,6 +1,6 @@
 # Himnodia IBGI — Modelo de datos
 
-Última revisión técnica: 2026-08-22
+Última revisión técnica: 2026-08-26
 
 ## Motor y configuración
 
@@ -23,6 +23,8 @@ Almacena los usuarios autorizados para acceder a los recursos privados y áreas 
 | `first_name` | `TEXT` | `NOT NULL` | Nombre de pila. |
 | `last_name` | `TEXT` | `NOT NULL` | Apellido. |
 | `age` | `INTEGER` | Opcional | Edad del integrante. |
+| `musical_code` | `TEXT` | Único cuando está informado | Nomenclatura breve utilizada en las designaciones. |
+| `instruments` | `TEXT` (JSON) | Opcional | Capacidades musicales declaradas por el integrante. |
 | `status` | `TEXT` | `NOT NULL`, `DEFAULT 'invited'` | Estado de la cuenta: `'active'`, `'invited'`, `'suspended'`. |
 | `role` | `TEXT` | `NOT NULL`, `DEFAULT 'musician'` | Rol asignado: `'admin'`, `'coordinator'`, `'musician'`. |
 | `created_at` | `INTEGER` (Timestamp) | `NOT NULL` | Fecha de creación/invitación. |
@@ -31,6 +33,7 @@ Almacena los usuarios autorizados para acceder a los recursos privados y áreas 
 **Índices**:
 - `idx_users_email` (Único sobre `email`)
 - `idx_users_auth_subject` (Único sobre `auth_subject`)
+- `idx_users_musical_code` (Único sobre la nomenclatura normalizada cuando no existen duplicados)
 
 ---
 
@@ -202,11 +205,23 @@ La planificación musical utiliza tablas aditivas que no modifican los registros
 - `event_sections`: separadores visuales ordenados dentro del programa, como bienvenida, oración, locución, lectura bíblica, sermón u ofrenda. No contienen canciones.
 - `event_songs`: himnos publicados que ocupan posiciones independientes dentro de la misma secuencia del programa. `section_id` se conserva solamente para compatibilidad con registros iniciales y no se utiliza al añadir nuevos himnos.
 - `event_assignments`: músicos convocados por rol. `electric_guitar` y `acoustic_guitar` son roles independientes.
+- `event_song_assignments`: puestos instrumentales y voces asignados a cada alabanza; las voces se limitan de 1 a 4 y la primera dirige.
+- `event_song_settings`: cantidad de voces y opción de instrumentistas diferentes por alabanza.
+- La distribución visual reutiliza `event_assignments`: los roles de familia instrumental y su `position` representan cada puesto sin duplicar la convocatoria en otra tabla.
 - `rehearsal_targets`: cultos o conferencias futuras preparados por un ensayo.
 - `rehearsal_studies`: título, resumen, transcripción y enlace de Google Forms del estudio bíblico de un ensayo.
 - `study_materials`: presentaciones, documentos, transcripciones o enlaces asociados al estudio.
 
 `event_songs` referencia `songs.id` y no guarda una tonalidad paralela. La tonalidad visible siempre procede de `songs.musical_key`; cualquier corrección debe realizarse en la ficha del himno.
+
+### Conservación al editar un repertorio
+
+- Publicar, volver a borrador, renombrar o reordenar elementos no elimina designaciones.
+- Eliminar una sección conserva las alabanzas y las deja sin sección mediante `section_id = NULL`.
+- Retirar una alabanza elimina únicamente su fila de `event_songs`; por integridad referencial también se eliminan solamente sus designaciones y ajustes específicos.
+- Eliminar la actividad completa es la única operación que elimina todo el programa y sus designaciones. Requiere confirmación explícita con `BORRAR`.
+- Guardar designaciones utiliza una operación atómica y una revisión de concurrencia. Si otra pestaña guardó cambios después de cargar el editor, el servidor responde con conflicto y exige recargar en vez de sobrescribir silenciosamente.
+- Duplicar una actividad conserva intacta la original y copia el programa; las designaciones no se copian automáticamente.
 
 ---
 
@@ -220,3 +235,7 @@ La planificación musical utiliza tablas aditivas que no modifican los registros
 ## Mantenimiento de datos
 
 Los backfills editoriales históricos permanecen disponibles por compatibilidad, pero no se ejecutan durante tráfico normal. Solo pueden habilitarse temporalmente con `ALLOW_RUNTIME_DATA_MAINTENANCE=true` dentro de una ventana de mantenimiento controlada y después de crear un respaldo de D1. El valor normal y recomendado es `false`.
+
+Cuando `d1_migrations` confirma la migración vigente, `ensureCatalogSchema()` termina inmediatamente y no ejecuta DDL con tráfico normal. La inicialización compatible solo se conserva para bases locales antiguas sin historial de migraciones.
+
+La sincronización operativa local→producción se genera con `scripts/build-operational-sync.mjs`. El proceso exige una instantánea remota, comprueba integridad y claves foráneas, mapea el administrador remoto y emite exclusivamente inserciones controladas y actualizaciones explícitas de ciclo de vida.

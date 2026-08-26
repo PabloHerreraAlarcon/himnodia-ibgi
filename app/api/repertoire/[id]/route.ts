@@ -6,6 +6,7 @@ import { auditLog, eventAssignments, eventSections, eventSongAssignments, eventS
 import { DEFAULT_VOICE_COUNT, isMusicalMember, type ActiveMember } from '../../../../lib/musical-members';
 import { seatingGroupFromRole } from '../../../../lib/instrumentalist-seating';
 import { DESIGNATION_INSTRUMENT_ROLES } from '../../../../lib/designations-validation';
+import { designationRevision } from '../../../../lib/designation-revision';
 import { sameOrigin } from '../../../auth/server';
 import { getAccessContext } from '../../../permissions';
 
@@ -133,6 +134,12 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     },
     baseAssignments,
     seatingAssignments,
+    designationRevision: designationRevision({
+      assignmentMode: event.assignmentMode || 'fixed',
+      eventAssignments: baseAssignmentRows,
+      songAssignments: songAssignmentRows,
+      songSettings: songSettingRows,
+    }),
     sections: sectionRows.map(section => ({ id: section.id, kind: section.kind, title: section.title, startsAt: section.startsAt?.toISOString() ?? null, position: section.position })),
     songs: songRows.map(song => {
       const assignment = songAssignmentsBySong.get(song.id);

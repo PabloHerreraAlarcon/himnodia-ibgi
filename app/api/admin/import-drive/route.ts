@@ -5,6 +5,7 @@ import { getAccessContext } from '../../../permissions';
 import { musicalKeyValues } from '../../../../lib/musical-keys';
 import { driveTonalityBackfill } from '../../../../lib/drive-tonality-backfill';
 import { sameOrigin } from '../../../auth/server';
+import { mutationAllowed } from '../../../../lib/mutation-rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +24,7 @@ export async function POST(request: Request) {
   const access=await getAccessContext();
   if(!access.user) return NextResponse.json({error:'Debes iniciar sesión.'},{status:401});
   if(!access.isAdmin) return NextResponse.json({error:'Solo un administrador puede realizar una importación masiva.'},{status:403});
+  if(!(await mutationAllowed(access.member!.id,'drive:import'))) return NextResponse.json({error:'Has realizado demasiadas importaciones. Espera un minuto antes de volver a intentarlo.'},{status:429});
 
   let body: unknown;
   try{body=await request.json();}catch{return NextResponse.json({error:'No pudimos leer el archivo de importación.'},{status:400});}

@@ -1,9 +1,9 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { resolveLocalD1Path } from './local-d1-path.mjs';
 
 const projectRoot = process.cwd();
-const d1Dir = path.join(projectRoot, '.wrangler', 'state', 'v3', 'd1', 'miniflare-D1DatabaseObject');
 const backupJsonPath = path.join(projectRoot, 'backups', 'catalogo-produccion-privado.json');
 const backupsDir = path.join(projectRoot, 'backups');
 
@@ -12,17 +12,8 @@ if (!fs.existsSync(backupJsonPath)) {
   process.exit(1);
 }
 
-// 1. Detectar archivo SQLite activo
-const files = fs.readdirSync(d1Dir);
-const targetFile = files.find(f => f.endsWith('.sqlite') && !f.startsWith('metadata') && !f.includes('backup') && !f.includes('bak'));
-
-if (!targetFile) {
-  console.error('Error: No se encontró la base de datos local SQLite de D1.');
-  process.exit(1);
-}
-
-const dbPath = path.join(d1Dir, targetFile);
-console.log(`[TARGET] Base de datos D1 local: ${targetFile}`);
+const dbPath = resolveLocalD1Path();
+console.log(`[TARGET] Base de datos D1 local: ${path.basename(dbPath)}`);
 
 // 2. Crear respaldo de la base SQLite local
 if (!fs.existsSync(backupsDir)) {

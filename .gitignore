@@ -47,3 +47,4 @@ seed-catalog-local.sql
 /backups/
 
 seed-catalog-production.sql
+operational-sync-*.sql

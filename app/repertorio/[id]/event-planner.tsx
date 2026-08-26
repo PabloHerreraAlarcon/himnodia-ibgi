@@ -28,6 +28,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { jsonString, readJsonRecord } from '../../../lib/http-json';
 import { musicalKeyName } from '../../../lib/musical-keys';
+import { downloadRepertoireImage } from '../../../lib/repertoire-canvas';
 import {
   INSTRUMENT_ROLES,
   DEFAULT_VOICE_COUNT,
@@ -35,6 +36,7 @@ import {
   getEligibleMembersForInstrument,
   getEligibleMembersForVoice,
   getVoiceRoles,
+  hasCapability,
   memberDisplayName,
   type ActiveMember,
   type InstrumentRole,
@@ -100,6 +102,7 @@ type AvailableSong = {
 type PlannerPayload = {
   canEdit: boolean;
   event: EventDetail;
+  designationRevision: string;
   baseAssignments?: Record<string, string>;
   seatingAssignments?: SeatingAssignment[];
   sections: Section[];
@@ -220,7 +223,14 @@ export default function EventPlanner({
 
       if (!designationsInitializedRef.current) {
         setAssignmentMode(payload.event.assignmentMode || 'fixed');
-        setBaseAssignments(payload.baseAssignments || {});
+        const loadedMembers = new Map((payload.activeMembers || []).map(member => [member.id, member]));
+        const validBaseAssignments = Object.fromEntries(
+          Object.entries(payload.baseAssignments || {}).filter(([role, userId]) => {
+            const member = loadedMembers.get(userId);
+            return Boolean(member && INSTRUMENT_ROLES.some(instrument => instrument.id === role && hasCapability(member, instrument.id)));
+          }),
+        );
+        setBaseAssignments(validBaseAssignments);
       }
       if (!seatingInitializedRef.current) {
         const loadedSeating = payload.seatingAssignments || [];
@@ -238,11 +248,24 @@ export default function EventPlanner({
           if (designationsInitializedRef.current && prev[song.id]) {
             next[song.id] = prev[song.id];
           } else {
+            const loadedMembers = new Map((payload.activeMembers || []).map(member => [member.id, member]));
+            const validVoices = Object.fromEntries(
+              Object.entries(song.voices || {}).filter(([role, userId]) => {
+                const member = loadedMembers.get(userId);
+                return /^voice_[1-4]$/.test(role) && Boolean(member && hasCapability(member, 'vocals'));
+              }),
+            );
+            const validInstruments = Object.fromEntries(
+              Object.entries(song.instruments || {}).filter(([role, userId]) => {
+                const member = loadedMembers.get(userId);
+                return Boolean(member && INSTRUMENT_ROLES.some(instrument => instrument.id === role && hasCapability(member, instrument.id)));
+              }),
+            );
             next[song.id] = {
               voiceCount: song.voiceCount ?? DEFAULT_VOICE_COUNT,
               overrideInstruments: Boolean(song.overrideInstruments),
-              voices: song.voices || {},
-              instruments: song.instruments || {},
+              voices: validVoices,
+              instruments: validInstruments,
             };
           }
         }
@@ -489,6 +512,7 @@ export default function EventPlanner({
     setError('');
     try {
       const payload = {
+        designationRevision: data?.designationRevision,
         assignmentMode,
         baseAssignments: Object.entries(baseAssignments).map(([role, userId]) => ({ role, userId })),
         songDesignations: Object.entries(songDesignations).map(([idStr, desig]) => ({
@@ -2121,283 +2145,4 @@ export function HimnodiaShareCard({ event, items }: { event: EventDetail; items:
       <footer>HIMNODIA IBGI · PLANIFICACIÓN MUSICAL</footer>
     </div>
   );
-}
-
-async function downloadRepertoireImage(event: EventDetail, items: ProgramItem[], template: ShareTemplate) {
-  const canvas = template === 'traditional' ? renderTraditionalImage(event, items) : await renderHimnodiaImage(event, items);
-  await saveCanvas(canvas, `repertorio-${template}-${eventDateKey(event.startsAt)}.png`);
-}
-
-function renderTraditionalImage(event: EventDetail, items: ProgramItem[]) {
-  const width = 1000,
-    margin = 44,
-    headerHeight = 92,
-    rowHeight = 52,
-    emptyHeight = 82,
-    contentRows = Math.max(items.length, 1),
-    height = margin * 2 + headerHeight + (items.length ? contentRows * rowHeight : emptyHeight);
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext('2d');
-  if (!context) return;
-  context.fillStyle = '#fff';
-  context.fillRect(0, 0, width, height);
-  context.strokeStyle = '#1b211c';
-  context.lineWidth = 3;
-  context.strokeRect(margin, margin, width - margin * 2, height - margin * 2);
-  context.fillStyle = '#c7d9ee';
-  context.fillRect(margin + 1, margin + 1, width - margin * 2 - 2, headerHeight - 1);
-  drawCenteredText(context, shareDate(event.startsAt), width / 2, margin + headerHeight / 2 + 2, 34, 700, width - margin * 2 - 40);
-  let y = margin + headerHeight,
-    songIndex = 0;
-  if (!items.length) {
-    context.fillStyle = '#f7f7f3';
-    context.fillRect(margin + 1, y, width - margin * 2 - 2, emptyHeight - 1);
-    drawCenteredText(context, 'REPERTORIO SIN ELEMENTOS', width / 2, y + emptyHeight / 2, 24, 600, width - margin * 2 - 40);
-  } else {
-    for (const item of items) {
-      context.fillStyle = item.type === 'section' ? '#fff' : songIndex++ % 2 === 0 ? '#e8e5f0' : '#fae8d9';
-      context.fillRect(margin + 1, y, width - margin * 2 - 2, rowHeight);
-      context.strokeStyle = '#d8d8d2';
-      context.lineWidth = 1;
-      context.beginPath();
-      context.moveTo(margin, y);
-      context.lineTo(width - margin, y);
-      context.stroke();
-      const label = item.type === 'section' ? item.value.title.toUpperCase() : shareSongLabel(item.value);
-      drawCenteredText(context, label, width / 2, y + rowHeight / 2 + 1, 25, item.type === 'section' ? 700 : 500, width - margin * 2 - 36);
-      y += rowHeight;
-    }
-  }
-  return canvas;
-}
-
-async function renderHimnodiaImage(event: EventDetail, items: ProgramItem[]) {
-  const width = 1000,
-    margin = 40,
-    brandHeight = 74,
-    titleHeight = 76,
-    sectionHeight = 42,
-    songHeight = 52,
-    footerHeight = 40,
-    programHeight = items.length ? items.reduce((total, item) => total + (item.type === 'section' ? sectionHeight : songHeight), 0) : 76,
-    height = margin * 2 + brandHeight + titleHeight + programHeight + footerHeight;
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext('2d');
-  if (!context) return;
-
-  // Outer background
-  context.fillStyle = '#f3f1ea';
-  context.fillRect(0, 0, width, height);
-
-  // Card container
-  context.fillStyle = '#ffffff';
-  context.strokeStyle = '#c8cdc2';
-  context.lineWidth = 2;
-  context.beginPath();
-  context.roundRect(margin, margin, width - margin * 2, height - margin * 2, 16);
-  context.fill();
-  context.stroke();
-
-  context.save();
-  context.beginPath();
-  context.roundRect(margin, margin, width - margin * 2, height - margin * 2, 16);
-  context.clip();
-
-  // Brand Header
-  context.fillStyle = '#35442f';
-  context.fillRect(margin, margin, width - margin * 2, brandHeight);
-
-  const logo = await loadCanvasImage('/brand/ibgi.svg');
-  if (logo) {
-    context.fillStyle = '#ffffff';
-    context.beginPath();
-    context.roundRect(margin + 24, margin + 14, 100, 46, 8);
-    context.fill();
-    context.drawImage(logo, margin + 30, margin + 21, 88, 32);
-  } else {
-    context.fillStyle = '#fff';
-    context.font = '700 24px Georgia, serif';
-    context.textAlign = 'left';
-    context.fillText('IBGI', margin + 25, margin + 46);
-  }
-
-  context.fillStyle = '#ffffff';
-  context.textAlign = 'left';
-  context.textBaseline = 'alphabetic';
-  context.font = '700 18px Georgia, serif';
-  context.fillText('HIMNODIA IBGI', margin + 142, margin + 36);
-
-  context.fillStyle = '#d0d8c8';
-  context.font = '750 9px Arial, sans-serif';
-  context.fillText('REPERTORIO CONGREGACIONAL', margin + 142, margin + 54);
-
-  context.textAlign = 'right';
-  context.fillStyle = '#ffffff';
-  context.font = '750 14px Arial, sans-serif';
-  context.fillText(shareDate(event.startsAt), width - margin - 26, margin + 44);
-
-  // Title Box
-  let y = margin + brandHeight;
-  context.fillStyle = '#ffffff';
-  context.fillRect(margin, y, width - margin * 2, titleHeight);
-
-  context.fillStyle = '#7f8976';
-  context.textAlign = 'left';
-  context.font = '750 10px Arial, sans-serif';
-  context.fillText(kindLabel(event.kind).toUpperCase(), margin + 26, y + 20);
-
-  drawLeftText(context, event.title, margin + 26, y + 46, 26, 600, width - margin * 2 - 52, 'Georgia, serif');
-
-  context.fillStyle = '#687262';
-  context.font = '500 12px Arial, sans-serif';
-  context.fillText(`${formatDate(event.startsAt)} · ${formatRange(event)}`, margin + 26, y + 68);
-
-  y += titleHeight;
-
-  if (!items.length) {
-    context.fillStyle = '#ffffff';
-    context.fillRect(margin, y, width - margin * 2, 76);
-    drawCenteredText(context, 'REPERTORIO SIN ELEMENTOS', width / 2, y + 38, 18, 650, width - margin * 2 - 50);
-    y += 76;
-  } else {
-    let hymnNumber = 0;
-    for (const item of items) {
-      if (item.type === 'section') {
-        context.fillStyle = '#ecefe6';
-        context.fillRect(margin, y, width - margin * 2, sectionHeight);
-
-        context.strokeStyle = '#e1e6db';
-        context.lineWidth = 1;
-        context.beginPath();
-        context.moveTo(margin, y);
-        context.lineTo(width - margin, y);
-        context.moveTo(margin, y + sectionHeight);
-        context.lineTo(width - margin, y + sectionHeight);
-        context.stroke();
-
-        context.fillStyle = '#747d6e';
-        context.textAlign = 'left';
-        context.font = '750 9px Arial, sans-serif';
-        context.fillText('SECCIÓN', margin + 26, y + sectionHeight / 2 + 3);
-
-        context.fillStyle = '#273123';
-        context.font = '800 12.5px Arial, sans-serif';
-        drawLeftText(context, item.value.title.toUpperCase(), margin + 110, y + sectionHeight / 2 + 4, 12.5, 800, width - margin * 2 - 130, 'Arial, sans-serif');
-
-        y += sectionHeight;
-      } else {
-        hymnNumber += 1;
-        context.fillStyle = '#ffffff';
-        context.fillRect(margin, y, width - margin * 2, songHeight);
-
-        context.strokeStyle = '#edf0ea';
-        context.lineWidth = 1;
-        context.beginPath();
-        context.moveTo(margin, y + songHeight);
-        context.lineTo(width - margin, y + songHeight);
-        context.stroke();
-
-        // Song Number
-        context.fillStyle = '#747f6d';
-        context.textAlign = 'left';
-        context.font = '700 13px Arial, sans-serif';
-        context.fillText(String(hymnNumber).padStart(2, '0'), margin + 26, y + 30);
-
-        // Song Title
-        drawLeftText(context, item.value.title, margin + 68, y + 23, 16, 700, width - margin * 2 - 200, 'Georgia, serif');
-
-        // Subtitle
-        context.fillStyle = '#889281';
-        context.font = '500 10.5px Arial, sans-serif';
-        context.fillText(item.value.instrumentation || 'Instrumentistas', margin + 68, y + 42);
-
-        // Key Pill
-        const keyLabel = item.value.musicalKey ? formatMusicalKey(item.value.musicalKey) : '—';
-        const pillWidth = 62;
-        const pillHeight = 26;
-        const pillX = width - margin - 26 - pillWidth;
-        const pillY = y + (songHeight - pillHeight) / 2;
-
-        context.fillStyle = '#e9ede4';
-        context.strokeStyle = '#dde3d7';
-        context.lineWidth = 1;
-        context.beginPath();
-        context.roundRect(pillX, pillY, pillWidth, pillHeight, 13);
-        context.fill();
-        context.stroke();
-
-        context.fillStyle = '#35442f';
-        context.textAlign = 'center';
-        context.font = '800 11.5px Arial, sans-serif';
-        context.fillText(keyLabel, pillX + pillWidth / 2, pillY + 17);
-
-        y += songHeight;
-      }
-    }
-  }
-
-  // Footer
-  context.fillStyle = '#35442f';
-  context.fillRect(margin, y, width - margin * 2, footerHeight);
-
-  context.fillStyle = '#ffffff';
-  context.textAlign = 'center';
-  context.font = '750 11px Arial, sans-serif';
-  context.fillText('HIMNODIA IBGI · PLANIFICACIÓN MUSICAL', width / 2, y + footerHeight / 2 + 4);
-
-  context.restore();
-  return canvas;
-}
-
-async function saveCanvas(canvas: HTMLCanvasElement | undefined, filename: string) {
-  if (!canvas) return;
-  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png', 1));
-  if (!blob) return;
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
-
-async function loadCanvasImage(source: string) {
-  return new Promise<HTMLImageElement | null>(resolve => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => resolve(null);
-    image.src = source;
-  });
-}
-
-function drawCenteredText(context: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, weight: number, maxWidth: number) {
-  let fontSize = size;
-  do {
-    context.font = `${weight} ${fontSize}px Arial, sans-serif`;
-    if (context.measureText(text).width <= maxWidth) break;
-    fontSize -= 1;
-  } while (fontSize > 15);
-  context.fillStyle = '#171b17';
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  context.fillText(text, x, y, maxWidth);
-}
-
-function drawLeftText(context: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, weight: number, maxWidth: number, family: string) {
-  let fontSize = size;
-  do {
-    context.font = `${weight} ${fontSize}px ${family}`;
-    if (context.measureText(text).width <= maxWidth) break;
-    fontSize -= 1;
-  } while (fontSize > 14);
-  context.fillStyle = '#20251f';
-  context.textAlign = 'left';
-  context.textBaseline = 'middle';
-  context.fillText(text, x, y, maxWidth);
 }

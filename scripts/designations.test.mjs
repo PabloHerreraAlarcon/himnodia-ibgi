@@ -19,6 +19,7 @@ import {
   seatingLimitsFromMembers,
   validateSeatingAssignments,
 } from '../lib/instrumentalist-seating.ts';
+import { designationRevision } from '../lib/designation-revision.ts';
 
 const members = [
   member('member-a', 'Ana', 'Pérez', 'AP', 'vocals,piano'),
@@ -126,6 +127,28 @@ test('la cantidad de puestos se limita por integrantes compatibles y conserva pu
   assert.deepEqual(
     clampSeatingCounts({ brass: 27, guitar: 4, mandolin: 5 }, limits),
     { brass: 1, guitar: 2, mandolin: 1 },
+  );
+});
+
+test('la revisión de designaciones es estable y detecta ediciones concurrentes', () => {
+  const state = {
+    assignmentMode: 'fixed',
+    eventAssignments: [
+      { role: 'piano', userId: 'member-a', position: 0 },
+      { role: 'bass', userId: 'member-c', position: 1 },
+    ],
+    songAssignments: [
+      { eventSongId: 10, role: 'voice_1', userId: 'member-a', position: 0 },
+    ],
+    songSettings: [
+      { eventSongId: 10, voiceCount: 1, overrideInstruments: false },
+    ],
+  };
+  const reordered = { ...state, eventAssignments: [...state.eventAssignments].reverse() };
+  assert.equal(designationRevision(state), designationRevision(reordered));
+  assert.notEqual(
+    designationRevision(state),
+    designationRevision({ ...state, songAssignments: [{ ...state.songAssignments[0], userId: 'member-b' }] }),
   );
 });
 

@@ -1,13 +1,12 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { resolveLocalD1Path } from './local-d1-path.mjs';
 
 const projectRoot = process.cwd();
-const d1Dir = path.join(projectRoot, '.wrangler', 'state', 'v3', 'd1', 'miniflare-D1DatabaseObject');
 const backupJsonPath = path.join(projectRoot, 'backups', 'catalogo-produccion-privado.json');
 
-const targetFile = fs.readdirSync(d1Dir).find(f => f.endsWith('.sqlite') && !f.startsWith('metadata') && !f.includes('backup') && !f.includes('bak'));
-const db = new DatabaseSync(path.join(d1Dir, targetFile));
+const db = new DatabaseSync(resolveLocalD1Path());
 const json = JSON.parse(fs.readFileSync(backupJsonPath, 'utf8'));
 const jsonSongs = json.songs;
 
