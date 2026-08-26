@@ -700,7 +700,7 @@ export default function EventPlanner({
   if (!data) return null;
 
   if (viewMode) {
-    return <RepertoireViewer event={data.event} items={programItems} />;
+    return <PublishedEventViewer data={data} items={programItems} />;
   }
 
   const isRehearsal = data.event.kind === 'rehearsal';
@@ -1550,7 +1550,7 @@ export default function EventPlanner({
 
               {/* Nivel 3: NOMBRES (Solo para Designaciones) */}
               {(shareDoc === 'designations' || shareDoc === 'seating') ? (
-                <div className="share-control-group">
+                <div className="share-control-group share-names-group">
                   <span className="share-control-label" id="share-names-label">NOMBRES</span>
                   <div className="share-segmented-control" role="radiogroup" aria-labelledby="share-names-label">
                     <button
@@ -1861,64 +1861,123 @@ function shareSongLabel(song: EventSong) {
   return `${song.title}${song.musicalKey ? ` (${formatMusicalKey(song.musicalKey)})` : ''}`;
 }
 
-export function RepertoireViewer({ event, items }: { event: EventDetail; items: ProgramItem[] }) {
+function buildDesignationItems(
+  programItems: ProgramItem[],
+  data: PlannerPayload,
+): DesignationProgramItem[] {
+  const baseAssignments = data.baseAssignments || {};
+  const assignmentMode = data.event.assignmentMode || 'fixed';
+
+  return programItems.map(item => {
+    if (item.type === 'section') {
+      return { type: 'section', id: item.id, title: item.value.title };
+    }
+
+    const songDesig = item.value;
+    const overrideInstruments = Boolean(songDesig.overrideInstruments);
+    const instruments = songDesig.instruments || {};
+    const usesSongInstruments = assignmentMode === 'song' || overrideInstruments;
+
+    return {
+      type: 'song',
+      id: item.value.id,
+      title: item.value.title,
+      musicalKey: item.value.musicalKey,
+      songData: {
+        id: item.value.id,
+        songId: item.value.songId,
+        title: item.value.title,
+        musicalKey: item.value.musicalKey,
+        voiceCount: songDesig.voiceCount ?? DEFAULT_VOICE_COUNT,
+        overrideInstruments: usesSongInstruments,
+        voices: songDesig.voices || {},
+        instruments: usesSongInstruments ? { ...baseAssignments, ...instruments } : {},
+      },
+    };
+  });
+}
+
+function PublishedEventViewer({ data, items }: { data: PlannerPayload; items: ProgramItem[] }) {
+  const [document, setDocument] = useState<'repertoire' | 'designations' | 'seating'>('repertoire');
   const [template, setTemplate] = useState<ShareTemplate>('himnodia');
+  const [nameMode, setNameMode] = useState<'short' | 'full'>('short');
+  const members = useMemo(() => new Map((data.activeMembers || []).map(member => [member.id, member])), [data.activeMembers]);
+  const designationItems = useMemo(() => buildDesignationItems(items, data), [items, data]);
+  const seatingAssignments = useMemo(() => data.seatingAssignments || [], [data.seatingAssignments]);
+  const seatingSeatCounts = useMemo(
+    () => seatingCountsFromAssignments(seatingAssignments, seatingLimitsFromMembers(data.activeMembers || [])),
+    [seatingAssignments, data.activeMembers],
+  );
+
+  const download = () => {
+    if (document === 'repertoire') {
+      void downloadRepertoireImage(data.event, items, template);
+    } else if (document === 'designations') {
+      void downloadDesignationsImage(data.event, designationItems, data.baseAssignments || {}, members, nameMode, template);
+    } else {
+      void downloadInstrumentalistSeatingImage(data.event, seatingAssignments, seatingSeatCounts, members, nameMode, template);
+    }
+  };
+
   return (
     <main className="repertoire-viewer-shell">
       <header className="repertoire-viewer-header">
-        <AppLink href={`/repertorio?date=${eventDateKey(event.startsAt)}`} className="planner-back">
+        <AppLink href={`/repertorio?date=${eventDateKey(data.event.startsAt)}`} className="planner-back">
           <ArrowLeft size={16} /> Volver al calendario
         </AppLink>
         <div>
           <p className="eyebrow">REPERTORIO PUBLICADO</p>
-          <h1>{event.title}</h1>
-          <p>
-            <CalendarDays size={13} />
-            {formatDate(event.startsAt)} · {formatRange(event)}
-          </p>
+          <h1>{data.event.title}</h1>
+          <p><CalendarDays size={13} /> {formatDate(data.event.startsAt)} · {formatRange(data.event)}</p>
         </div>
       </header>
+
       <section className="repertoire-share-stage" style={{ padding: '20px 24px 40px' }}>
-        <div className="repertoire-template-switch" role="tablist" aria-label="Modelo de presentación">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={template === 'himnodia'}
-            onClick={() => setTemplate('himnodia')}
-          >
-            Himnodia IBGI
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={template === 'traditional'}
-            onClick={() => setTemplate('traditional')}
-          >
-            Tradicional
-          </button>
+        <div className="share-toolbar-panel" role="toolbar" aria-label="Contenido publicado">
+          <div className="share-controls-top">
+            <div className="share-control-group">
+              <span className="share-control-label">DOCUMENTO</span>
+              <div className="share-segmented-control" role="radiogroup" aria-label="Documento">
+                {([
+                  ['repertoire', 'Repertorio del culto'],
+                  ['designations', 'Designación musical'],
+                  ['seating', 'Distribución'],
+                ] as const).map(([value, label]) => (
+                  <button key={value} type="button" role="radio" aria-checked={document === value} className={document === value ? 'is-selected' : ''} onClick={() => setDocument(value)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="share-control-group">
+              <span className="share-control-label">DISEÑO</span>
+              <div className="share-segmented-control" role="radiogroup" aria-label="Diseño">
+                <button type="button" role="radio" aria-checked={template === 'himnodia'} className={template === 'himnodia' ? 'is-selected' : ''} onClick={() => setTemplate('himnodia')}>Himnodia IBGI</button>
+                <button type="button" role="radio" aria-checked={template === 'traditional'} className={template === 'traditional' ? 'is-selected' : ''} onClick={() => setTemplate('traditional')}>Tradicional</button>
+              </div>
+            </div>
+            {document !== 'repertoire' && (
+              <div className="share-control-group share-names-group">
+                <span className="share-control-label">NOMBRES</span>
+                <div className="share-segmented-control" role="radiogroup" aria-label="Nombres">
+                  <button type="button" role="radio" aria-checked={nameMode === 'short'} className={nameMode === 'short' ? 'is-selected' : ''} onClick={() => setNameMode('short')}>Nomenclaturas</button>
+                  <button type="button" role="radio" aria-checked={nameMode === 'full'} className={nameMode === 'full' ? 'is-selected' : ''} onClick={() => setNameMode('full')}>Nombres completos</button>
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="share-actions-row">
+            <button className="secondary" type="button" onClick={() => window.print()}><Printer size={14} /> Imprimir / PDF</button>
+            <button className="primary" type="button" onClick={download}><Download size={14} /> Descargar imagen</button>
+          </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
-          <button
-            className="secondary"
-            style={{ minHeight: '36px', display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '0 12px' }}
-            onClick={() => window.print()}
-          >
-            <Printer size={14} /> Imprimir / PDF
-          </button>
-          <button
-            className="primary"
-            style={{ minHeight: '36px', display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '0 12px' }}
-            onClick={() => void downloadRepertoireImage(event, items, template)}
-          >
-            <Download size={14} /> Descargar imagen
-          </button>
+        <div className="share-preview-stage">
+          {document === 'repertoire' ? <RepertoirePreviewCard event={data.event} items={items} template={template} />
+            : document === 'designations' ? <DesignationsPreviewCard event={data.event} items={designationItems} baseAssignments={data.baseAssignments || {}} membersMap={members} nameMode={nameMode} template={template} />
+            : <InstrumentalistSeatingPreview event={data.event} members={members} assignments={seatingAssignments} seatCounts={seatingSeatCounts} nameMode={nameMode} template={template} />}
         </div>
-
-        <RepertoirePreviewCard event={event} items={items} template={template} />
-        <p className="repertoire-share-help">
-          Esta presentación es la versión de lectura del orden del culto. Puedes imprimirla, guardarla como PDF o descargarla como imagen.
-        </p>
+        <p className="repertoire-share-help">Vista de solo lectura para músicos. Aquí puedes consultar el repertorio, las designaciones de alabanzas y la distribución de instrumentistas.</p>
       </section>
     </main>
   );

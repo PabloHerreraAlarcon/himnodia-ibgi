@@ -91,7 +91,12 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     }
   }
 
-  const activeMusicalMembers = activeUserRows.filter(u => isMusicalMember(u as ActiveMember) || assignedUserIds.has(u.id));
+  // Editors need the full active roster to assign or replace people. A musician
+  // only needs the names referenced by this published activity; do not expose
+  // the rest of the active team through the detail endpoint.
+  const activeMusicalMembers = activeUserRows.filter(u => access.canEdit
+    ? isMusicalMember(u as ActiveMember) || assignedUserIds.has(u.id)
+    : assignedUserIds.has(u.id));
 
   const songSettingsBySong = new Map<number, { voiceCount: number; overrideInstruments: boolean }>();
   for (const row of songSettingRows) {
