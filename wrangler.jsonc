@@ -1,0 +1,34 @@
+{
+  // Himnodia IBGI — Configuración de Cloudflare Workers (deploy directo)
+  // Este archivo es leído por @cloudflare/vite-plugin durante dev y build.
+  // No contiene secretos. Los valores NEXT_PUBLIC_* se inyectan en build-time
+  // desde .env.production (no versionado). NEXT_PUBLIC_SITE_URL se definirá
+  // una vez que se obtenga la URL real *.workers.dev del primer deploy.
+
+  "name": "himnodia-ibgi",
+  "account_id": "6a00747d75da888b2bd88cce4e1746b7",
+  "compatibility_date": "2026-08-20",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // D1 — base de datos relacional de producción
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "himnodia-ibgi-production",
+      "database_id": "89c13625-8de3-4c58-8d0b-cb59e4fceb1d"
+    }
+  ],
+
+  // R2 — almacenamiento de archivos musicales y recursos
+  "r2_buckets": [
+    {
+      "binding": "FILES",
+      "bucket_name": "himnodia-ibgi-files"
+    }
+  ],
+
+  // Variables de entorno runtime del Worker (vacío por ahora)
+  // NEXT_PUBLIC_* se inyectan en el bundle del cliente durante vinext build,
+  // no como vars del Worker. Se configurarán en .env.production local.
+  "vars": {}
+}
