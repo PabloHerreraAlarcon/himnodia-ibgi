@@ -12,8 +12,8 @@ import { PrimaryNavigation } from './ui/primary-navigation';
 import { SidebarProfile } from './ui/sidebar-profile';
 
 const emptySong: Song = {id:'',title:'No hay himnos en la biblioteca',originalTitle:'',authors:[],translator:'',year:null,key:'',keyName:'',timeSignature:'',bpm:null,themes:[],musicians:'',scripture:'',history:'',lyric:[],category:'hymn',resources:[]};
-const mobilePageSize = 10;
-const desktopPageSize = 15;
+const mobilePageSize = 15;
+const desktopPageSize = 20;
 const titleCollator = new Intl.Collator('es',{sensitivity:'base',numeric:true});
 
 const structureLabel = /^(?:VERSO|ESTROFA|ESTRIBILLO|CORO|PUENTE|PRE[- ]?CORO|INTRO|INTERLUDIO|FINAL|CODA)(?:\s+\d+)?(?:\s*\([^)]*\))?$/i;
@@ -147,7 +147,22 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
     setFiltersOpen(false);
   };
   const filterBy=(value:string)=>{setQuery(value);resetPagination();document.querySelector('.library-panel')?.scrollIntoView({behavior:'smooth',block:'start'});};
-  const selectSong=(id:string)=>{setSelectedId(id);setSongMenuOpen(false);setActionError('');detailPanelRef.current?.scrollTo({top:0,behavior:'smooth'});};
+  const selectSong=(id:string)=>{
+    setSelectedId(id);
+    setSongMenuOpen(false);
+    setActionError('');
+    window.requestAnimationFrame(()=>{
+      const detailPanel=detailPanelRef.current;
+      if(!detailPanel)return;
+      const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if(window.matchMedia('(max-width: 820px)').matches){
+        detailPanel.scrollTo({top:0,behavior:'auto'});
+        detailPanel.scrollIntoView({behavior:reducedMotion?'auto':'smooth',block:'start'});
+        return;
+      }
+      detailPanel.scrollTo({top:0,behavior:reducedMotion?'auto':'smooth'});
+    });
+  };
   const goToMobilePage=(page:number)=>{setMobilePage(Math.max(0,Math.min(page,mobilePageCount-1)));document.querySelector('.song-list')?.scrollIntoView({behavior:'smooth',block:'start'});};
   const goToDesktopPage=(page:number)=>{setDesktopPage(Math.max(0,Math.min(page,desktopPageCount-1)));document.querySelector('.song-list')?.scrollIntoView({behavior:'smooth',block:'start'});};
   const playResource=(resource:Resource)=>{if(playing===resource.label){audioRef.current?.pause();setPlaying(null);return;}audioRef.current?.pause();setActionError('');if(resource.url){const audio=new Audio(resource.url);audioRef.current=audio;audio.onended=()=>setPlaying(null);audio.onerror=()=>{setPlaying(null);setActionError('No pudimos reproducir este audio. Puedes intentar abrir el recurso directamente.');};audio.play().then(()=>setPlaying(resource.label)).catch(()=>{setPlaying(null);setActionError('El navegador no permitió iniciar el audio. Inténtalo nuevamente desde el botón Reproducir.');});}else setActionError('Este audio no tiene un archivo disponible.');};
