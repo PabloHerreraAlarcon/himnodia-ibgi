@@ -30,7 +30,11 @@ type ResearchSourceInput={title:string;publisher:string;url:string;supports:stri
 const RESOURCE_VISIBILITY = new Set<ResourceVisibility>(['public', 'private']);
 
 export async function GET(request: NextRequest) {
-  return NextResponse.json(await loadCatalogPayload(request), { headers: { 'Cache-Control': 'no-store' } });
+  const view=request.nextUrl.searchParams.get('view');
+  const rawDetail=request.nextUrl.searchParams.get('detail')?.replace(/^db-/,'');
+  const detailId=rawDetail?Number(rawDetail):undefined;
+  if(rawDetail&&(!Number.isInteger(detailId)||Number(detailId)<=0))return NextResponse.json({error:'Himno no válido.'},{status:400});
+  return NextResponse.json(await loadCatalogPayload(request,undefined,view==='summary'?{summary:true}:detailId?{detailId}:{}), { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export async function POST(request: NextRequest) {

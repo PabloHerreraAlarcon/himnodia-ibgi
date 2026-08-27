@@ -73,14 +73,17 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
   useEffect(()=>{
     if(initialPayload.songs.length>=initialPayload.totalSongs)return;
     const controller=new AbortController();
-    fetch('/api/songs',{headers:{Accept:'application/json'},cache:'no-store',signal:controller.signal})
+    fetch('/api/songs?view=summary',{headers:{Accept:'application/json'},cache:'no-store',signal:controller.signal})
       .then(async response=>{
         if(!response.ok)throw new Error('No pudimos completar la carga de la biblioteca.');
         return response.json() as Promise<CatalogPayload>;
       })
       .then(payload=>{
         if(!Array.isArray(payload.songs))throw new Error('La respuesta de la biblioteca no es válida.');
-        setSongs(payload.songs);
+        setSongs(current=>{
+          const detailed=new Map(current.filter(song=>song.detailLoaded).map(song=>[song.id,song]));
+          return payload.songs.map(song=>detailed.get(song.id)??song);
+        });
       })
       .catch(reason=>{
         if(reason instanceof DOMException&&reason.name==='AbortError')return;
@@ -172,6 +175,20 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
     setSelectedId(id);
     setSongMenuOpen(false);
     setActionError('');
+    const target=songs.find(song=>song.id===id);
+    if(target&&!target.detailLoaded){
+      fetch(`/api/songs?detail=${encodeURIComponent(id)}`,{headers:{Accept:'application/json'},cache:'no-store'})
+        .then(async response=>{
+          if(!response.ok)throw new Error('No pudimos cargar la ficha completa del himno.');
+          return response.json() as Promise<CatalogPayload>;
+        })
+        .then(payload=>{
+          const detail=payload.songs[0];
+          if(!detail)throw new Error('El himno ya no está disponible.');
+          setSongs(current=>current.map(song=>song.id===detail.id?detail:song));
+        })
+        .catch(reason=>setActionError(reason instanceof Error?reason.message:'No pudimos cargar la ficha completa del himno.'));
+    }
     window.requestAnimationFrame(()=>{
       const detailPanel=detailPanelRef.current;
       if(!detailPanel)return;

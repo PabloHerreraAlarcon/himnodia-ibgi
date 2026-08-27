@@ -1,5 +1,16 @@
 # Himnodia IBGI — Registro de cambios
 
+## 2026-08-27
+
+### Integridad editorial y rendimiento del catálogo
+
+- Se completaron en producción únicamente los metadatos editoriales que estaban vacíos, usando como referencia el catálogo local y conservando sin reemplazo los tres valores remotos que diferían.
+- La sincronización se respaldó antes y después, verificó la integridad de ambas bases y dejó sin cambios letras, usuarios, repertorios, secciones, designaciones, recursos y estados de publicación.
+- Se incorporaron utilidades reutilizables para auditar la diferencia editorial y aplicar SQL remoto en lotes idempotentes y seguros para cadenas multilínea.
+- La portada ahora entrega solo las primeras 20 alabanzas y la aplicación completa el índice mediante un resumen liviano; letras, reseñas, fuentes y recursos se cargan únicamente al seleccionar una ficha.
+- La API de detalle valida el identificador, impide cachear respuestas privadas y evita las consultas masivas que elevaban el consumo de CPU del Worker.
+- Se añadieron pruebas de regresión para conservar la paginación inicial, la carga bajo demanda y el límite de campos permitido en la sincronización editorial.
+
 ## 2026-08-26
 
 ### Estabilización operacional y seguridad

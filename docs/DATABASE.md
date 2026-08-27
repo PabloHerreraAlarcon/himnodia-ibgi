@@ -240,6 +240,8 @@ Cuando `d1_migrations` confirma la migración vigente, `ensureCatalogSchema()` t
 
 La sincronización operativa local→producción se genera con `scripts/build-operational-sync.mjs`. El proceso exige una instantánea remota, comprueba integridad y claves foráneas, mapea el administrador remoto y emite exclusivamente inserciones controladas y actualizaciones explícitas de ciclo de vida.
 
+La sincronización editorial local→producción se audita con `scripts/build-catalog-metadata-sync.mjs`. Requiere una instantánea SQL remota y produce un archivo idempotente que solo completa campos bibliográficos vacíos y fuentes documentales ausentes. Los conflictos se informan y se conserva siempre el valor de producción. No modifica letras, ciclo de vida, integrantes, autenticación, actividades, repertorios, designaciones ni recursos. Antes de aplicarla se debe exportar D1; `scripts/apply-d1-sql-batches.mjs` ejecuta el resultado en lotes que respetan cadenas SQL multilínea.
+
 ## Fotografías de perfil
 
 Las fotografías no añaden columnas ni tablas a D1. Se guardan en R2 con la clave estable `profiles/{userId}/avatar.webp`; por ello una actualización reemplaza el objeto anterior y no afecta repertorios, designaciones ni relaciones del usuario.
