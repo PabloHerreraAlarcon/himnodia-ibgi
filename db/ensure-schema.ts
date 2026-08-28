@@ -40,6 +40,7 @@ async function initialize() {
     { worshipResearchBatch1 },
     { worshipResearchBatch2 },
     { worshipResearchBatch3 },
+    { worshipResearchBatch4 },
   ] = await Promise.all([
     import('../lib/seed-songs'),
     import('../lib/drive-tonality-backfill'),
@@ -63,6 +64,7 @@ async function initialize() {
     import('../lib/worship-research-batch-1'),
     import('../lib/worship-research-batch-2'),
     import('../lib/worship-research-batch-3'),
+    import('../lib/worship-research-batch-4'),
   ]);
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY NOT NULL, auth_subject TEXT, email TEXT NOT NULL, first_name TEXT NOT NULL, last_name TEXT NOT NULL, age INTEGER, musical_code TEXT, instruments TEXT, status TEXT DEFAULT 'invited' NOT NULL, role TEXT DEFAULT 'musician' NOT NULL, created_at INTEGER NOT NULL, last_login_at INTEGER)`),
@@ -554,6 +556,7 @@ async function initialize() {
     ['worship_research_batch_1_v1','worship_1',worshipResearchBatch1],
     ['worship_research_batch_2_v1','worship_2',worshipResearchBatch2],
     ['worship_research_batch_3_v1','worship_3',worshipResearchBatch3],
+    ['worship_research_batch_4_v1','worship_4',worshipResearchBatch4],
   ] as const){
     const applied=await db.prepare('SELECT value FROM app_meta WHERE key=?').bind(batchKey).first<{value:string}>();
     if(applied)continue;
