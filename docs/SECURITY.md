@@ -74,6 +74,9 @@ El código fuente registra formalmente eventos en la tabla `audit_log` para las 
 - `user.profile_updated`, `user.avatar_updated` y `user.avatar_removed`: cambios personales realizados por el integrante autenticado.
 - `drive.import.batch`: Proceso de importación masiva por lotes (`app/api/admin/import-drive/route.ts`).
 - `drive.tonality.backfill`: Aplicación de backfill de tonalidades inicial (`db/ensure-schema.ts`).
+- `auth.login_succeeded` y `auth.logout`: inicio correcto y cierre voluntario de sesión. No almacenan contraseña, token, cookie, dirección IP ni credenciales.
+
+La consulta del registro completo se limita al rol `admin` en `/admin?section=activity`. La interfaz no muestra el JSON original: traduce las acciones mediante una taxonomía central y solo expone detalles incluidos expresamente en una lista segura. La navegación, las búsquedas y cada visualización de canciones no se registran como auditoría para evitar vigilancia innecesaria y escrituras masivas en D1.
 
 ---
 

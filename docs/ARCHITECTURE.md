@@ -99,6 +99,14 @@ Himnodia IBGI utiliza una arquitectura dual de recursos:
   - La función `getAccessContext()` (`app/permissions.ts`) cruza el identificador de usuario (`auth.users.id` de Supabase) con la tabla `users` de D1 (`auth_subject`).
   - Al recibir una invitación, el sistema reclama automáticamente la cuenta cuando el usuario inicia sesión con el correo correspondiente, activando el estado del miembro y asignando su rol.
 
+### Auditoría administrativa
+
+- `audit_log` conserva cambios funcionales y accesos relevantes; no se utiliza para registrar búsquedas, pulsaciones ni cada ficha consultada.
+- `/admin?section=activity` consulta el registro exclusivamente en servidor y exige rol `admin` antes de obtener datos.
+- La vista pagina 50 eventos, filtra por periodo, categoría e integrante y utiliza índices por fecha, actor y acción para mantener consultas acotadas.
+- `lib/audit.ts` centraliza la taxonomía y las descripciones seguras; solo una lista explícita de detalles puede aparecer en la interfaz.
+- Los inicios y cierres de sesión se registran como eventos funcionales, pero una falla de auditoría no impide entrar o cerrar sesión.
+
 ---
 
 ## Límites arquitectónicos conocidos

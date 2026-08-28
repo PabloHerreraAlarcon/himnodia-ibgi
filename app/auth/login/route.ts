@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { findMemberForAudit, recordAudit } from '../../../lib/audit-server';
 import { createSupabaseRouteClient, safeReturnPath, sameOrigin } from '../server';
 
 export async function POST(request: NextRequest) {
@@ -12,9 +13,20 @@ export async function POST(request: NextRequest) {
   if (!client) return redirectLogin(request, returnTo, 'configuracion');
   if (!validEmail(email) || !password) return redirectLogin(request, returnTo, 'credenciales');
 
-  const { error } = await client.auth.signInWithPassword({ email, password });
+  const { data, error } = await client.auth.signInWithPassword({ email, password });
   if (error) return redirectLogin(request, returnTo, 'credenciales');
+  if (data.user) await recordLoginSafely(data.user.id, data.user.email ?? email);
   return response;
+}
+
+async function recordLoginSafely(userId: string, email: string) {
+  try {
+    const member = await findMemberForAudit({ userId, email });
+    if (!member) return;
+    await recordAudit({ actorId: member.id, action: 'auth.login_succeeded', entityType: 'auth', entityId: member.id, details: { method: 'password' } });
+  } catch (error) {
+    console.error('Failed to record successful login audit', error);
+  }
 }
 
 function redirectLogin(request: Request, returnTo: string, error: string) {

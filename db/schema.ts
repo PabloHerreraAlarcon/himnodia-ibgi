@@ -22,7 +22,12 @@ export const themes=sqliteTable('themes',{id:integer('id').primaryKey({autoIncre
 export const songThemes=sqliteTable('song_themes',{songId:integer('song_id').notNull().references(()=>songs.id,{onDelete:'cascade'}),themeId:integer('theme_id').notNull().references(()=>themes.id,{onDelete:'cascade'})},t=>[primaryKey({columns:[t.songId,t.themeId]})]);
 export const resources=sqliteTable('resources',{id:integer('id').primaryKey({autoIncrement:true}),songId:integer('song_id').notNull().references(()=>songs.id,{onDelete:'cascade'}),kind:text('kind',{enum:['score','chords','audio','video']}).notNull(),label:text('label').notNull(),visibility:text('visibility',{enum:['public','private']}).notNull().default('private'),objectKey:text('object_key'),externalUrl:text('external_url'),mimeType:text('mime_type'),createdAt:integer('created_at',{mode:'timestamp'}).notNull()});
 export const songResearchSources=sqliteTable('song_research_sources',{id:integer('id').primaryKey({autoIncrement:true}),songId:integer('song_id').notNull().references(()=>songs.id,{onDelete:'cascade'}),title:text('title').notNull(),publisher:text('publisher'),url:text('url').notNull(),supports:text('supports').notNull(),notes:text('notes'),accessedAt:integer('accessed_at',{mode:'timestamp'}).notNull(),createdAt:integer('created_at',{mode:'timestamp'}).notNull()},table=>[index('idx_song_research_sources_song_id').on(table.songId)]);
-export const auditLog=sqliteTable('audit_log',{id:integer('id').primaryKey({autoIncrement:true}),actorId:text('actor_id').references(()=>users.id),action:text('action').notNull(),entityType:text('entity_type').notNull(),entityId:text('entity_id'),details:text('details'),createdAt:integer('created_at',{mode:'timestamp'}).notNull()});
+export const auditLog=sqliteTable('audit_log',{id:integer('id').primaryKey({autoIncrement:true}),actorId:text('actor_id').references(()=>users.id),action:text('action').notNull(),entityType:text('entity_type').notNull(),entityId:text('entity_id'),details:text('details'),createdAt:integer('created_at',{mode:'timestamp'}).notNull()},table=>[
+  index('idx_audit_log_created_at').on(table.createdAt),
+  index('idx_audit_log_actor_created_at').on(table.actorId,table.createdAt),
+  index('idx_audit_log_action_created_at').on(table.action,table.createdAt),
+  index('idx_audit_log_entity').on(table.entityType,table.entityId),
+]);
 
 export const ministryEvents=sqliteTable('ministry_events',{
   id:integer('id').primaryKey({autoIncrement:true}),

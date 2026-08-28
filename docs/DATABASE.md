@@ -185,7 +185,12 @@ Registro persistente de acciones auditables realizadas en la aplicación.
 | `created_at` | `INTEGER` (Timestamp) | `NOT NULL` | Fecha y hora del evento. |
 
 **Índices**:
+- `idx_audit_log_created_at` (`created_at`)
+- `idx_audit_log_actor_created_at` (`actor_id`, `created_at`)
+- `idx_audit_log_action_created_at` (`action`, `created_at`)
 - `idx_audit_log_entity` (`entity_type`, `entity_id`)
+
+El panel administrativo consume este registro con paginación de 50 filas. Las vistas de canciones y las búsquedas no escriben en esta tabla; se reserva para acciones que modifican estado y eventos de acceso relevantes.
 
 ---
 

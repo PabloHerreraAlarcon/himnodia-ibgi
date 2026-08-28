@@ -55,6 +55,7 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 - `/admin`: Panel administrativo con secciones:
   - `Resumen`: Métricas generales del sistema.
   - `Usuarios y roles`: Invitación de integrantes, asignación de roles y estados, y envío de correos de acceso.
+  - `Actividad`: Registro administrativo paginado con filtros por periodo, área e integrante; traduce los eventos auditables a descripciones legibles sin mostrar datos sensibles.
   - `Seguridad`: Visualización de los controles de acceso y políticas de visibilidad.
   - `Importar desde Drive`: Importación masiva por lotes de canciones y recursos revisados.
 
