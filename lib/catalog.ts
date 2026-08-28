@@ -11,7 +11,7 @@ export type ResearchSource={title:string;publisher:string;url:string;supports:st
 export type CatalogViewer={signedIn:boolean;member:boolean;role:'admin'|'coordinator'|'musician'|null;displayName:string|null;canViewDirectorNotes:boolean;canEdit:boolean;isAdmin:boolean};
 export type CatalogSong={id:string;title:string;originalTitle:string;authors:string[];translator:string;year:number|string|null;key:string;keyName:string;timeSignature:string;bpm:number|null;themes:string[];musicians:string;scripture:string;history:string;researchSources?:ResearchSource[];directorNotes?:string;requiresAttention?:boolean;lyric:string[];category?:'hymn'|'worship'|'exaltation';youtubeUrl?:string|null;resources:CatalogResource[];detailLoaded?:boolean};
 export type CatalogPayload={songs:CatalogSong[];totalSongs:number;viewer:CatalogViewer;catalogs:{titles:string[];contributors:string[];themes:string[]};workflow:{drafts:number;archived:number}};
-export type CatalogLoadOptions={summary?:boolean;limit?:number;selectedId?:number;detailId?:number};
+export type CatalogLoadOptions={summary?:boolean;limit?:number;selectedId?:number;detailId?:number;includeSelectedDetail?:boolean};
 
 export const seedTitles=['Santo, Santo, Santo','Castillo fuerte es nuestro Dios','Oh, criaturas del Señor','En Cristo solamente'];
 export { participationOptions, type ParticipationOption } from './participation';
@@ -23,7 +23,7 @@ export async function loadCatalogPayload(request?: NextRequest, response?: NextR
   await ensureCatalogSchema();
   const db=getDb();
   const active=and(eq(songs.published,true),isNull(songs.archivedAt),isNull(songs.deletedAt));
-  const summarySelection={id:songs.id,title:songs.title,originalTitle:songs.originalTitle,yearWritten:songs.yearWritten,yearLabel:songs.yearLabel,author:songs.author,translator:songs.translator,category:songs.category,theme:songs.theme,instrumentation:songs.instrumentation,musicalKey:songs.musicalKey,timeSignature:songs.timeSignature,bpm:songs.bpm};
+  const summarySelection={id:songs.id,title:songs.title,originalTitle:songs.originalTitle,yearWritten:songs.yearWritten,yearLabel:songs.yearLabel,author:songs.author,translator:songs.translator,category:songs.category,theme:songs.theme,instrumentation:songs.instrumentation,musicalKey:songs.musicalKey,timeSignature:songs.timeSignature,bpm:songs.bpm,directorNotes:songs.directorNotes,requiresAttention:songs.requiresAttention};
   const baseQuery=options.summary
     ? db.select(summarySelection).from(songs).where(active).orderBy(asc(songs.title),asc(songs.id))
     : db.select().from(songs).where(active).orderBy(asc(songs.title),asc(songs.id));
@@ -32,15 +32,29 @@ export async function loadCatalogPayload(request?: NextRequest, response?: NextR
     : options.limit
       ? await baseQuery.limit(options.limit).all()
       : await baseQuery.all()) as Array<Partial<typeof songs.$inferSelect>&Pick<typeof songs.$inferSelect,'id'|'title'|'author'|'category'>>;
+  let requestedSummaryDetailId=options.summary&&options.includeSelectedDetail
+    ? options.selectedId??hymnRows[0]?.id
+    : undefined;
+  if(requestedSummaryDetailId){
+    let selected=await db.select().from(songs).where(and(active,eq(songs.id,requestedSummaryDetailId))).limit(1).get();
+    if(!selected&&hymnRows[0]?.id){
+      requestedSummaryDetailId=hymnRows[0].id;
+      selected=await db.select().from(songs).where(and(active,eq(songs.id,requestedSummaryDetailId))).limit(1).get();
+    }
+    if(selected){
+      const selectedIndex=hymnRows.findIndex(song=>song.id===selected.id);
+      if(selectedIndex>=0)hymnRows[selectedIndex]=selected;
+      else hymnRows=[selected,...hymnRows];
+    }
+  }
   if(!options.summary&&options.selectedId&&!hymnRows.some(song=>song.id===options.selectedId)){
     const selected=await db.select().from(songs).where(and(active,eq(songs.id,options.selectedId))).limit(1).get();
     if(selected)hymnRows=[selected,...hymnRows];
   }
   const songIds=hymnRows.map(song=>song.id);
+  const detailIds=new Set(options.summary?[requestedSummaryDetailId].filter((id):id is number=>Boolean(id)):songIds);
   const scoped= songIds.length ? inArray(songContributors.songId,songIds) : sql`0=1`;
   const scopedThemes= songIds.length ? inArray(songThemes.songId,songIds) : sql`0=1`;
-  const scopedResources= songIds.length ? inArray(resources.songId,songIds) : sql`0=1`;
-  const scopedSources= songIds.length ? inArray(songResearchSources.songId,songIds) : sql`0=1`;
   const unboundedSummary=Boolean(options.summary&&!options.limit&&!options.detailId);
   const [peopleRows,themeLinkRows,fileRows,researchSourceRows,contributorRows,themeRows,titleRows,totalRow]=await Promise.all([
     unboundedSummary
@@ -56,12 +70,12 @@ export async function loadCatalogPayload(request?: NextRequest, response?: NextR
       : db.select({songId:songThemes.songId,name:themes.name}).from(songThemes).innerJoin(themes,eq(songThemes.themeId,themes.id))
         .where(scopedThemes).orderBy(asc(songThemes.songId),asc(themes.name)).all(),
     db.select({songId:resources.songId,id:resources.id,kind:resources.kind,label:resources.label,visibility:resources.visibility,objectKey:resources.objectKey,externalUrl:resources.externalUrl})
-      .from(resources).where(options.summary?sql`0=1`:scopedResources).orderBy(asc(resources.songId),asc(resources.id)).all(),
-    db.select().from(songResearchSources).where(options.summary?sql`0=1`:scopedSources).orderBy(asc(songResearchSources.songId),asc(songResearchSources.id)).all(),
-    db.select({name:contributors.name}).from(contributors).orderBy(asc(contributors.name)).all(),
-    db.select({name:themes.name}).from(themes).orderBy(asc(themes.name)).all(),
-    db.select({title:songs.title}).from(songs).where(active).orderBy(asc(songs.title)).all(),
-    db.select({count:sql<number>`count(*)`}).from(songs).where(active).get(),
+      .from(resources).where(detailIds.size?inArray(resources.songId,[...detailIds]):sql`0=1`).orderBy(asc(resources.songId),asc(resources.id)).all(),
+    db.select().from(songResearchSources).where(detailIds.size?inArray(songResearchSources.songId,[...detailIds]):sql`0=1`).orderBy(asc(songResearchSources.songId),asc(songResearchSources.id)).all(),
+    options.detailId?Promise.resolve([]):db.select({name:contributors.name}).from(contributors).orderBy(asc(contributors.name)).all(),
+    options.detailId?Promise.resolve([]):db.select({name:themes.name}).from(themes).orderBy(asc(themes.name)).all(),
+    options.detailId?Promise.resolve([]):db.select({title:songs.title}).from(songs).where(active).orderBy(asc(songs.title)).all(),
+    options.detailId?Promise.resolve({count:hymnRows.length}):db.select({count:sql<number>`count(*)`}).from(songs).where(active).get(),
   ]);
   const peopleBySong=groupBy(peopleRows,row=>row.songId);
   const themesBySong=groupBy(themeLinkRows,row=>row.songId);
@@ -82,11 +96,11 @@ export async function loadCatalogPayload(request?: NextRequest, response?: NextR
         label:file.label,kind:file.kind==='audio'?'AUDIO':file.kind==='chords'?'CHORDS':'SCORE',visibility:file.visibility==='private'?'private':'public',
         meta:file.externalUrl?(file.kind==='audio'?'Audio en Google Drive':'Archivo en Google Drive'):file.kind==='audio'?'Audio subido':file.kind==='chords'?'Cifrado o acordes':'Partitura PDF',
         url:file.objectKey?`/api/resources/${file.id}`:file.externalUrl,external:Boolean(file.externalUrl&&!file.objectKey),
-      })),detailLoaded:!options.summary,
+      })),detailLoaded:detailIds.has(hymn.id),
     };
   });
   result.sort((a, b) => a.title.localeCompare(b.title, "es", { sensitivity: "base" }));
-  const [draftCount,archiveCount]=access.canEdit?await Promise.all([
+  const [draftCount,archiveCount]=access.canEdit&&!options.detailId?await Promise.all([
     db.select({count:sql<number>`count(*)`}).from(songs).where(and(eq(songs.published,false),isNull(songs.archivedAt),isNull(songs.deletedAt))).get(),
     db.select({count:sql<number>`count(*)`}).from(songs).where(and(isNotNull(songs.archivedAt),isNull(songs.deletedAt))).get(),
   ]):[{count:0},{count:0}];

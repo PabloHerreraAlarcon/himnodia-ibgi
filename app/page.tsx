@@ -7,8 +7,12 @@ const initialCatalogSize=20;
 export default async function Home({searchParams}:{searchParams:Promise<{song?:string}>}){
   const params=await searchParams;
   const requestedId=Number(params.song?.replace(/^db-/,''));
-  const payload=await loadCatalogPayload(undefined,undefined,{limit:initialCatalogSize,selectedId:Number.isInteger(requestedId)&&requestedId>0?requestedId:undefined});
+  const payload=await loadCatalogPayload(undefined,undefined,{
+    summary:true,
+    limit:initialCatalogSize,
+    includeSelectedDetail:true,
+    selectedId:Number.isInteger(requestedId)&&requestedId>0?requestedId:undefined,
+  });
   const initialSelectedId=params.song&&payload.songs.some(song=>song.id===params.song)?params.song:payload.songs[0]?.id;
-  const initialSongs=payload.songs.slice(0,initialCatalogSize);
-  return <LibraryClient initialPayload={{...payload,songs:initialSongs}} initialSelectedId={initialSelectedId}/>;
+  return <LibraryClient initialPayload={payload} initialSelectedId={initialSelectedId}/>;
 }

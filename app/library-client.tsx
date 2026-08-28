@@ -14,6 +14,7 @@ import { SidebarProfile } from './ui/sidebar-profile';
 const emptySong: Song = {id:'',title:'No hay himnos en la biblioteca',originalTitle:'',authors:[],translator:'',year:null,key:'',keyName:'',timeSignature:'',bpm:null,themes:[],musicians:'',scripture:'',history:'',lyric:[],category:'hymn',resources:[]};
 const mobilePageSize = 15;
 const desktopPageSize = 20;
+const detailCacheSize = 24;
 const titleCollator = new Intl.Collator('es',{sensitivity:'base',numeric:true});
 
 const structureLabel = /^(?:VERSO|ESTROFA|ESTRIBILLO|CORO|PUENTE|PRE[- ]?CORO|INTRO|INTERLUDIO|FINAL|CODA)(?:\s+\d+)?(?:\s*\([^)]*\))?$/i;
@@ -41,6 +42,8 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
   const [songs,setSongs]=useState<Song[]>(initialPayload.songs);
   const [catalogLoading,setCatalogLoading]=useState(initialPayload.songs.length<initialPayload.totalSongs);
   const [selectedId,setSelectedId]=useState<string>(initialSelectedId||initialPayload.songs[0]?.id||'');
+  const [selectedDetail,setSelectedDetail]=useState<Song|undefined>(()=>initialPayload.songs.find(song=>song.id===(initialSelectedId||initialPayload.songs[0]?.id)&&song.detailLoaded));
+  const [detailLoadingId,setDetailLoadingId]=useState<string|null>(null);
   const [query,setQuery]=useState('');
   const [categoryFilter,setCategoryFilter]=useState<'all'|'hymn'|'worship'|'exaltation'>('all');
   const [sortMode,setSortMode]=useState<'alphabetical'|'recent'>('alphabetical');
@@ -67,6 +70,8 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
   const searchRef=useRef<HTMLInputElement|null>(null);
   const dialogRef=useRef<HTMLElement|null>(null);
   const detailPanelRef=useRef<HTMLElement|null>(null);
+  const detailCacheRef=useRef<Map<string,Song>>(new Map(initialPayload.songs.filter(song=>song.detailLoaded).map(song=>[song.id,song])));
+  const detailRequestRef=useRef<{id:string;controller:AbortController}|null>(null);
 
   const viewer:Viewer=initialPayload.viewer;
 
@@ -80,10 +85,7 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
       })
       .then(payload=>{
         if(!Array.isArray(payload.songs))throw new Error('La respuesta de la biblioteca no es válida.');
-        setSongs(current=>{
-          const detailed=new Map(current.filter(song=>song.detailLoaded).map(song=>[song.id,song]));
-          return payload.songs.map(song=>detailed.get(song.id)??song);
-        });
+        setSongs(payload.songs);
       })
       .catch(reason=>{
         if(reason instanceof DOMException&&reason.name==='AbortError')return;
@@ -92,6 +94,8 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
       .finally(()=>setCatalogLoading(false));
     return()=>controller.abort();
   },[initialPayload.songs.length,initialPayload.totalSongs]);
+
+  useEffect(()=>()=>detailRequestRef.current?.controller.abort(),[]);
 
   const activeAdvancedCount =
     (keyFilter !== 'all' ? 1 : 0) +
@@ -152,7 +156,9 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
   const mobileEnd=mobileStart+mobilePageSize;
   const desktopStart=safeDesktopPage*desktopPageSize;
   const desktopEnd=Math.min(desktopStart+desktopPageSize,filtered.length);
-  const selected=songs.find(s=>s.id===selectedId)??songs[0]??emptySong;
+  const selectedSummary=songs.find(s=>s.id===selectedId)??songs[0]??emptySong;
+  const selected=selectedDetail?.id===selectedId?selectedDetail:selectedSummary;
+  const detailLoading=detailLoadingId===selectedId;
   const visibleTab=tab==='notas'&&(!viewer.canViewDirectorNotes||(!selected.directorNotes&&!selected.requiresAttention))?'letra':tab;
 
   const resetPagination=()=>{setMobilePage(0);setDesktopPage(0);};
@@ -171,13 +177,35 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
     setFiltersOpen(false);
   };
   const filterBy=(value:string)=>{setQuery(value);resetPagination();document.querySelector('.library-panel')?.scrollIntoView({behavior:'smooth',block:'start'});};
+  const rememberDetail=(detail:Song)=>{
+    const cache=detailCacheRef.current;
+    cache.delete(detail.id);
+    cache.set(detail.id,detail);
+    while(cache.size>detailCacheSize){
+      const oldest=cache.keys().next().value as string|undefined;
+      if(!oldest)break;
+      cache.delete(oldest);
+    }
+  };
   const selectSong=(id:string)=>{
     setSelectedId(id);
     setSongMenuOpen(false);
     setActionError('');
     const target=songs.find(song=>song.id===id);
-    if(target&&!target.detailLoaded){
-      fetch(`/api/songs?detail=${encodeURIComponent(id)}`,{headers:{Accept:'application/json'},cache:'no-store'})
+    const cached=detailCacheRef.current.get(id);
+    if(cached){
+      rememberDetail(cached);
+      setSelectedDetail(cached);
+      setDetailLoadingId(null);
+      detailRequestRef.current?.controller.abort();
+      detailRequestRef.current=null;
+    }else if(target&&!target.detailLoaded){
+      detailRequestRef.current?.controller.abort();
+      const controller=new AbortController();
+      detailRequestRef.current={id,controller};
+      setSelectedDetail(undefined);
+      setDetailLoadingId(id);
+      fetch(`/api/songs?detail=${encodeURIComponent(id)}`,{headers:{Accept:'application/json'},cache:'no-store',signal:controller.signal})
         .then(async response=>{
           if(!response.ok)throw new Error('No pudimos cargar la ficha completa del himno.');
           return response.json() as Promise<CatalogPayload>;
@@ -185,9 +213,22 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
         .then(payload=>{
           const detail=payload.songs[0];
           if(!detail)throw new Error('El himno ya no está disponible.');
-          setSongs(current=>current.map(song=>song.id===detail.id?detail:song));
+          rememberDetail(detail);
+          if(detailRequestRef.current?.id===detail.id)setSelectedDetail(detail);
         })
-        .catch(reason=>setActionError(reason instanceof Error?reason.message:'No pudimos cargar la ficha completa del himno.'));
+        .catch(reason=>{
+          if(reason instanceof DOMException&&reason.name==='AbortError')return;
+          if(detailRequestRef.current?.id===id)setActionError(reason instanceof Error?reason.message:'No pudimos cargar la ficha completa del himno.');
+        })
+        .finally(()=>{
+          if(detailRequestRef.current?.id===id){
+            detailRequestRef.current=null;
+            setDetailLoadingId(null);
+          }
+        });
+    }else{
+      setSelectedDetail(target);
+      setDetailLoadingId(null);
     }
     window.requestAnimationFrame(()=>{
       const detailPanel=detailPanelRef.current;
@@ -206,9 +247,9 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
   const playResource=(resource:Resource)=>{if(playing===resource.label){audioRef.current?.pause();setPlaying(null);return;}audioRef.current?.pause();setActionError('');if(resource.url){const audio=new Audio(resource.url);audioRef.current=audio;audio.onended=()=>setPlaying(null);audio.onerror=()=>{setPlaying(null);setActionError('No pudimos reproducir este audio. Puedes intentar abrir el recurso directamente.');};audio.play().then(()=>setPlaying(resource.label)).catch(()=>{setPlaying(null);setActionError('El navegador no permitió iniciar el audio. Inténtalo nuevamente desde el botón Reproducir.');});}else setActionError('Este audio no tiene un archivo disponible.');};
   const requestTrash=()=>{setSongMenuOpen(false);setActionError('');setTrashPhrase('');setPendingAction('trash');};
   const requestArchive=()=>{setSongMenuOpen(false);setActionError('');setArchiveReason('Ya no forma parte del repertorio activo');setPendingAction('archive');};
-  const trashSelected=async()=>{if(!selected?.id.startsWith('db-')||trashPhrase!=='BORRAR')return;setActionBusy(true);setActionError('');try{const response=await fetch(`/api/songs/${encodeURIComponent(selected.id)}/trash`,{method:'POST',headers:{Accept:'application/json','X-Confirm-Delete':trashPhrase}});const data=await readJsonRecord(response);if(!response.ok)throw new Error(jsonString(data.error)||'No pudimos enviar el himno a la papelera.');const remaining=songs.filter(song=>song.id!==selected.id);setSongs(remaining);setSelectedId(remaining[0]?.id??'');setPendingAction(null);setTrashPhrase('');}catch(reason){setPendingAction(null);setTrashPhrase('');setActionError(reason instanceof Error?reason.message:'No pudimos completar la acción.');}finally{setActionBusy(false);}};
-  const archiveSelected=async()=>{if(!selected?.id.startsWith('db-'))return;const archivedSong=selected;setActionBusy(true);setActionError('');try{const response=await fetch(`/api/songs/${encodeURIComponent(selected.id)}/status`,{method:'POST',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({action:'archive',reason:archiveReason.trim()})});const data=await readJsonRecord(response);if(!response.ok)throw new Error(jsonString(data.error)||'No pudimos archivar el himno.');const remaining=songs.filter(song=>song.id!==selected.id);setSongs(remaining);setSelectedId(remaining[0]?.id??'');setPendingAction(null);setUndoArchive(archivedSong);}catch(reason){setPendingAction(null);setActionError(reason instanceof Error?reason.message:'No pudimos completar la acción.');}finally{setActionBusy(false);}};
-  const undoArchiveSelected=async()=>{if(!undoArchive)return;setActionBusy(true);setActionError('');try{const response=await fetch(`/api/songs/${encodeURIComponent(undoArchive.id)}/status`,{method:'POST',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({action:'restore'})});const data=await readJsonRecord(response);if(!response.ok)throw new Error(jsonString(data.error)||'No pudimos deshacer el archivo.');setSongs(current=>[...current,undoArchive].sort((a,b)=>titleCollator.compare(a.title,b.title)));setSelectedId(undoArchive.id);setUndoArchive(null);}catch(reason){setActionError(reason instanceof Error?reason.message:'No pudimos deshacer la acción.');}finally{setActionBusy(false);}};
+  const trashSelected=async()=>{if(!selected?.id.startsWith('db-')||trashPhrase!=='BORRAR')return;setActionBusy(true);setActionError('');try{const response=await fetch(`/api/songs/${encodeURIComponent(selected.id)}/trash`,{method:'POST',headers:{Accept:'application/json','X-Confirm-Delete':trashPhrase}});const data=await readJsonRecord(response);if(!response.ok)throw new Error(jsonString(data.error)||'No pudimos enviar el himno a la papelera.');const remaining=songs.filter(song=>song.id!==selected.id);setSongs(remaining);if(remaining[0])selectSong(remaining[0].id);else setSelectedId('');setPendingAction(null);setTrashPhrase('');}catch(reason){setPendingAction(null);setTrashPhrase('');setActionError(reason instanceof Error?reason.message:'No pudimos completar la acción.');}finally{setActionBusy(false);}};
+  const archiveSelected=async()=>{if(!selected?.id.startsWith('db-'))return;const archivedSong=selected;setActionBusy(true);setActionError('');try{const response=await fetch(`/api/songs/${encodeURIComponent(selected.id)}/status`,{method:'POST',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({action:'archive',reason:archiveReason.trim()})});const data=await readJsonRecord(response);if(!response.ok)throw new Error(jsonString(data.error)||'No pudimos archivar el himno.');const remaining=songs.filter(song=>song.id!==selected.id);setSongs(remaining);if(remaining[0])selectSong(remaining[0].id);else setSelectedId('');setPendingAction(null);setUndoArchive(archivedSong);}catch(reason){setPendingAction(null);setActionError(reason instanceof Error?reason.message:'No pudimos completar la acción.');}finally{setActionBusy(false);}};
+  const undoArchiveSelected=async()=>{if(!undoArchive)return;setActionBusy(true);setActionError('');try{const response=await fetch(`/api/songs/${encodeURIComponent(undoArchive.id)}/status`,{method:'POST',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({action:'restore'})});const data=await readJsonRecord(response);if(!response.ok)throw new Error(jsonString(data.error)||'No pudimos deshacer el archivo.');rememberDetail(undoArchive);setSongs(current=>[...current,undoArchive].sort((a,b)=>titleCollator.compare(a.title,b.title)));selectSong(undoArchive.id);setUndoArchive(null);}catch(reason){setActionError(reason instanceof Error?reason.message:'No pudimos deshacer la acción.');}finally{setActionBusy(false);}};
 
   useEffect(()=>{
     if(!filtersOpen)return;
@@ -345,8 +386,9 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
           <p className="result-count desktop-result-count">{filtered.length?`Mostrando ${desktopStart+1}–${desktopEnd} de ${filtered.length}`:'0 resultados'}</p>
           <p className="result-count mobile-result-count">{filtered.length?`Mostrando ${mobileStart+1}–${mobileEnd} de ${filtered.length}`:'0 resultados'}</p>
         </section>
-        <aside ref={detailPanelRef} className="detail-panel" aria-label={`Detalle de ${selected.title}`}>
+        <aside ref={detailPanelRef} className={`detail-panel ${detailLoading?'detail-is-loading':''}`} aria-label={`Detalle de ${selected.title}`} aria-busy={detailLoading}>
           {actionError&&<div className="inline-action-error" role="alert">{actionError}</div>}
+          {detailLoading&&<div className="detail-loading-status" role="status"><span aria-hidden="true"/>Cargando ficha…</div>}
           <div className="detail-heading"><img className="hymn-logo" src="/brand/sgv.svg" alt="SGV"/><div><p className="eyebrow">{selected.category==='worship'?'ADORACIÓN':selected.category==='exaltation'?'EXALTACIÓN':'HIMNO'} {viewer.canEdit&&<span className="state-badge state-active">Publicado</span>}</p><h2>{selected.title}</h2><p>{selected.authors.join(' · ')||'-'}</p></div>{viewer.canEdit&&selected.id.startsWith('db-')&&<div className="song-menu-wrap"><button className="more" aria-label="Opciones del himno" aria-expanded={songMenuOpen} onClick={()=>setSongMenuOpen(value=>!value)}>•••</button>{songMenuOpen&&<div className="song-menu" role="menu"><Link role="menuitem" href={`/hymnos/${encodeURIComponent(selected.id)}/editar`}>Editar himno</Link><button role="menuitem" disabled={actionBusy} onClick={requestArchive}>Archivar himno</button><button role="menuitem" className="trash-option" disabled={actionBusy} onClick={requestTrash}>Mover a papelera</button></div>}</div>}</div>
           <div className="facts"><span><small>TONALIDAD</small><b>{selected.key?`${selected.key} (${selected.keyName})`:'-'}</b></span><span><small>COMPÁS</small><b>{selected.timeSignature||'-'}</b></span><span><small>TEMPO</small><b>{selected.bpm?`${selected.bpm} BPM`:'-'}</b></span><span><small>AÑO</small><b>{selected.year??'-'}</b></span></div>
           <dl className="hymn-identity"><div><dt>AUTORÍA</dt><dd>{selected.authors.length?selected.authors.map(author=><button key={author} onClick={()=>filterBy(author)}>{author}</button>):'-'}</dd></div><div><dt>TÍTULO ORIGINAL</dt><dd>{selected.originalTitle||'-'}</dd></div><div><dt>TRADUCCIÓN</dt><dd>{selected.translator?<button onClick={()=>filterBy(selected.translator)}>{selected.translator}</button>:'-'}</dd></div><div><dt>REFERENCIAS BÍBLICAS</dt><dd className="scripture-list">{selected.scripture?splitScriptures(selected.scripture).map(reference=><span key={reference}>{reference}</span>):'-'}</dd></div></dl>

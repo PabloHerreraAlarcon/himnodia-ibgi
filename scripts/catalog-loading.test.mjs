@@ -4,18 +4,21 @@ import test from 'node:test';
 
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 
-test('la portada limita la carga inicial y conserva la selección solicitada', () => {
+test('la portada entrega el índice liviano y solo una ficha completa', () => {
   const page = read('app/page.tsx');
-  assert.match(page, /initialCatalogSize=20/);
+  assert.match(page, /summary:true/);
   assert.match(page, /limit:initialCatalogSize/);
+  assert.match(page, /includeSelectedDetail:true/);
   assert.match(page, /selectedId:/);
 });
 
-test('la biblioteca completa el índice con resúmenes y carga una ficha a demanda', () => {
+test('la biblioteca carga fichas a demanda sin repetir ni dejar solicitudes obsoletas', () => {
   const client = read('app/library-client.tsx');
   assert.match(client, /\/api\/songs\?view=summary/);
   assert.match(client, /\/api\/songs\?detail=/);
-  assert.match(client, /detailLoaded/);
+  assert.match(client, /detailCacheSize = 24/);
+  assert.match(client, /detailRequestRef\.current\?\.controller\.abort\(\)/);
+  assert.match(client, /detail-loading-status/);
 });
 
 test('la API valida el detalle y no permite cachear información privada', () => {

@@ -52,6 +52,14 @@ Este documento describe la arquitectura técnica real de la aplicación, comprob
   - `ensureCatalogSchema()` (`db/ensure-schema.ts`) usa el historial de migraciones como ruta rápida. Solo conserva inicialización compatible para bases locales antiguas o mantenimiento autorizado.
   - La base de datos cuenta con claves foráneas con eliminación en cascada (`ON DELETE CASCADE`) para tablas intermedias y recursos, así como soporte para borrado lógico (*soft delete*) en canciones.
 
+### Carga progresiva del catálogo
+
+- La portada entrega inicialmente los 20 resúmenes visibles en escritorio y la ficha completa del himno seleccionado.
+- El índice liviano restante se completa en segundo plano para que la búsqueda y los filtros funcionen localmente sin consultar el servidor por cada tecla.
+- Las letras, reseñas, fuentes y recursos de los demás himnos se solicitan solamente cuando el usuario abre su ficha.
+- El cliente cancela solicitudes de detalle obsoletas y conserva una caché acotada de 24 fichas visitadas; volver a una ficha reciente no genera otra consulta.
+- La paginación visual se mantiene independiente de la carga: 15 resultados por página en móvil y 20 en escritorio.
+
 ## Planificación y exportación
 
 - El editor de actividades permanece en `app/repertorio/[id]/event-planner.tsx`.

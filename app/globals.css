@@ -234,6 +234,7 @@
 
 /* Selector de contenido: navegación editorial ligera y legible. */
 .detail-panel{display:block}
+.detail-loading-status{width:max-content;display:flex;align-items:center;gap:8px;margin:0 0 15px;padding:7px 10px;border-radius:999px;background:var(--olive-soft);color:var(--olive-dark);font-size:9px;font-weight:700}.detail-loading-status>span{width:11px;height:11px;border:2px solid #b9c1b2;border-top-color:var(--olive-dark);border-radius:50%;animation:detail-spin .7s linear infinite}.detail-is-loading .facts,.detail-is-loading .hymn-identity,.detail-is-loading .theme-block,.detail-is-loading .tabs{opacity:.52;transition:opacity .15s ease}@keyframes detail-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.detail-loading-status>span{animation:none;border-color:var(--olive-dark)}}
 .detail-panel .tabs{width:100%;display:flex;align-items:stretch;gap:24px;margin-top:24px;padding:0;border:0;border-bottom:1px solid #dfe1da;border-radius:0;background:transparent;overflow-x:auto;overflow-y:hidden}
 .detail-panel .tabs>button{position:relative;min-width:max-content;flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:5px;min-height:42px;padding:0 2px;border:0;border-radius:0;background:transparent;box-shadow:none}
 .detail-panel .tabs>button:hover{background:transparent;color:var(--olive-dark)}

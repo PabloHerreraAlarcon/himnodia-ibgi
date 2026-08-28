@@ -38,7 +38,7 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 ## Rutas y páginas de la aplicación
 
 ### Interfaz de usuario (App Router)
-- `/`: Catálogo y biblioteca principal interactiva (búsqueda, filtros por categoría y tonalidad, paginación adaptativa, visor de letras, historias, fuentes documentales, notas y visor integrado de Drive y YouTube).
+- `/`: Catálogo y biblioteca principal interactiva (búsqueda local sobre índice liviano, carga progresiva de fichas, caché acotada, filtros por categoría y tonalidad, paginación adaptativa, visor de letras, historias, fuentes documentales, notas y visor integrado de Drive y YouTube).
 - `/login`: Inicio de sesión para miembros con correo y contraseña.
 - `/activar-cuenta`: Solicitud de enlace OTP para la activación de cuentas invitadas.
 - `/recuperar-contrasena`: Formulario para solicitar reestablecimiento de contraseña.
