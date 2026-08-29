@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import { compareCatalogEntries } from '../lib/catalog-order.ts';
 
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 
@@ -10,6 +11,17 @@ test('la portada entrega el índice liviano y solo una ficha completa', () => {
   assert.match(page, /limit:initialCatalogSize/);
   assert.match(page, /includeSelectedDetail:true/);
   assert.match(page, /selectedId:/);
+});
+
+test('la ficha precargada respeta el mismo orden alfabético español que la interfaz', () => {
+  const catalog = read('lib/catalog.ts');
+  const rows = [
+    { id: 133, title: 'A Ti sea la gloria' },
+    { id: 2, title: 'A cualquiera parte' },
+  ].sort(compareCatalogEntries);
+
+  assert.equal(rows[0].id, 2);
+  assert.ok(catalog.indexOf('hymnRows.sort(compareCatalogEntries)') < catalog.indexOf('requestedSummaryDetailId='));
 });
 
 test('la biblioteca carga fichas a demanda sin repetir ni dejar solicitudes obsoletas', () => {

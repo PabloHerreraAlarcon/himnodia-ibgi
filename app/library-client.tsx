@@ -10,12 +10,13 @@ import { jsonString, readJsonRecord } from '../lib/http-json';
 import { ConfirmationDialog } from './ui/confirmation-dialog';
 import { PrimaryNavigation } from './ui/primary-navigation';
 import { SidebarProfile } from './ui/sidebar-profile';
+import { catalogTitleCollator } from '../lib/catalog-order';
 
 const emptySong: Song = {id:'',title:'No hay himnos en la biblioteca',originalTitle:'',authors:[],translator:'',year:null,key:'',keyName:'',timeSignature:'',bpm:null,themes:[],musicians:'',scripture:'',history:'',lyric:[],category:'hymn',resources:[]};
 const mobilePageSize = 15;
 const desktopPageSize = 20;
 const detailCacheSize = 24;
-const titleCollator = new Intl.Collator('es',{sensitivity:'base',numeric:true});
+const titleCollator = catalogTitleCollator;
 
 const structureLabel = /^(?:VERSO|ESTROFA|ESTRIBILLO|CORO|PUENTE|PRE[- ]?CORO|INTRO|INTERLUDIO|FINAL|CODA)(?:\s+\d+)?(?:\s*\([^)]*\))?$/i;
 const driveFileId = (url?: string | null) => {

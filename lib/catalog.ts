@@ -5,6 +5,7 @@ import { ensureCatalogSchema } from '../db/ensure-schema';
 import { contributors, resources, songContributors, songResearchSources, songs, songThemes, themes } from '../db/schema';
 import { getAccessContext } from '../app/permissions';
 import { musicalKeyName } from './musical-keys';
+import { compareCatalogEntries } from './catalog-order';
 
 export type CatalogResource={label:string;kind:'SCORE'|'CHORDS'|'AUDIO';meta:string;visibility?:'public'|'private';url?:string|null;external?:boolean};
 export type ResearchSource={title:string;publisher:string;url:string;supports:string;notes?:string;accessedAt:string};
@@ -32,6 +33,7 @@ export async function loadCatalogPayload(request?: NextRequest, response?: NextR
     : options.limit
       ? await baseQuery.limit(options.limit).all()
       : await baseQuery.all()) as Array<Partial<typeof songs.$inferSelect>&Pick<typeof songs.$inferSelect,'id'|'title'|'author'|'category'>>;
+  hymnRows.sort(compareCatalogEntries);
   let requestedSummaryDetailId=options.summary&&options.includeSelectedDetail
     ? options.selectedId??hymnRows[0]?.id
     : undefined;
@@ -99,7 +101,10 @@ export async function loadCatalogPayload(request?: NextRequest, response?: NextR
       })),detailLoaded:detailIds.has(hymn.id),
     };
   });
-  result.sort((a, b) => a.title.localeCompare(b.title, "es", { sensitivity: "base" }));
+  result.sort((left, right) => compareCatalogEntries(
+    { id: Number(left.id.replace(/^db-/, '')), title: left.title },
+    { id: Number(right.id.replace(/^db-/, '')), title: right.title },
+  ));
   const [draftCount,archiveCount]=access.canEdit&&!options.detailId?await Promise.all([
     db.select({count:sql<number>`count(*)`}).from(songs).where(and(eq(songs.published,false),isNull(songs.archivedAt),isNull(songs.deletedAt))).get(),
     db.select({count:sql<number>`count(*)`}).from(songs).where(and(isNotNull(songs.archivedAt),isNull(songs.deletedAt))).get(),
