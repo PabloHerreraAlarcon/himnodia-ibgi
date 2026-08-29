@@ -19,7 +19,7 @@ const definitions: Record<string, AuditDefinition> = {
   'user.avatar_removed': define('files', 'Quitó su fotografía', () => 'Eliminó su fotografía de perfil.'),
   'song.created': define('songs', 'Publicó una alabanza', details => songName(details, 'La alabanza quedó publicada.')),
   'song.draft_created': define('songs', 'Creó un borrador', details => songName(details, 'Se creó una nueva ficha en borrador.')),
-  'song.updated': define('songs', 'Editó una alabanza', details => songName(details, 'Se guardaron cambios en la ficha.')),
+  'song.updated': define('songs', 'Editó una alabanza', details => songUpdateSummary(details)),
   'song.published': define('songs', 'Publicó una alabanza', details => songName(details, 'La ficha quedó disponible en el repertorio.')),
   'song.returned_to_draft': define('songs', 'Devolvió una alabanza a borrador', details => songName(details, 'La ficha dejó de estar publicada.')),
   'song.archived': define('songs', 'Archivó una alabanza', details => songName(details, 'La ficha se trasladó al archivo.')),
@@ -46,8 +46,8 @@ const definitions: Record<string, AuditDefinition> = {
   'hymn.research_existing_values_restored': define('system', 'Conservó información documental', () => 'Se restauraron datos comprobados de una ficha.'),
   'hymn.research_existing_history_restored': define('system', 'Conservó una reseña documental', () => 'Se restauró una reseña comprobada.'),
   'hymn.research_unsupported_assumption_removed': define('system', 'Corrigió información documental', () => 'Se retiró una afirmación que no contaba con respaldo suficiente.'),
-  'hymn.research_batch_added': define('system', 'Añadió investigación documental', () => 'Se incorporó un lote de información himnológica.'),
-  'song.research_batch_added': define('system', 'Añadió investigación documental', () => 'Se incorporó un lote de información himnológica.'),
+  'hymn.research_batch_added': define('system', 'Añadió investigación documental', details => researchBatchSummary(details)),
+  'song.research_batch_added': define('system', 'Añadió investigación documental', details => researchBatchSummary(details)),
 };
 
 export const auditCategories: Array<{ value: AuditCategory | 'all'; label: string }> = [
@@ -63,7 +63,7 @@ export const auditCategories: Array<{ value: AuditCategory | 'all'; label: strin
 export function describeAudit(action: string, rawDetails: string | null) {
   const details = parseDetails(rawDetails);
   const definition = definitions[action] ?? fallbackDefinition(action);
-  return { ...definition, summary: definition.summary(details), facts: safeFacts(details) };
+  return { ...definition, summary: definition.summary(details), facts: safeFacts(action, details) };
 }
 
 export function auditActionsForCategory(category: AuditCategory) {
@@ -98,6 +98,23 @@ function songName(details: AuditDetails, fallback: string) {
   return named(details, 'title', fallback);
 }
 
+function songUpdateSummary(details: AuditDetails) {
+  const title = textValue(details.title);
+  const changes = Array.isArray(details.changes) ? details.changes.length : 0;
+  const resources = resourceChangeCount(details.resources);
+  const total = changes + resources;
+  if (total > 0) return `${title ? `${title}: ` : ''}${total} ${total === 1 ? 'cambio registrado' : 'cambios registrados'}.`;
+  return `${title ? `Se guardaron cambios en la ficha: ${title}. ` : ''}Este registro anterior no conserva el desglose por campo.`;
+}
+
+function researchBatchSummary(details: AuditDetails) {
+  const titles = outcomeTitles(details.outcomes);
+  if (!titles.length) return 'Se incorporó un lote de información himnológica.';
+  const visible = titles.slice(0, 3).join(', ');
+  const remaining = titles.length - 3;
+  return `Se actualizaron ${titles.length} ${titles.length === 1 ? 'ficha' : 'fichas'}: ${visible}${remaining > 0 ? ` y ${remaining} más` : ''}.`;
+}
+
 function eventName(details: AuditDetails, fallback: string) {
   return named(details, 'title', fallback);
 }
@@ -116,17 +133,79 @@ function countSummary(details: AuditDetails, key: string, label: string) {
   return typeof details[key] === 'number' ? `${details[key]} ${label}.` : 'Se completó una operación por lotes.';
 }
 
-function safeFacts(details: AuditDetails) {
+function safeFacts(action: string, details: AuditDetails) {
   const allowed: Array<[string, string]> = [
     ['previousRole', 'Rol anterior'], ['role', 'Rol nuevo'], ['previousStatus', 'Estado anterior'], ['status', 'Estado nuevo'],
     ['publicationIntent', 'Estado de guardado'], ['newUploads', 'Archivos subidos'], ['newDriveResources', 'Recursos de Drive'],
     ['songs', 'Alabanzas procesadas'], ['created', 'Creadas'], ['updated', 'Actualizadas'], ['resourcesAdded', 'Recursos añadidos'],
   ];
-  return allowed.flatMap(([key, label]) => {
+  const basicFacts = allowed.flatMap(([key, label]) => {
     const value = details[key];
     if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') return [];
     return [{ label, value: displayValue(key, value) }];
   });
+  const changeFacts = safeChangeFacts(details.changes);
+  const resourceFacts = safeResourceFacts(details.resources);
+  const titles = outcomeTitles(details.outcomes);
+  const outcomeFacts = titles.length ? [{ label: 'Alabanzas afectadas', value: titles.join(' · ').slice(0, 600) }] : [];
+  const legacyFact = action === 'song.updated' && !changeFacts.length && !resourceFacts.length
+    ? [{ label: 'Nivel de detalle', value: 'Edición anterior al registro por campos' }]
+    : [];
+  return [...changeFacts, ...resourceFacts, ...outcomeFacts, ...basicFacts, ...legacyFact];
+}
+
+const changeFields: Record<string, { label: string; content?: boolean }> = {
+  title:{label:'Título'},originalTitle:{label:'Título original'},year:{label:'Año o periodo'},authors:{label:'Autoría'},translator:{label:'Traducción'},category:{label:'Categoría'},themes:{label:'Temáticas'},history:{label:'Información y contexto',content:true},directorNotes:{label:'Notas privadas del director',content:true},requiresAttention:{label:'Requiere revisión'},instrumentation:{label:'Participación'},scripture:{label:'Referencias bíblicas'},musicalKey:{label:'Tonalidad'},timeSignature:{label:'Compás'},bpm:{label:'Tempo'},lyrics:{label:'Letra',content:true},youtubeUrl:{label:'Referencia audiovisual',content:true},researchSources:{label:'Fuentes documentales',content:true},
+};
+
+function safeChangeFacts(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 24).flatMap(item => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return [];
+    const change = item as Record<string, unknown>;
+    const field = typeof change.field === 'string' ? change.field : null;
+    const config = field ? changeFields[field] : undefined;
+    if (!config) return [];
+    if (config.content) return [{ label: config.label, value: contentChangeLabel(change.before, change.after) }];
+    return [{ label: config.label, value: `${auditValue(field!, change.before)} → ${auditValue(field!, change.after)}` }];
+  });
+}
+
+function safeResourceFacts(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
+  const resources = value as Record<string, unknown>;
+  const parts = [['added','añadidos'],['updated','actualizados'],['removed','retirados']].flatMap(([key,label]) => typeof resources[key] === 'number' && resources[key] > 0 ? [`${resources[key]} ${label}`] : []);
+  return parts.length ? [{ label: 'Recursos', value: parts.join(', ') }] : [];
+}
+
+function resourceChangeCount(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return 0;
+  return ['added','updated','removed'].reduce((total,key) => {
+    const count = (value as Record<string, unknown>)[key];
+    return total + (typeof count === 'number' && count > 0 ? count : 0);
+  },0);
+}
+
+function outcomeTitles(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 30).flatMap(item => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return [];
+    const outcome = item as Record<string, unknown>;
+    return outcome.matched !== false && typeof outcome.title === 'string' && outcome.title.trim() ? [outcome.title.trim().slice(0, 160)] : [];
+  });
+}
+
+function contentChangeLabel(before: unknown, after: unknown) {
+  if (!before && after) return 'Añadida';
+  if (before && !after) return 'Retirada';
+  return 'Actualizada';
+}
+
+function auditValue(field: string, value: unknown) {
+  if (value === null || value === undefined || value === '') return 'Sin información';
+  if (typeof value === 'boolean') return value ? 'Sí' : 'No';
+  if (field === 'category') return value === 'hymn' ? 'Himno' : value === 'worship' ? 'Adoración' : value === 'exaltation' ? 'Exaltación' : String(value).slice(0, 120);
+  return typeof value === 'string' || typeof value === 'number' ? String(value).slice(0, 120) : 'Actualizado';
 }
 
 function displayValue(key: string, value: string | number | boolean) {

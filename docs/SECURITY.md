@@ -76,7 +76,7 @@ El código fuente registra formalmente eventos en la tabla `audit_log` para las 
 - `drive.tonality.backfill`: Aplicación de backfill de tonalidades inicial (`db/ensure-schema.ts`).
 - `auth.login_succeeded` y `auth.logout`: inicio correcto y cierre voluntario de sesión. No almacenan contraseña, token, cookie, dirección IP ni credenciales.
 
-La consulta del registro completo se limita al rol `admin` en `/admin?section=activity`. La interfaz no muestra el JSON original: traduce las acciones mediante una taxonomía central y solo expone detalles incluidos expresamente en una lista segura. La navegación, las búsquedas y cada visualización de canciones no se registran como auditoría para evitar vigilancia innecesaria y escrituras masivas en D1.
+La consulta del registro completo se limita al rol `admin` en `/admin?section=activity`. La interfaz no muestra el JSON original: traduce las acciones mediante una taxonomía central y solo expone detalles incluidos expresamente en una lista segura. En ediciones de alabanzas muestra diferencias de metadatos, pero letra, reseña y notas privadas se reducen a “añadida”, “actualizada” o “retirada” y nunca se copian al registro. La navegación, las búsquedas y cada visualización de canciones no se registran como auditoría para evitar vigilancia innecesaria y escrituras masivas en D1.
 
 ---
 

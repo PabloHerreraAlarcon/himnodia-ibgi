@@ -192,6 +192,8 @@ Registro persistente de acciones auditables realizadas en la aplicación.
 
 El panel administrativo consume este registro con paginación de 50 filas. Las vistas de canciones y las búsquedas no escriben en esta tabla; se reserva para acciones que modifican estado y eventos de acceso relevantes.
 
+Las ediciones nuevas de una alabanza guardan en `details.changes` una lista acotada de campos modificados. Los metadatos públicos pueden conservar valores anterior y nuevo. Los campos de contenido (`lyrics`, `history`, `directorNotes`, fuentes y referencia audiovisual) solo conservan indicadores de presencia para informar “añadido”, “actualizado” o “retirado”; no duplican su contenido en auditoría. `details.resources` resume cantidades añadidas, actualizadas o retiradas.
+
 ---
 
 ### 10. `app_meta` (Metadatos y control de tareas internas)

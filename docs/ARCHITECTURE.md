@@ -105,6 +105,8 @@ Himnodia IBGI utiliza una arquitectura dual de recursos:
 - `/admin?section=activity` consulta el registro exclusivamente en servidor y exige rol `admin` antes de obtener datos.
 - La vista pagina 50 eventos, filtra por periodo, categoría e integrante y utiliza índices por fecha, actor y acción para mantener consultas acotadas.
 - `lib/audit.ts` centraliza la taxonomía y las descripciones seguras; solo una lista explícita de detalles puede aparecer en la interfaz.
+- Las ediciones de alabanzas calculan diferencias antes de guardar. Los metadatos seguros conservan valor anterior y nuevo; letra, reseña, notas privadas, fuentes y enlaces solo registran que el contenido fue añadido, actualizado o retirado, nunca su texto.
+- Los lotes documentales históricos exponen en la vista los títulos ya incluidos en `details.outcomes`, sin reescribir los registros existentes.
 - Los inicios y cierres de sesión se registran como eventos funcionales, pero una falla de auditoría no impide entrar o cerrar sesión.
 
 ---

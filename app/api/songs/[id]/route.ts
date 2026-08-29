@@ -3,7 +3,7 @@ import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { type NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../../db';
 import { ensureCatalogSchema } from '../../../../db/ensure-schema';
-import { contributors, resources, songs, themes } from '../../../../db/schema';
+import { contributors, resources, songResearchSources, songs, themes } from '../../../../db/schema';
 import { getAccessContext } from '../../../permissions';
 import { musicalKeyValues } from '../../../../lib/musical-keys';
 import { participationOptions } from '../../../../lib/catalog';
@@ -11,6 +11,7 @@ import { timeSignatureValues } from '../../../../lib/time-signatures';
 import { sameOrigin } from '../../../auth/server';
 import { fileMatchesDeclaredType } from '../../../../lib/upload-validation';
 import { mutationAllowed } from '../../../../lib/mutation-rate-limit';
+import { buildSongAuditChanges, researchSourcesFingerprint } from '../../../../lib/song-audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,7 +61,10 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   const duplicate=await db.select({id:songs.id}).from(songs).where(and(ne(songs.id,id),isNull(songs.deletedAt),sql`lower(trim(${songs.title})) = ${title.toLowerCase()}`)).get();
   if (duplicate) return NextResponse.json({ error:'Ya existe otro himno con este nombre.' },{ status:409 });
 
-  const existingRows=await db.select().from(resources).where(eq(resources.songId,id)).all();
+  const [existingRows,existingSourceRows]=await Promise.all([
+    db.select().from(resources).where(eq(resources.songId,id)).all(),
+    db.select().from(songResearchSources).where(eq(songResearchSources.songId,id)).all(),
+  ]);
   let requestedExisting: ExistingResourceInput[]=[];
   try { requestedExisting=JSON.parse(String(form.get('existingResources')??'[]')); } catch { return NextResponse.json({ error:'Los recursos existentes no son válidos.' },{ status:422 }); }
   if (!Array.isArray(requestedExisting)) return NextResponse.json({ error:'Los recursos existentes no son válidos.' },{ status:422 });
@@ -91,6 +95,18 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     driveIds.add(drive.id); driveResources.push({label:clean(item.label,120),kind:item.kind,visibility:item.visibility,url:drive.url});
   }
 
+  const auditChanges=buildSongAuditChanges({
+    title:current.title,originalTitle:current.originalTitle,year:current.yearWritten??current.yearLabel,authors:current.author,translator:current.translator,category:current.category,themes:current.theme??'',history:current.history??'',directorNotes:current.directorNotes??'',requiresAttention:Boolean(current.requiresAttention),instrumentation:current.instrumentation??'',scripture:current.scripture??'',musicalKey:current.musicalKey??'',timeSignature:current.timeSignature??'',bpm:current.bpm,lyrics:current.lyrics,youtubeUrl:current.youtubeUrl,researchSources:researchSourcesFingerprint(existingSourceRows),
+  },{
+    title,originalTitle:originalTitle||null,year:year.yearWritten??year.yearLabel,authors:authors.join(', '),translator:translator||null,category,themes:themeNames.join(', '),history,directorNotes,requiresAttention:Boolean(requiresAttention),instrumentation,scripture,musicalKey,timeSignature,bpm,lyrics,youtubeUrl,researchSources:researchSourcesFingerprint(researchSources),
+  });
+  const removedResources=existingRows.filter(resource=>!retained.has(resource.id)).length;
+  const updatedResources=[...retained.values()].filter(resource=>{
+    const previous=existingRows.find(row=>row.id===resource.id);
+    return previous&&(previous.label!==resource.label||previous.kind!==resource.kind||previous.visibility!==resource.visibility);
+  }).length;
+  const addedResources=files.length+driveResources.length;
+
   const uploaded: Array<{objectKey:string;mimeType:string;label:string;kind:Kind;visibility:Visibility}>=[];
   try {
     for (let index=0;index<files.length;index++) {
@@ -115,7 +131,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       ...existingRows.filter(resource=>!retained.has(resource.id)).map(resource=>env.DB.prepare('DELETE FROM resources WHERE id=? AND song_id=?').bind(resource.id,id)),
       ...uploaded.map(resource=>env.DB.prepare('INSERT INTO resources (song_id, kind, label, visibility, object_key, mime_type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id,resource.kind,resource.label,resource.visibility,resource.objectKey,resource.mimeType,now)),
       ...driveResources.map(resource=>env.DB.prepare('INSERT INTO resources (song_id, kind, label, visibility, external_url, mime_type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id,resource.kind,resource.label,resource.visibility,resource.url,resource.kind==='audio'?'audio/mpeg':'application/pdf',now)),
-      env.DB.prepare("INSERT INTO audit_log (actor_id, action, entity_type, entity_id, details, created_at) VALUES (?, ?, 'song', ?, ?, ?)").bind(actor,publicationIntent==='publish'&&!current.published?'song.published':'song.updated',String(id),JSON.stringify({title,publicationIntent,newUploads:uploaded.length,newDriveResources:driveResources.length,sources:researchSources.length}),now),
+      env.DB.prepare("INSERT INTO audit_log (actor_id, action, entity_type, entity_id, details, created_at) VALUES (?, ?, 'song', ?, ?, ?)").bind(actor,publicationIntent==='publish'&&!current.published?'song.published':'song.updated',String(id),JSON.stringify({title,publicationIntent,changes:auditChanges,resources:{added:addedResources,updated:updatedResources,removed:removedResources},newUploads:uploaded.length,newDriveResources:driveResources.length,sources:researchSources.length}),now),
     ];
     await env.DB.batch(statements);
   } catch (error) {
