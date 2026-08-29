@@ -39,6 +39,9 @@ const definitions: Record<string, AuditDefinition> = {
   'event_section.created': define('repertoire', 'Añadió una sección', details => named(details, 'title', 'Se creó una sección en el programa.')),
   'event_section.updated': define('repertoire', 'Editó una sección', details => named(details, 'title', 'Se cambió el nombre de una sección.')),
   'event_section.removed': define('repertoire', 'Retiró una sección', details => named(details, 'title', 'Se retiró una sección del programa.')),
+  'event_section_preset.created': define('repertoire', 'Guardó un preset de programa', details => named(details, 'name', 'El preset quedó disponible para todo el equipo.')),
+  'event_section_preset.applied': define('repertoire', 'Aplicó un preset de programa', details => presetAppliedSummary(details)),
+  'event_section_preset.removed': define('repertoire', 'Eliminó un preset de programa', details => named(details, 'name', 'El preset dejó de estar disponible.')),
   'drive.import.batch': define('system', 'Importó información desde Drive', details => countSummary(details, 'songs', 'alabanzas procesadas')),
   'drive.time_signature.backfill': define('system', 'Sincronizó compases verificados', () => 'Se aplicó una actualización documental controlada.'),
   'drive.tonality.backfill': define('system', 'Sincronizó tonalidades verificadas', () => 'Se aplicó una actualización documental controlada.'),
@@ -119,6 +122,14 @@ function eventName(details: AuditDetails, fallback: string) {
   return named(details, 'title', fallback);
 }
 
+function presetAppliedSummary(details: AuditDetails) {
+  const name = textValue(details.name);
+  const eventTitle = textValue(details.eventTitle);
+  if (name && eventTitle) return `Aplicó “${name}” en ${eventTitle}.`;
+  if (name) return `Aplicó el preset “${name}”.`;
+  return 'Se precargaron las secciones del culto.';
+}
+
 function permissionChange(details: AuditDetails) {
   const previousRole = roleLabel(details.previousRole);
   const role = roleLabel(details.role);
@@ -138,6 +149,7 @@ function safeFacts(action: string, details: AuditDetails) {
     ['previousRole', 'Rol anterior'], ['role', 'Rol nuevo'], ['previousStatus', 'Estado anterior'], ['status', 'Estado nuevo'],
     ['publicationIntent', 'Estado de guardado'], ['newUploads', 'Archivos subidos'], ['newDriveResources', 'Recursos de Drive'],
     ['songs', 'Alabanzas procesadas'], ['created', 'Creadas'], ['updated', 'Actualizadas'], ['resourcesAdded', 'Recursos añadidos'],
+    ['sections', 'Secciones'],
   ];
   const basicFacts = allowed.flatMap(([key, label]) => {
     const value = details[key];

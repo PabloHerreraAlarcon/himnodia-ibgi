@@ -81,3 +81,24 @@ test('computes metadata differences and masks content values at the source', () 
   ]);
   assert.doesNotMatch(JSON.stringify(changes), /old lyrics|new lyrics|private old|private new/);
 });
+
+test('describe la creación, aplicación y eliminación de presets compartidos', () => {
+  const created = describeAudit('event_section_preset.created', JSON.stringify({
+    name: 'Culto habitual',
+    sections: 6,
+  }));
+  const applied = describeAudit('event_section_preset.applied', JSON.stringify({
+    name: 'Culto habitual',
+    eventTitle: 'Culto general',
+    sections: 6,
+  }));
+  const removed = describeAudit('event_section_preset.removed', JSON.stringify({
+    name: 'Culto habitual',
+  }));
+
+  assert.equal(created.title, 'Guardó un preset de programa');
+  assert.deepEqual(created.facts, [{ label: 'Secciones', value: '6' }]);
+  assert.equal(applied.title, 'Aplicó un preset de programa');
+  assert.match(applied.summary, /Culto general/);
+  assert.equal(removed.title, 'Eliminó un preset de programa');
+});

@@ -61,6 +61,30 @@ export const eventSections=sqliteTable('event_sections',{
   position:integer('position').notNull().default(0),
 },table=>[index('idx_event_sections_event_position').on(table.eventId,table.position)]);
 
+export const eventSectionPresets=sqliteTable('event_section_presets',{
+  id:integer('id').primaryKey({autoIncrement:true}),
+  slot:integer('slot').notNull(),
+  name:text('name').notNull(),
+  createdBy:text('created_by').notNull().references(()=>users.id,{onDelete:'restrict'}),
+  createdAt:integer('created_at',{mode:'timestamp'}).notNull(),
+  updatedBy:text('updated_by').references(()=>users.id,{onDelete:'restrict'}),
+  updatedAt:integer('updated_at',{mode:'timestamp'}),
+},table=>[
+  uniqueIndex('idx_event_section_presets_slot').on(table.slot),
+  uniqueIndex('idx_event_section_presets_name').on(sql`lower(trim(${table.name}))`),
+  check('chk_event_section_presets_slot',sql`${table.slot} BETWEEN 1 AND 5`),
+]);
+
+export const eventSectionPresetItems=sqliteTable('event_section_preset_items',{
+  presetId:integer('preset_id').notNull().references(()=>eventSectionPresets.id,{onDelete:'cascade'}),
+  position:integer('position').notNull(),
+  kind:text('kind',{enum:['welcome','prayer','locution','scripture','sermon','offering','closing','session','custom']}).notNull().default('custom'),
+  title:text('title').notNull(),
+},table=>[
+  primaryKey({columns:[table.presetId,table.position]}),
+  check('chk_event_section_preset_items_position',sql`${table.position} BETWEEN 0 AND 19`),
+]);
+
 export const eventSongs=sqliteTable('event_songs',{
   id:integer('id').primaryKey({autoIncrement:true}),
   eventId:integer('event_id').notNull().references(()=>ministryEvents.id,{onDelete:'cascade'}),

@@ -1,6 +1,6 @@
 # Himnodia IBGI — Seguridad y Control de Acceso
 
-Última revisión técnica: 2026-08-26
+Última revisión técnica: 2026-08-29
 
 > **Nota de alcance**: Este documento describe los controles de acceso y mecanismos de protección implementados en el código fuente actual del repositorio. No constituye una auditoría formal de seguridad, prueba de penetración (*pentest*) ni certificación de ausencia de vulnerabilidades.
 
@@ -24,6 +24,8 @@ El control de acceso está centralizado en `app/permissions.ts` a través de la 
 | **`admin`**<br>*(Administrador)* | Administradores de la plataforma con cuenta en estado `active`. | • Mismas capacidades que el rol `coordinator`.<br>• Acceso a la página de administración `/admin`.<br>• Invitación de usuarios (`POST /api/admin/users`) y modificación de roles y estados (`PATCH /api/admin/users`).<br>• Envío de correos de recuperación de contraseña (`POST /api/admin/users/recovery`).<br>• Eliminación definitiva de canciones en papelera (`DELETE /api/songs/[id]`).<br>• Importación masiva por lotes desde Google Drive (`POST /api/admin/import-drive`). |
 
 El calendario de repertorios y ensayos requiere una cuenta activa. Los músicos solo reciben actividades publicadas o realizadas; administradores y coordinadores pueden consultar borradores y crear actividades. La autorización se valida en servidor en `/api/repertoire`.
+
+Los presets de secciones son globales: cualquier integrante activo puede consultarlos junto con el repertorio, pero solo administradores y coordinadores pueden crearlos, aplicarlos o eliminarlos. Las escrituras validan origen y permisos en servidor. La aplicación se rechaza si el programa contiene secciones o alabanzas, evitando reemplazos accidentales.
 
 ---
 
@@ -72,6 +74,7 @@ El código fuente registra formalmente eventos en la tabla `audit_log` para las 
 - `user.permissions_updated`: Modificación de rol o estado de un integrante (`app/api/admin/users/route.ts`).
 - `user.password_recovery_sent`: Envío administrativo de solicitud de recuperación (`app/api/admin/users/recovery/route.ts`).
 - `user.profile_updated`, `user.avatar_updated` y `user.avatar_removed`: cambios personales realizados por el integrante autenticado.
+- `event_section_preset.created`, `event_section_preset.applied` y `event_section_preset.removed`: creación, uso y eliminación de presets globales del programa, incluyendo nombre y cantidad de secciones sin contenido sensible.
 - `drive.import.batch`: Proceso de importación masiva por lotes (`app/api/admin/import-drive/route.ts`).
 - `drive.tonality.backfill`: Aplicación de backfill de tonalidades inicial (`db/ensure-schema.ts`).
 - `auth.login_succeeded` y `auth.logout`: inicio correcto y cierre voluntario de sesión. No almacenan contraseña, token, cookie, dirección IP ni credenciales.

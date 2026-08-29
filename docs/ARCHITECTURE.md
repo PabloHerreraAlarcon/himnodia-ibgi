@@ -1,6 +1,6 @@
 # Himnodia IBGI — Arquitectura
 
-Última revisión técnica: 2026-08-26
+Última revisión técnica: 2026-08-29
 
 ## Principio
 
@@ -66,6 +66,8 @@ Este documento describe la arquitectura técnica real de la aplicación, comprob
 - La renderización descargable de repertorios está aislada en `lib/repertoire-canvas.ts`; la vista React y el lienzo descargable comparten datos, pero no mezclan sus responsabilidades.
 - `lib/designation-revision.ts` genera una revisión estable de las designaciones. Cada guardado debe presentar la revisión cargada; una edición concurrente se rechaza antes de modificar datos.
 - El reemplazo de designaciones se ejecuta en un lote atómico de D1, por lo que una operación fallida no deja una asignación parcialmente guardada.
+- Los presets del programa son globales, con un máximo de cinco para Himnodia. Guardan exclusivamente el orden, tipo y nombre de las secciones; no copian alabanzas ni asignaciones.
+- La API centraliza la lectura, creación, aplicación y eliminación de presets. Aplicarlos exige permisos de edición y un programa vacío para no sobrescribir trabajo existente.
 
 ---
 

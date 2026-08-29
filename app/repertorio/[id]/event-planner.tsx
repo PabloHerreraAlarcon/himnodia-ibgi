@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   CalendarCheck,
   CalendarDays,
+  ChevronDown,
   ClipboardPaste,
   Copy,
   Download,
@@ -59,6 +60,7 @@ import {
 } from './instrumentalist-seating';
 import { ConfirmationDialog } from '../../ui/confirmation-dialog';
 import { AppLink } from '../../ui/app-link';
+import type { RepertoireSectionPreset } from '../../../lib/repertoire-presets';
 
 type EventDetail = {
   id: number;
@@ -118,7 +120,7 @@ type ProgramItem =
 type PlannerTab = 'program' | 'designations' | 'seating' | 'share';
 type ShareTemplate = 'himnodia' | 'traditional';
 
-const sectionPresets = [
+const sectionTypePresets = [
   ['welcome', 'Bienvenida y oración'],
   ['prayer', 'Oración'],
   ['locution', 'Locución'],
@@ -162,6 +164,12 @@ export default function EventPlanner({
   const [removeSection, setRemoveSection] = useState<Section | null>(null);
   const [editingSection, setEditingSection] = useState<Section | null>(null);
   const [editingSectionTitle, setEditingSectionTitle] = useState('');
+  const [sectionPresets, setSectionPresets] = useState<RepertoireSectionPreset[]>([]);
+  const [selectedPresetId, setSelectedPresetId] = useState('');
+  const [presetName, setPresetName] = useState('');
+  const [removePreset, setRemovePreset] = useState<RepertoireSectionPreset | null>(null);
+  const [showPresetSave, setShowPresetSave] = useState(false);
+  const [showSectionForm, setShowSectionForm] = useState(false);
   const [ordering, setOrdering] = useState(false);
   const [draggedKey, setDraggedKey] = useState<string | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
@@ -283,10 +291,29 @@ export default function EventPlanner({
     }
   }, [eventId]);
 
+  const loadSectionPresets = useCallback(async () => {
+    if (!canEdit) return;
+    try {
+      const response = await fetch('/api/repertoire/presets', { cache: 'no-store' });
+      const body = await readJsonRecord(response);
+      if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos cargar los presets.');
+      const presets = Array.isArray(body.presets) ? body.presets as RepertoireSectionPreset[] : [];
+      setSectionPresets(presets);
+      setSelectedPresetId(current => presets.some(preset => String(preset.id) === current)
+        ? current
+        : presets[0] ? String(presets[0].id) : '');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No pudimos cargar los presets.');
+    }
+  }, [canEdit]);
+
   useEffect(() => {
-    const timer = window.setTimeout(() => void load(), 0);
+    const timer = window.setTimeout(() => {
+      void load();
+      void loadSectionPresets();
+    }, 0);
     return () => window.clearTimeout(timer);
-  }, [load]);
+  }, [load, loadSectionPresets]);
 
   const membersMap = useMemo(() => {
     const map = new Map<string, ActiveMember>();
@@ -342,9 +369,74 @@ export default function EventPlanner({
       const body = await readJsonRecord(response);
       if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos añadir la sección.');
       setNotice(jsonString(body.message) || 'Sección añadida.');
+      setShowSectionForm(false);
       await load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No pudimos añadir la sección.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveSectionPreset = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!data || !presetName.trim() || data.sections.length === 0) return;
+    setBusy(true);
+    setError('');
+    try {
+      const sections = [...data.sections]
+        .sort((left, right) => left.position - right.position || left.id - right.id)
+        .map(section => ({ kind: section.kind, title: section.title }));
+      const response = await fetch('/api/repertoire/presets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: presetName, sections }),
+      });
+      const body = await readJsonRecord(response);
+      if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos guardar el preset.');
+      setPresetName('');
+      setShowPresetSave(false);
+      setNotice(jsonString(body.message) || 'Preset guardado para todo el equipo.');
+      await loadSectionPresets();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No pudimos guardar el preset.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const applySectionPreset = async () => {
+    if (!selectedPresetId || programItems.length > 0) return;
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch(`/api/repertoire/${eventId}/presets/${selectedPresetId}`, { method: 'POST' });
+      const body = await readJsonRecord(response);
+      if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos aplicar el preset.');
+      setNotice(jsonString(body.message) || 'Preset aplicado.');
+      await load();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No pudimos aplicar el preset.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmRemovePreset = async () => {
+    if (!removePreset) return;
+    const preset = removePreset;
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch(`/api/repertoire/presets/${preset.id}`, { method: 'DELETE' });
+      const body = await readJsonRecord(response);
+      if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos eliminar el preset.');
+      setRemovePreset(null);
+      setNotice(jsonString(body.message) || 'Preset eliminado.');
+      await loadSectionPresets();
+    } catch (reason) {
+      setRemovePreset(null);
+      setError(reason instanceof Error ? reason.message : 'No pudimos eliminar el preset.');
     } finally {
       setBusy(false);
     }
@@ -968,39 +1060,111 @@ export default function EventPlanner({
           {canEdit && (
             <aside className="planner-tools">
               {!isRehearsal && (
-                <section>
-                  <p className="eyebrow">PASO 1</p>
-                  <h2>Añadir sección</h2>
-                  <form onSubmit={addSection}>
-                    <label>
-                      <span>Tipo de sección</span>
-                      <select
-                        value={sectionKind}
-                        onChange={event => {
-                          setSectionKind(event.target.value);
-                          const preset = sectionPresets.find(item => item[0] === event.target.value);
-                          if (preset) setSectionTitle(preset[1]);
-                        }}
-                      >
-                        {sectionPresets.map(preset => (
-                          <option key={preset[0]} value={preset[0]}>
-                            {preset[1]}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      <span>Nombre visible</span>
-                      <input
-                        value={sectionTitle}
-                        maxLength={100}
-                        onChange={event => setSectionTitle(event.target.value)}
-                      />
-                    </label>
-                    <button className="secondary" disabled={busy}>
-                      <Plus size={14} /> Añadir sección
+                <section className="planner-presets">
+                  <div className="planner-presets-heading">
+                    <div>
+                      <p className="eyebrow">PLANTILLAS</p>
+                      <h2>Presets del programa</h2>
+                    </div>
+                    <span>{sectionPresets.length}/5</span>
+                  </div>
+                  {sectionPresets.length > 0 ? (
+                    <div className="planner-preset-picker">
+                      <label>
+                        <span>Preset compartido</span>
+                        <select value={selectedPresetId} onChange={event => setSelectedPresetId(event.target.value)}>
+                          {sectionPresets.map(preset => (
+                            <option key={preset.id} value={preset.id}>
+                              {preset.name} · {preset.sections.length} {preset.sections.length === 1 ? 'sección' : 'secciones'}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div className="planner-preset-actions">
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={busy || !selectedPresetId || programItems.length > 0}
+                          onClick={() => void applySectionPreset()}
+                        >
+                          <ClipboardPaste size={14} /> Aplicar
+                        </button>
+                        <button
+                          type="button"
+                          className="planner-preset-remove"
+                          aria-label="Eliminar preset seleccionado"
+                          disabled={busy || !selectedPresetId}
+                          onClick={() => setRemovePreset(sectionPresets.find(preset => String(preset.id) === selectedPresetId) ?? null)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                      {programItems.length > 0 && <p className="planner-preset-help">Solo puede aplicarse a un programa vacío.</p>}
+                    </div>
+                  ) : (
+                    <p className="planner-preset-empty">Todavía no hay presets guardados para el equipo.</p>
+                  )}
+                  <div className="planner-compact-actions">
+                    <button
+                      type="button"
+                      aria-expanded={showPresetSave}
+                      disabled={busy || data.sections.length === 0 || sectionPresets.length >= 5}
+                      onClick={() => setShowPresetSave(value => !value)}
+                    >
+                      <Save size={13} /> Guardar como preset <ChevronDown size={13} className={showPresetSave ? 'is-open' : ''} />
                     </button>
-                  </form>
+                    <button
+                      type="button"
+                      aria-expanded={showSectionForm}
+                      disabled={busy}
+                      onClick={() => setShowSectionForm(value => !value)}
+                    >
+                      <Plus size={13} /> Sección manual <ChevronDown size={13} className={showSectionForm ? 'is-open' : ''} />
+                    </button>
+                  </div>
+                  {showPresetSave && (
+                    <form className="planner-compact-form" onSubmit={saveSectionPreset}>
+                      <label>
+                        <span>Nombre del preset</span>
+                        <input
+                          autoFocus
+                          value={presetName}
+                          maxLength={60}
+                          onChange={event => setPresetName(event.target.value)}
+                          placeholder="Ej. Culto habitual"
+                        />
+                      </label>
+                      <button className="secondary" disabled={busy || !presetName.trim()} aria-label="Guardar preset">
+                        <Save size={14} />
+                      </button>
+                    </form>
+                  )}
+                  {showSectionForm && (
+                    <form className="planner-compact-section-form" onSubmit={addSection}>
+                      <label>
+                        <span>Tipo</span>
+                        <select
+                          value={sectionKind}
+                          onChange={event => {
+                            setSectionKind(event.target.value);
+                            const preset = sectionTypePresets.find(item => item[0] === event.target.value);
+                            if (preset) setSectionTitle(preset[1]);
+                          }}
+                        >
+                          {sectionTypePresets.map(preset => (
+                            <option key={preset[0]} value={preset[0]}>{preset[1]}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        <span>Nombre visible</span>
+                        <input value={sectionTitle} maxLength={100} onChange={event => setSectionTitle(event.target.value)} />
+                      </label>
+                      <button className="secondary" disabled={busy} aria-label="Añadir sección">
+                        <Plus size={14} />
+                      </button>
+                    </form>
+                  )}
                 </section>
               )}
               <section>
@@ -1671,6 +1835,16 @@ export default function EventPlanner({
         busy={busy}
         onCancel={() => setRemoveSection(null)}
         onConfirm={() => void confirmRemoveSection()}
+      />
+      <ConfirmationDialog
+        open={Boolean(removePreset)}
+        title="Eliminar preset compartido"
+        description={`¿Quieres eliminar “${removePreset?.name ?? ''}”? Dejará de estar disponible para todo el equipo, pero no cambiará ningún culto existente.`}
+        confirmLabel="Eliminar preset"
+        tone="danger"
+        busy={busy}
+        onCancel={() => setRemovePreset(null)}
+        onConfirm={() => void confirmRemovePreset()}
       />
       <ConfirmationDialog
         open={Boolean(editingSection)}

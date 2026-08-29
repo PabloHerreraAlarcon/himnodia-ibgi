@@ -1,6 +1,6 @@
 # Himnodia IBGI — Estado actual del proyecto
 
-Última revisión técnica: 2026-08-26
+Última revisión técnica: 2026-08-29
 
 ## Objetivo
 
@@ -49,7 +49,7 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 - `/borradores`: Área privada para que administradores y coordinadores completen y publiquen futuros himnos sin mostrarlos en la biblioteca. Indica el estado y los datos esenciales aún pendientes.
 - `/archivo`: Área privada y reversible para conservar himnos fuera del repertorio activo, con estado visible, motivo opcional, restauración y opción de deshacer.
 - `/repertorio`: Calendario anual privado para músicos, coordinadores y administradores. Permite crear cultos, conferencias y ensayos; ordenar secciones e himnos; publicar, duplicar y eliminar actividades; consultar el historial de uso de himnos; y abrir un visor imprimible o descargable en formatos tradicional e Himnodia.
-- `/repertorio/[id]`: Constructor protegido del programa de una actividad, con ordenamiento por arrastre y edición de secciones e himnos. Para músicos funciona como visor de actividades publicadas.
+- `/repertorio/[id]`: Constructor protegido del programa de una actividad, con ordenamiento por arrastre, edición de secciones e himnos y hasta cinco presets de secciones compartidos por todo el equipo. Para músicos funciona como visor de actividades publicadas.
 - `/repertorio/[id]/ver`: Visor de lectura de un repertorio publicado, preparado para impresión, PDF y descarga como imagen.
 - El constructor incorpora designación musical por alabanza, voces (con `Voz 1 · Dirige`) y distribución visual de instrumentistas en puestos escalables por familia instrumental.
 - `/admin`: Panel administrativo con secciones:
@@ -87,6 +87,9 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 - `GET`, `PATCH` y `DELETE /api/repertoire/[id]`: Consulta, publicación o retorno a borrador y eliminación de una actividad según rol y estado.
 - `POST /api/repertoire/[id]/duplicate`: Duplicación protegida de una actividad y su programa en una nueva fecha.
 - `POST`, `PATCH` y `DELETE /api/repertoire/[id]/sections`: Creación, edición y retiro de secciones visuales del programa.
+- `GET` y `POST /api/repertoire/presets`: Consulta compartida y creación protegida de presets globales de secciones.
+- `DELETE /api/repertoire/presets/[presetId]`: Retiro protegido de un preset global.
+- `POST /api/repertoire/[id]/presets/[presetId]`: Aplicación atómica de un preset únicamente cuando el programa está vacío.
 - `POST` y `DELETE /api/repertoire/[id]/songs`: Incorporación o retiro de himnos publicados en una actividad.
 - `PUT /api/repertoire/[id]/order`: Persistencia del orden combinado de secciones e himnos.
 - `GET /api/repertoire/songs`: Búsqueda protegida de himnos publicados para el constructor y consulta de su último uso en cultos o conferencias.

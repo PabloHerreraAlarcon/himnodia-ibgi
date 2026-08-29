@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 
 let ready: Promise<void> | null = null;
-const CURRENT_MIGRATION = '0011_thick_shaman.sql';
+const CURRENT_MIGRATION = '0013_fresh_polaris.sql';
 
 export function ensureCatalogSchema() {
   ready ??= initialize().catch(error => {
@@ -92,6 +92,10 @@ async function initialize() {
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_ministry_events_status_starts_at ON ministry_events (status, starts_at)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS event_sections (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, event_id INTEGER NOT NULL REFERENCES ministry_events(id) ON DELETE CASCADE, kind TEXT DEFAULT 'custom' NOT NULL, title TEXT NOT NULL, starts_at INTEGER, position INTEGER DEFAULT 0 NOT NULL)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_event_sections_event_position ON event_sections (event_id, position)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS event_section_presets (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, slot INTEGER NOT NULL CHECK (slot BETWEEN 1 AND 5), name TEXT NOT NULL, created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT, created_at INTEGER NOT NULL, updated_by TEXT REFERENCES users(id) ON DELETE RESTRICT, updated_at INTEGER)`),
+    db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_event_section_presets_slot ON event_section_presets (slot)`),
+    db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_event_section_presets_name ON event_section_presets (lower(trim(name)))`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS event_section_preset_items (preset_id INTEGER NOT NULL REFERENCES event_section_presets(id) ON DELETE CASCADE, position INTEGER NOT NULL CHECK (position BETWEEN 0 AND 19), kind TEXT DEFAULT 'custom' NOT NULL, title TEXT NOT NULL, PRIMARY KEY (preset_id, position))`),
     db.prepare(`CREATE TABLE IF NOT EXISTS event_songs (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, event_id INTEGER NOT NULL REFERENCES ministry_events(id) ON DELETE CASCADE, section_id INTEGER REFERENCES event_sections(id) ON DELETE CASCADE, song_id INTEGER NOT NULL REFERENCES songs(id) ON DELETE RESTRICT, target_event_id INTEGER REFERENCES ministry_events(id) ON DELETE SET NULL, notes TEXT, position INTEGER DEFAULT 0 NOT NULL)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_event_songs_event_position ON event_songs (event_id, position)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_event_songs_section_position ON event_songs (section_id, position)`),

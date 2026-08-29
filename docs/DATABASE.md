@@ -1,6 +1,6 @@
 # Himnodia IBGI — Modelo de datos
 
-Última revisión técnica: 2026-08-26
+Última revisión técnica: 2026-08-29
 
 ## Motor y configuración
 
@@ -210,6 +210,8 @@ La planificación musical utiliza tablas aditivas que no modifican los registros
 
 - `ministry_events`: actividad principal con tipo (`service`, `conference`, `rehearsal`), fecha, horario, lugar, estado y responsables.
 - `event_sections`: separadores visuales ordenados dentro del programa, como bienvenida, oración, locución, lectura bíblica, sermón u ofrenda. No contienen canciones.
+- `event_section_presets`: hasta cinco configuraciones globales, ordenadas por `slot` y disponibles para todo el equipo. El nombre normalizado es único y cada registro conserva quién lo creó o actualizó.
+- `event_section_preset_items`: tipo, nombre visible y posición de cada sección del preset. No guarda alabanzas, músicos, designaciones ni distribución; sus filas se eliminan en cascada al retirar el preset.
 - `event_songs`: himnos publicados que ocupan posiciones independientes dentro de la misma secuencia del programa. `section_id` se conserva solamente para compatibilidad con registros iniciales y no se utiliza al añadir nuevos himnos.
 - `event_assignments`: músicos convocados por rol. `electric_guitar` y `acoustic_guitar` son roles independientes.
 - `event_song_assignments`: puestos instrumentales y voces asignados a cada alabanza; las voces se limitan de 1 a 4 y la primera dirige.
@@ -229,6 +231,7 @@ La planificación musical utiliza tablas aditivas que no modifican los registros
 - Eliminar la actividad completa es la única operación que elimina todo el programa y sus designaciones. Requiere confirmación explícita con `BORRAR`.
 - Guardar designaciones utiliza una operación atómica y una revisión de concurrencia. Si otra pestaña guardó cambios después de cargar el editor, el servidor responde con conflicto y exige recargar en vez de sobrescribir silenciosamente.
 - Duplicar una actividad conserva intacta la original y copia el programa; las designaciones no se copian automáticamente.
+- Aplicar un preset se permite únicamente sobre un programa completamente vacío. La operación crea todas sus secciones en un lote atómico y nunca reemplaza contenido existente.
 
 ---
 
