@@ -124,11 +124,11 @@ Apocalipsis 4:8 provee la base del coro con la triple aclamación de santidad al
   {
     id: 95,
     title: 'Sublime gracia',
-    authors: ['John Newton', 'Chris Tomlin', 'Louie Giglio'],
+    authors: ['John Newton', 'John P. Rees'],
     originalTitle: 'Amazing Grace (My Chains Are Gone)',
-    translator: 'Blest',
+    translator: 'Cristóbal E. Morales',
     year: 2006,
-    scripture: 'Efesios 2:8–9; 2 Corintios 5:17; Romanos 8:38–39; Apocalipsis 21:23',
+    scripture: 'Efesios 2:8–9; 2 Corintios 5:17; Romanos 8:38–39; Apocalipsis 21:23; Tito 2:11-14',
     history: `"Sublime gracia" en esta versión une las estrofas clásicas del célebre himno "Amazing Grace" (escrito por John Newton y publicado en 1779 en los Olney Hymns) con el estribillo contemporáneo "My Chains Are Gone", compuesto por Chris Tomlin y Louie Giglio para el álbum "See the Morning" (2006, CCLI 4768151). La adaptación en español que incorpora el coro "Ya libre soy, Dios me salvó" fue realizada por el grupo Blest.
 
 El himno articula la experiencia universal de la salvación por pura gracia: el paso de la ceguera espiritual a la vista, del extravío al perdón, y la certeza de la perseverancia del creyente ante aflicciones y peligros gracias al amor inmutable de Dios.
@@ -136,18 +136,18 @@ El himno articula la experiencia universal de la salvación por pura gracia: el 
 Efesios 2:8–9 constituye el corazón teológico del canto sobre la justificación por fe y no por obras; 2 Corintios 5:17 ilumina la transformación de la nueva criatura cuyas cadenas han sido rotas; Romanos 8:38–39 reafirma la seguridad eterna; y Apocalipsis 21:23 enmarca la esperanza final del creyente en la presencia gloriosa del Señor.`,
     sources: [
       {
-        title: 'Amazing Grace (My Chains Are Gone) — ficha editorial',
-        publisher: 'PraiseCharts',
-        url: 'https://www.praisecharts.com/songs/details/4768151/amazing-grace-my-chains-are-gone-sheet-music',
-        supports: 'John Newton, Chris Tomlin, Louie Giglio, CCLI 4768151 y año 2006',
-        notes: 'Fuente editorial que documenta los autores y CCLI de la versión con el coro añadido.',
+        title: 'Sublime Gracia — autoridad del texto español',
+        publisher: 'Hymnary.org',
+        url: 'https://hymnary.org/text/sublime_gracia_del_senor_que_un_infeliz',
+        supports: 'Autoría',
+        notes: '',
       },
       {
-        title: 'Sublime Gracia (Ya libre soy) — versión en español de Blest',
-        publisher: 'Blest / YouTube',
-        url: 'https://www.youtube.com/watch?v=BqRV9xeVOhc',
-        supports: 'traducción y versión en español interpretada por Blest',
-        notes: 'Grabación de referencia para la versión española.',
+        title: 'Sublime Gracia — Información simple',
+        publisher: 'https://himnosdegracia.com/',
+        url: 'https://himnosdegracia.com/sublime-gracia/',
+        supports: 'Autoría',
+        notes: '',
       },
     ],
   },
