@@ -730,3 +730,90 @@
   .share-page-header,.share-toolbar-panel,.repertoire-share-help { display: none!important; }
   .hm-seating-share-card { width: 100%!important; box-shadow: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+
+/* Shell adaptable: navegación compacta para tablet y altura segura del perfil. */
+.responsive-sidebar{
+  height:100dvh;
+  min-height:0;
+  padding:20px 16px max(14px,env(safe-area-inset-bottom));
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  transition:width .18s ease,padding .18s ease,box-shadow .18s ease;
+}
+.responsive-sidebar-header{display:flex;align-items:center;gap:8px;min-height:52px;margin-bottom:18px}
+.responsive-sidebar-brand{min-width:0;display:flex;align-items:center;flex:1;color:inherit;text-decoration:none}
+.responsive-sidebar-brand-full{display:block;width:158px;max-width:100%;height:auto}
+.responsive-sidebar-brand-mark{display:none;width:42px;height:42px;object-fit:contain}
+.responsive-sidebar-toggle{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;border:1px solid #d9ddd3;border-radius:10px;background:#fbfbf8;color:var(--olive-dark);cursor:pointer}
+.responsive-sidebar-toggle:hover{background:#e8ebe2}.responsive-sidebar-toggle:focus-visible{outline:2px solid #78866f;outline-offset:2px}
+.app-nav-icon{flex:0 0 auto}.app-nav-copy{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fixed-grid .filter-row{flex-wrap:wrap}
+.responsive-sidebar.is-collapsed{padding-inline:10px}
+.responsive-sidebar.is-collapsed .responsive-sidebar-header{display:grid;justify-items:center}
+.responsive-sidebar.is-collapsed .responsive-sidebar-brand{justify-content:center}
+.responsive-sidebar.is-collapsed .responsive-sidebar-brand-full{display:none}
+.responsive-sidebar.is-collapsed .responsive-sidebar-brand-mark{display:block}
+.responsive-sidebar.is-collapsed .responsive-sidebar-toggle{width:44px}
+.responsive-sidebar.is-collapsed .app-primary-nav a{justify-content:center;padding-inline:0}
+.responsive-sidebar.is-collapsed .app-nav-copy,.responsive-sidebar.is-collapsed .app-nav-label,.responsive-sidebar.is-collapsed .app-nav-children{display:none}
+.responsive-sidebar.is-collapsed .sidebar-profile{overflow:visible;border:0;background:transparent;box-shadow:none}
+.responsive-sidebar.is-collapsed .sidebar-profile-identity{display:grid;grid-template-columns:1fr;justify-items:center;padding:7px 0}
+.responsive-sidebar.is-collapsed .sidebar-profile-copy{display:none}
+.responsive-sidebar.is-collapsed .sidebar-profile-action{min-height:44px;border-top:0;border-radius:10px;background:transparent}
+.responsive-sidebar.is-collapsed .sidebar-profile-action span{display:none}
+.app-shell:has(>.responsive-sidebar.is-collapsed),.repertoire-shell:has(>.responsive-sidebar.is-collapsed){grid-template-columns:76px minmax(0,1fr)}
+.app-shell:has(>.responsive-sidebar.is-expanded){grid-template-columns:244px minmax(0,1fr)}
+.repertoire-shell:has(>.responsive-sidebar.is-expanded){grid-template-columns:238px minmax(0,1fr)}
+
+@media(min-width:721px) and (max-width:1280px){
+  .app-shell,.repertoire-shell{display:grid;padding-bottom:0;grid-template-columns:76px minmax(0,1fr)}
+  .app-shell:has(>.responsive-sidebar.is-expanded),.repertoire-shell:has(>.responsive-sidebar.is-expanded){grid-template-columns:76px minmax(0,1fr)}
+  .responsive-sidebar,.repertoire-rail.responsive-sidebar{position:sticky;top:0;width:auto;height:100dvh;display:flex;padding:18px 10px max(14px,env(safe-area-inset-bottom));border-right:1px solid var(--line);border-bottom:0;background:#f1f0e9}
+  .responsive-sidebar.is-expanded{width:224px;padding-inline:16px;box-shadow:18px 0 36px #242a201f}
+  .responsive-sidebar .app-primary-nav,.responsive-sidebar .sidebar-profile{display:grid}
+  .responsive-sidebar .sidebar-profile{margin-top:auto}
+  .responsive-sidebar.is-expanded .responsive-sidebar-header{display:flex}
+  .responsive-sidebar.is-expanded .responsive-sidebar-brand-full{display:block}
+  .responsive-sidebar.is-expanded .responsive-sidebar-brand-mark{display:none}
+  .workspace,.repertoire-main{width:100%;min-width:0}
+  .topbar{min-height:92px;padding:18px 24px;display:flex;align-items:center}
+  .top-actions{margin-top:0}
+  .content-grid.fixed-grid{height:calc(100dvh - 92px);min-height:0;display:grid;grid-template-columns:minmax(250px,34%) minmax(0,1fr);overflow:hidden}
+  .fixed-grid .library-panel,.fixed-grid .detail-panel{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  .fixed-grid .library-panel{padding:18px 14px 24px}
+  .fixed-grid .detail-panel{padding:26px 24px 30px;border-top:0;border-left:1px solid var(--line)}
+  .fixed-grid .song-row{padding:15px 8px}
+  .fixed-grid .song-row:hover,.fixed-grid .song-row.selected{margin:0;width:100%;padding-left:11px;padding-right:11px}
+  .mobile-nav{display:none}
+  .mobile-song-pagination,.mobile-result-count{display:none}
+  .desktop-song-pagination{display:grid}
+  .desktop-result-count{display:block}
+  .song-list .song-row:not(.desktop-page-visible){display:none}
+  .song-list .song-row.desktop-page-visible{display:grid}
+  .repertoire-rail .responsive-sidebar-header{margin:0 0 18px}
+  .repertoire-rail nav,.repertoire-rail .sidebar-profile{display:grid}
+  .repertoire-header{min-height:96px;padding:20px 24px}
+  .repertoire-month-bar{padding-inline:20px}
+  .repertoire-workspace{padding:18px 20px 30px}
+}
+
+@media(min-width:721px) and (max-width:900px){
+  .fixed-grid .song-row{grid-template-columns:28px minmax(0,1fr) 12px}
+  .fixed-grid .musicians-meta{display:none}
+  .detail-heading{grid-template-columns:40px minmax(0,1fr) auto;gap:11px}
+  .hymn-logo{width:40px;height:40px}
+  .detail-panel h2{font-size:24px}
+  .hymn-identity{grid-template-columns:1fr}
+  .hymn-identity>div:nth-child(even){border-left:0}
+  .hymn-identity>div:nth-child(n+2){border-top:1px solid var(--line)}
+}
+
+@media(max-width:720px){
+  .responsive-sidebar-toggle{display:none}
+  .repertoire-rail.responsive-sidebar{height:auto;min-height:0;overflow:visible}
+  .repertoire-rail .responsive-sidebar-header{margin:0}
+  .repertoire-rail .responsive-sidebar-brand-full{display:block;width:112px}
+  .repertoire-rail .responsive-sidebar-brand-mark{display:none}
+}

@@ -6,8 +6,7 @@ import { readJsonRecord, jsonString } from '../../lib/http-json';
 import { repertoireEventPath } from '../../lib/repertoire-paths';
 import { AppLink } from '../ui/app-link';
 import { ConfirmationDialog } from '../ui/confirmation-dialog';
-import { PrimaryNavigation } from '../ui/primary-navigation';
-import { SidebarProfile } from '../ui/sidebar-profile';
+import { ResponsiveSidebar } from '../ui/responsive-sidebar';
 
 type EventKind = 'service' | 'conference' | 'rehearsal';
 type EventStatus = 'draft' | 'published' | 'cancelled' | 'completed';
@@ -83,11 +82,7 @@ export default function RepertoireCalendar({ canEdit, displayName, role, initial
   const confirmRemove=async()=>{if(!removeEvent||deletePhrase!=='BORRAR')return;setActionBusy(true);setError('');try{const response=await fetch(`/api/repertoire/${removeEvent.id}`,{method:'DELETE',headers:{'X-Confirm-Delete':deletePhrase}});const body=await readJsonRecord(response);if(!response.ok)throw new Error(jsonString(body.error)||'No pudimos eliminar la actividad.');setRemoveEvent(null);setDeletePhrase('');setNotice(jsonString(body.message)||'Actividad eliminada.');await loadEvents();}catch(reason){setError(reason instanceof Error?reason.message:'No pudimos eliminar la actividad.');setRemoveEvent(null);setDeletePhrase('');}finally{setActionBusy(false);}};
 
   return <main className="repertoire-shell">
-    <aside className="repertoire-rail">
-      <AppLink href="/" className="brand church-brand" aria-label="IBGI, volver a la biblioteca"><img src="/brand/ibgi.svg" alt="IBGI"/></AppLink>
-      <PrimaryNavigation active="repertoire" signedIn canEdit={canEdit} isAdmin={role==='admin'}/>
-      <SidebarProfile signedIn displayName={displayName} role={role} returnTo="/repertorio"/>
-    </aside>
+    <ResponsiveSidebar className="repertoire-rail" active="repertoire" signedIn canEdit={canEdit} isAdmin={role==='admin'} displayName={displayName} role={role} returnTo="/repertorio"/>
 
     <section className="repertoire-main">
       <header className="repertoire-header">

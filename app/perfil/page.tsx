@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getAccessContext } from '../permissions';
-import { PrimaryNavigation } from '../ui/primary-navigation';
-import { SidebarProfile } from '../ui/sidebar-profile';
+import { ResponsiveSidebar } from '../ui/responsive-sidebar';
 import { AppLink as Link } from '../ui/app-link';
 import { roleLabel } from '../../lib/user-profile';
 import ProfileEditor from './profile-editor';
@@ -16,11 +15,7 @@ export default async function ProfilePage() {
   const member = access.member;
 
   return <main className="app-shell">
-    <aside className="sidebar">
-      <Link href="/" className="brand church-brand" aria-label="IBGI, volver a la biblioteca"><img src="/brand/ibgi.svg" alt="IBGI"/></Link>
-      <PrimaryNavigation active="library" signedIn canEdit={access.canEdit} isAdmin={access.isAdmin}/>
-      <SidebarProfile signedIn displayName={`${member.firstName} ${member.lastName}`} role={access.role} returnTo="/perfil" photoUrl="/api/profile/avatar"/>
-    </aside>
+    <ResponsiveSidebar active="library" signedIn canEdit={access.canEdit} isAdmin={access.isAdmin} displayName={`${member.firstName} ${member.lastName}`} role={access.role} returnTo="/perfil" photoUrl="/api/profile/avatar"/>
     <section className={`workspace ${styles.workspace}`}>
       <header className={styles.header}>
         <div><p className="eyebrow">MI CUENTA</p><h1>Perfil personal</h1><p>Tu identidad y acceso en Himnodia IBGI.</p></div>

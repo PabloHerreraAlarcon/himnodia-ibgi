@@ -134,3 +134,4 @@ Las variables con prefijo `NEXT_PUBLIC_*` son expuestas al cliente (navegador) y
 1. **Perfil de integrantes**: implementado y desplegado en `/perfil`, con edición de datos personales, fotografía privada optimizada a WebP y acceso al flujo seguro de contraseña.
 2. **Modularización del constructor**: dividir progresivamente el componente principal de repertorio en piezas probadas y reversibles.
 3. **Documentación de repertorio**: continuar en lotes pequeños siguiendo `docs/EDITORIAL_RESEARCH.md`, conservando los datos existentes y asociando cada aporte a sus fuentes.
+4. **Dirección futura instalable**: evolucionar Himnodia hacia una PWA instalable cuando la experiencia móvil y tablet esté consolidada. La meta incluye repertorios seleccionados disponibles sin conexión, control explícito de descarga de recursos externos y una política de caché que nunca exponga datos privados ni oculte la vigencia del contenido.

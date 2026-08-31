@@ -8,9 +8,9 @@ import { participationOptions } from '../lib/participation';
 import { musicalKeyOptions } from '../lib/musical-keys';
 import { jsonString, readJsonRecord } from '../lib/http-json';
 import { ConfirmationDialog } from './ui/confirmation-dialog';
-import { PrimaryNavigation } from './ui/primary-navigation';
-import { SidebarProfile } from './ui/sidebar-profile';
+import { ResponsiveSidebar } from './ui/responsive-sidebar';
 import { catalogTitleCollator } from '../lib/catalog-order';
+import { matchesSearchText } from '../lib/search';
 
 const emptySong: Song = {id:'',title:'No hay himnos en la biblioteca',originalTitle:'',authors:[],translator:'',year:null,key:'',keyName:'',timeSignature:'',bpm:null,themes:[],musicians:'',scripture:'',history:'',lyric:[],category:'hymn',resources:[]};
 const mobilePageSize = 15;
@@ -106,7 +106,6 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
     (sortMode !== 'alphabetical' ? 1 : 0);
 
   const filtered=useMemo(()=>{
-    const q=query.trim().toLowerCase();
     return songs.filter(song=>{
       const matchesCategory=categoryFilter==='all'||song.category===categoryFilter;
       const matchesKey=keyFilter==='all'?true:keyFilter==='missing'?!song.key:song.key===keyFilter;
@@ -123,7 +122,7 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
         : leadershipFilter==='both'
         ? Boolean(song.directorNotes)&&Boolean(song.requiresAttention)
         : true;
-      const matchesSearch=!q||song.title.toLowerCase().includes(q)||song.originalTitle.toLowerCase().includes(q)||song.authors.some(a=>a.toLowerCase().includes(q))||song.translator.toLowerCase().includes(q)||song.themes.some(t=>t.toLowerCase().includes(q))||(viewer.member&&song.musicians.toLowerCase().includes(q));
+      const matchesSearch=matchesSearchText(query,[song.title,song.originalTitle,...song.authors,song.translator,...song.themes,viewer.member?song.musicians:'']);
 
       return matchesCategory&&matchesKey&&matchesParticipation&&matchesTheme&&matchesLeadership&&matchesSearch;
     }).sort((a,b)=>{
@@ -235,7 +234,7 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
       const detailPanel=detailPanelRef.current;
       if(!detailPanel)return;
       const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if(window.matchMedia('(max-width: 820px)').matches){
+      if(window.matchMedia('(max-width: 720px)').matches){
         detailPanel.scrollTo({top:0,behavior:'auto'});
         detailPanel.scrollIntoView({behavior:reducedMotion?'auto':'smooth',block:'start'});
         return;
@@ -275,11 +274,7 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
   useEffect(()=>{if(!previewResource&&!youtubePreviewOpen)return;const previousFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;const dialog=dialogRef.current;window.requestAnimationFrame(()=>dialog?.querySelector<HTMLElement>('[data-dialog-close]')?.focus());const close=(event:KeyboardEvent)=>{if(event.key==='Escape'){setPreviewResource(null);setYoutubePreviewOpen(false);return;}if(event.key==='Tab'&&dialog){const focusable=[...dialog.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),iframe,[tabindex]:not([tabindex="-1"])')];if(!focusable.length)return;const first=focusable[0],last=focusable[focusable.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}};document.body.style.overflow='hidden';window.addEventListener('keydown',close);return()=>{document.body.style.overflow='';window.removeEventListener('keydown',close);previousFocus?.focus();};},[previewResource,youtubePreviewOpen]);
 
   return <main className="app-shell">
-    <aside className="sidebar">
-      <Link href="/" className="brand church-brand" aria-label="IBGI, volver al inicio" onClick={resetLibrary}><img src="/brand/ibgi.svg" alt="IBGI" /></Link>
-      <PrimaryNavigation active="library" signedIn={viewer.signedIn} canEdit={viewer.canEdit} isAdmin={viewer.isAdmin} drafts={initialPayload.workflow.drafts} archived={initialPayload.workflow.archived} onLibraryClick={resetLibrary}/>
-      <SidebarProfile signedIn={viewer.signedIn} displayName={viewer.displayName} role={viewer.role} returnTo="/"/>
-    </aside>
+    <ResponsiveSidebar active="library" signedIn={viewer.signedIn} canEdit={viewer.canEdit} isAdmin={viewer.isAdmin} drafts={initialPayload.workflow.drafts} archived={initialPayload.workflow.archived} displayName={viewer.displayName} role={viewer.role} returnTo="/" onLibraryClick={resetLibrary}/>
     <section className="workspace" id="biblioteca">
       {undoArchive&&<div className="action-toast" role="status"><span>“{undoArchive.title}” fue archivado.</span><button disabled={actionBusy} onClick={undoArchiveSelected}>Deshacer</button><button aria-label="Cerrar mensaje" onClick={()=>setUndoArchive(null)}>×</button></div>}
       <header className="topbar"><div><p className="eyebrow">REPERTORIO</p><h1>Himnodia IBGI</h1></div><div className="top-actions">{viewer.canEdit?<Link className="primary add-hymn-link" href="/hymnos/nuevo">＋ Añadir himno</Link>:!viewer.signedIn?<Link className="secondary add-hymn-link" href="/login">Iniciar sesión</Link>:null}</div></header>

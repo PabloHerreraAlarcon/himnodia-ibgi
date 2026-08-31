@@ -61,6 +61,7 @@ import {
 import { ConfirmationDialog } from '../../ui/confirmation-dialog';
 import { AppLink } from '../../ui/app-link';
 import type { RepertoireSectionPreset } from '../../../lib/repertoire-presets';
+import { matchesSearchText, normalizeSearchText } from '../../../lib/search';
 
 type EventDetail = {
   id: number;
@@ -348,10 +349,10 @@ export default function EventPlanner({
   );
 
   const filteredSongs = useMemo(() => {
-    const query = normalize(songQuery);
+    const query = normalizeSearchText(songQuery);
     if (!query) return [];
     return (data?.availableSongs ?? [])
-      .filter(song => normalize(`${song.title} ${song.authors.join(' ')}`).includes(query))
+      .filter(song => matchesSearchText(query, [song.title, ...song.authors]))
       .slice(0, 7);
   }, [data, songQuery]);
 
@@ -1998,14 +1999,6 @@ function formatRange(event: EventDetail) {
   const time = (val: string) =>
     new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(val));
   return event.endsAt ? `${time(event.startsAt)}–${time(event.endsAt)} hrs` : `${time(event.startsAt)} hrs`;
-}
-
-function normalize(value: string) {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase('es')
-    .trim();
 }
 
 function formatMusicalKey(value: string) {

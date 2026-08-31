@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AppLink as Link } from './ui/app-link';
 import { isJsonRecord, jsonString, readJsonRecord } from '../lib/http-json';
 import { ConfirmationDialog } from './ui/confirmation-dialog';
+import { matchesSearchText } from '../lib/search';
 
 type ManagedSong={
   id:string;title:string;authors:string[];musicalKey:string;timeSignature:string;hasLyrics:boolean;resourceCount:number;
@@ -29,7 +30,7 @@ export default function LifecycleManager({state}:{state:'draft'|'archived'}){
       .finally(()=>setLoading(false));
   },[state]);
 
-  const filtered=useMemo(()=>{const value=query.trim().toLocaleLowerCase('es');return value?songs.filter(song=>song.title.toLocaleLowerCase('es').includes(value)||song.authors.some(author=>author.toLocaleLowerCase('es').includes(value))):songs;},[query,songs]);
+  const filtered=useMemo(()=>query.trim()?songs.filter(song=>matchesSearchText(query,[song.title,...song.authors])):songs,[query,songs]);
   const statusAction=async()=>{
     if(!pending)return;
     const song=pending.song;
