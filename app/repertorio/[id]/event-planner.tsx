@@ -1451,9 +1451,10 @@ export default function EventPlanner({
               )}
             </section>
 
-            {/* Aside: Asignador de Voces e Instrumentos de la Alabanza */}
+            {/* Paneles de voces y músicos de la alabanza seleccionada */}
             {selectedSongForDesignation && currentSongDesignation && (
-              <aside className="hm-side" ref={voiceDesignerRef} id="hm-voice-designer">
+              <div className="hm-designation-side" ref={voiceDesignerRef} id="hm-voice-designer">
+              <aside className="hm-side hm-voices-card">
                 <span className="hm-side-eyebrow">DESIGNAR VOCES</span>
                 <h3 id="hm-selected-song">{selectedSongForDesignation.title}</h3>
                 <p>Elige cuántas voces se requieren y asigna un integrante del equipo a cada puesto.</p>
@@ -1534,8 +1535,14 @@ export default function EventPlanner({
                     );
                   })}
                 </div>
+              </aside>
 
-                {/* Excepción de Instrumentistas */}
+              <aside className="hm-side hm-musicians-card">
+                <span className="hm-side-eyebrow">DESIGNAR MÚSICOS</span>
+                <h3>{selectedSongForDesignation.title}</h3>
+                <p>Usa el equipo base o despliega los selectores para cambiar los músicos únicamente en esta alabanza.</p>
+
+                {/* Excepción de músicos */}
                 <div className="hm-instrument-exception">
                   <label className="hm-check">
                     <input
@@ -1550,8 +1557,8 @@ export default function EventPlanner({
                     <span>
                       <strong>
                         {assignmentMode === 'song'
-                          ? 'Instrumentistas de esta alabanza'
-                          : 'Cambiar instrumentistas solo en esta alabanza'}
+                          ? 'Músicos de esta alabanza'
+                          : 'Cambiar músicos solo en esta alabanza'}
                       </strong>
                     </span>
                   </label>
@@ -1622,6 +1629,7 @@ export default function EventPlanner({
                   )}
                 </div>
               </aside>
+              </div>
             )}
           </div>
         </section>

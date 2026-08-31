@@ -362,6 +362,7 @@
 .hm-assign-trigger:hover,.hm-assign-trigger.is-current{background:var(--olive-dark);border-color:var(--olive-dark);color:#fff}
 
 .hm-side{padding:22px 24px;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 1px 4px rgba(32,37,31,0.03)}
+.hm-designation-side{display:grid;gap:14px;align-content:start}
 .hm-side-eyebrow{display:block;color:#7c8577;font-size:9px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;margin-bottom:3px}
 .hm-side h3{margin:0 0 4px;font-size:19px;font-family:var(--font-serif),Georgia,serif;font-weight:600;color:var(--ink)}
 .hm-side p{margin:0 0 14px;color:var(--muted);font-size:11px;line-height:1.4}
@@ -388,6 +389,7 @@
 .hm-select{width:100%;height:38px;padding:0 8px;border:1px solid #dcddd7;border-radius:8px;background:#fbfbf8;color:var(--ink);font:inherit;font-size:11px;font-weight:600;outline:0;transition:all .15s ease}
 .hm-select:focus{border-color:#87917c;background:#fff;box-shadow:0 0 0 3px rgba(135,145,124,0.15)}
 .hm-instrument-exception{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.hm-musicians-card .hm-instrument-exception{margin:0;padding:0;border:0}
 .hm-check{display:flex;align-items:center;gap:8px;cursor:pointer}
 .hm-check input{width:16px;height:16px;accent-color:var(--olive-dark)}
 .hm-check strong{font-size:11.5px;font-weight:650;color:var(--ink)}

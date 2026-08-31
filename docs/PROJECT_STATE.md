@@ -49,8 +49,8 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 - `/borradores`: Área privada para que administradores y coordinadores completen y publiquen futuros himnos sin mostrarlos en la biblioteca. Indica el estado y los datos esenciales aún pendientes.
 - `/archivo`: Área privada y reversible para conservar himnos fuera del repertorio activo, con estado visible, motivo opcional, restauración y opción de deshacer.
 - `/repertorio`: Calendario anual privado para músicos, coordinadores y administradores. Permite crear cultos, conferencias y ensayos; ordenar secciones e himnos; publicar, duplicar y eliminar actividades; consultar el historial de uso de himnos; y abrir un visor imprimible o descargable en formatos tradicional e Himnodia.
-- `/repertorio/[id]`: Constructor protegido del programa de una actividad, con ordenamiento por arrastre, edición de secciones e himnos y hasta cinco presets de secciones compartidos por todo el equipo. Para músicos funciona como visor de actividades publicadas.
-- `/repertorio/[id]/ver`: Visor de lectura de un repertorio publicado, preparado para impresión, PDF y descarga como imagen.
+- `/repertorio/[fecha-id]`: Constructor protegido del programa de una actividad, con una URL canónica legible como `/repertorio/2026-08-30-1`, ordenamiento por arrastre, edición de secciones e himnos y hasta cinco presets de secciones compartidos por todo el equipo. Para músicos funciona como visor de actividades publicadas. Los enlaces numéricos anteriores redirigen sin romper marcadores existentes.
+- `/repertorio/[fecha-id]/ver`: Visor de lectura de un repertorio publicado, preparado para impresión, PDF y descarga como imagen.
 - El constructor incorpora designación musical por alabanza, voces (con `Voz 1 · Dirige`) y distribución visual de instrumentistas en puestos escalables por familia instrumental.
 - `/admin`: Panel administrativo con secciones:
   - `Resumen`: Métricas generales del sistema.
