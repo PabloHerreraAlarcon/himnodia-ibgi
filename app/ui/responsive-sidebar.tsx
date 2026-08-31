@@ -5,9 +5,11 @@ import { useEffect, useState } from 'react';
 import { PrimaryNavigation } from './primary-navigation';
 import { SidebarProfile } from './sidebar-profile';
 import { AppLink } from './app-link';
+import { MobileNavigation } from './mobile-navigation';
+import type { NavigationSection } from '../../lib/navigation-modules';
 
 type ResponsiveSidebarProps = {
-  active: 'library' | 'repertoire';
+  active: NavigationSection;
   signedIn: boolean;
   canEdit: boolean;
   isAdmin: boolean;
@@ -91,5 +93,6 @@ export function ResponsiveSidebar({
       tabIndex={expanded ? 0 : -1}
       onClick={() => setExpanded(false)}
     />
+    <MobileNavigation active={active} signedIn={signedIn} canEdit={canEdit} isAdmin={isAdmin}/>
   </>;
 }

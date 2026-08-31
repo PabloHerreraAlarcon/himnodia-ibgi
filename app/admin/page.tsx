@@ -9,6 +9,7 @@ import { getAccessContext } from '../permissions';
 import UserAdmin, { type ManagedUser } from './user-admin';
 import DriveImport from './drive-import';
 import ActivityLog, { type ActivitySearchParams } from './activity-log';
+import { MobileNavigation } from '../ui/mobile-navigation';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,6 +56,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {section==='import'&&<DriveImport/>}
       {section==='security'&&<section className="security-controls"><article><span>01</span><div><h2>Biblioteca pública</h2><p>Las letras, historias y recursos marcados como públicos pueden consultarse sin iniciar sesión.</p></div><strong>Activa</strong></article><article><span>02</span><div><h2>Recursos privados</h2><p>Solo se entregan a integrantes activos del equipo, coordinadores y administradores autenticados.</p></div><strong>Protegidos</strong></article><article><span>03</span><div><h2>Notas del director</h2><p>El servidor solo las entrega a administradores y coordinadores. El público y los instrumentistas no pueden recibirlas.</p></div><strong>Solo liderazgo</strong></article><article><span>04</span><div><h2>Administración</h2><p>Solo un administrador puede invitar usuarios, cambiar roles o suspender accesos.</p></div><strong>Restringida</strong></article><article><span>05</span><div><h2>Registro de acciones</h2><p>Las invitaciones, cambios de permisos y publicaciones sensibles quedan registradas para auditoría.</p></div><strong>Activo</strong></article></section>}
     </section>
+    <MobileNavigation active="admin" signedIn canEdit isAdmin/>
   </main>;
 }
 

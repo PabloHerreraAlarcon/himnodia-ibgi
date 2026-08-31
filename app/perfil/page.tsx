@@ -15,7 +15,7 @@ export default async function ProfilePage() {
   const member = access.member;
 
   return <main className="app-shell">
-    <ResponsiveSidebar active="library" signedIn canEdit={access.canEdit} isAdmin={access.isAdmin} displayName={`${member.firstName} ${member.lastName}`} role={access.role} returnTo="/perfil" photoUrl="/api/profile/avatar"/>
+    <ResponsiveSidebar active="profile" signedIn canEdit={access.canEdit} isAdmin={access.isAdmin} displayName={`${member.firstName} ${member.lastName}`} role={access.role} returnTo="/perfil" photoUrl="/api/profile/avatar"/>
     <section className={`workspace ${styles.workspace}`}>
       <header className={styles.header}>
         <div><p className="eyebrow">MI CUENTA</p><h1>Perfil personal</h1><p>Tu identidad y acceso en Himnodia IBGI.</p></div>

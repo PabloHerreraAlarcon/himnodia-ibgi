@@ -63,8 +63,8 @@ export default function LifecycleManager({state}:{state:'draft'|'archived'}){
     finally{setBusy('');}
   };
 
-  return <main className="trash-shell">
-    <header className="trash-header"><Link href="/" className="composer-brand"><img src="/brand/ibgi.svg" alt="IBGI"/></Link><Link href="/" className="secondary">← Volver a la biblioteca</Link></header>
+  return <div className="trash-shell lifecycle-shell">
+    <header className="trash-header"><div><p className="eyebrow">GESTIÓN EDITORIAL</p><b>{archived?'Archivo':'Borradores'}</b></div><Link href="/" className="secondary">← Volver a la biblioteca</Link></header>
     {undo&&<div className="action-toast lifecycle-toast" role="status"><span>{undo.message}</span><button disabled={Boolean(busy)} onClick={undoStatus}>Deshacer</button><button aria-label="Cerrar mensaje" onClick={()=>setUndo(null)}>×</button></div>}
     <section className="trash-content lifecycle-content">
       <p className="eyebrow">ADMINISTRACIÓN DEL REPERTORIO</p><h1>{archived?'Archivo':'Borradores'}</h1>
@@ -79,7 +79,7 @@ export default function LifecycleManager({state}:{state:'draft'|'archived'}){
       <p className="trash-note">Solo administradores y coordinadores pueden acceder a esta sección. Todas las transiciones quedan registradas.</p>
     </section>
     <ConfirmationDialog open={pending!==null} title={pending?.kind==='trash'?`Mover “${pending.song.title}” a la papelera`:archived?`Restaurar “${pending?.song.title}”`:`Publicar “${pending?.song.title}”`} description={pending?.kind==='trash'?'El himno dejará esta sección y podrá restaurarse posteriormente desde la Papelera.':archived?'El himno volverá a estar disponible en la biblioteca pública.':'El himno quedará visible para todas las personas que visiten la biblioteca.'} confirmLabel={pending?.kind==='trash'?'Mover a papelera':archived?'Restaurar himno':'Publicar himno'} tone={pending?.kind==='trash'?'danger':'default'} busy={Boolean(busy)} confirmDisabled={pending?.kind==='trash'&&trashPhrase!=='BORRAR'} onCancel={()=>{setPending(null);setTrashPhrase('');}} onConfirm={()=>pending?.kind==='trash'?void trash():void statusAction()}>{pending?.kind==='trash'&&<label className="repertoire-confirm-field"><span>Escribe BORRAR para confirmar</span><input value={trashPhrase} autoComplete="off" spellCheck={false} onChange={event=>setTrashPhrase(event.target.value)} placeholder="BORRAR"/></label>}</ConfirmationDialog>
-  </main>;
+  </div>;
 }
 
 function MissingData({song}:{song:ManagedSong}){const missing=[!song.authors.length?'autoría':'',!song.hasLyrics?'letra':'',!song.musicalKey?'tonalidad':'',!song.timeSignature?'compás':'',!song.resourceCount?'recursos':''].filter(Boolean);return <div className="draft-readiness"><b>{missing.length?`Pendiente: ${missing.join(', ')}`:'Ficha esencial completa'}</b></div>;}

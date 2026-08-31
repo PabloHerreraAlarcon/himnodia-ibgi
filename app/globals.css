@@ -816,10 +816,51 @@
 
 @media(max-width:720px){
   .responsive-sidebar-toggle{display:none}
-  .repertoire-rail.responsive-sidebar{height:auto;min-height:0;overflow:visible}
-  .repertoire-rail .responsive-sidebar-header{margin:0}
-  .repertoire-rail .responsive-sidebar-brand-full{display:block;width:112px}
-  .repertoire-rail .responsive-sidebar-brand-mark{display:none}
+  .responsive-sidebar,.repertoire-rail.responsive-sidebar{display:none}
+}
+
+/* Navegación móvil compartida: mismos módulos, orden y permisos en toda Himnodia. */
+@media(max-width:720px){
+  html,body{max-width:100%;overflow-x:clip}
+  .app-shell,.repertoire-shell{display:block;min-width:0;padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+  .workspace,.repertoire-main,.admin-main,.trash-shell{width:100%;min-width:0;max-width:100%}
+  .mobile-nav{
+    position:fixed;
+    inset:auto 0 0;
+    z-index:120;
+    width:auto;
+    max-width:100%;
+    height:auto;
+    min-height:68px;
+    display:grid;
+    grid-auto-flow:column;
+    grid-auto-columns:minmax(0,1fr);
+    padding:6px max(4px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));
+    border-top:1px solid var(--line);
+    background:#fffffff2;
+    box-shadow:0 -8px 24px #2e342b0d;
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+  }
+  .mobile-nav a{min-width:0;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:3px 2px;border-radius:9px;color:#777d73;font-size:9px;line-height:1;text-decoration:none}
+  .mobile-nav a svg{flex:0 0 auto}
+  .mobile-nav a span{max-width:100%;overflow:hidden;font-size:9px;line-height:1.15;text-overflow:ellipsis;white-space:nowrap}
+  .mobile-nav a.active{background:#eef1e9;color:var(--olive-dark);font-weight:750}
+  .mobile-nav a:focus-visible{outline:2px solid #78866f;outline-offset:-2px}
+  .repertoire-header{min-height:88px;padding:18px 16px}
+  .repertoire-header h1{font-size:27px}
+  .repertoire-month-bar{grid-template-columns:36px minmax(0,1fr) 36px;gap:6px;padding:12px 12px 0;overflow:hidden}
+  .repertoire-months{min-width:0;justify-content:flex-start;overscroll-behavior-inline:contain;scrollbar-width:none}
+  .repertoire-months::-webkit-scrollbar{display:none}
+  .repertoire-workspace{width:100%;min-width:0;padding:16px 12px 28px}
+  .repertoire-calendar-panel,.repertoire-day-panel{min-width:0}
+  .admin-shell{min-width:0;max-width:100%;padding-bottom:calc(68px + env(safe-area-inset-bottom));overflow-x:clip}
+  .lifecycle-shell .trash-header{min-height:76px;padding:15px 16px;background:#fff}
+  .lifecycle-shell .trash-header>div{display:grid;gap:2px}
+  .lifecycle-shell .trash-header .eyebrow{margin:0}
+  .lifecycle-shell .trash-header b{font-family:var(--font-serif),Georgia,serif;font-size:21px;font-weight:550}
+  .lifecycle-shell .trash-header .secondary{min-height:38px;padding-inline:12px}
+  .lifecycle-shell .trash-content{padding:28px 16px 40px}
 }
 
 /* Divisor ajustable del catálogo: preciso al arrastrar y seguro con teclado. */
