@@ -80,3 +80,7 @@ El piloto documenta una discrepancia real: la autoridad del texto inglés titula
 ## Auditoría
 
 Las altas y ediciones siguen registrándose en `audit_log`. La carga inicial del piloto usa la acción `hymn.research_draft_added`. Las fuentes se almacenan en `song_research_sources` y se eliminan en cascada únicamente si el himno se elimina definitivamente.
+
+### Lotes documentales de adoración
+
+Los nueve lotes se exportan desde `lib/worship-research-batches.ts`. Los lotes 5–9 se conservan deliberadamente como fuentes editoriales y no forman parte del bundle normal del Worker. Para aplicar un lote en una ventana controlada se utiliza `scripts/apply-research-batch.mjs --worship-batch <1-9> --local` y, solamente después de respaldo y validación, la variante `--remote`. La operación completa únicamente campos vacíos, evita duplicar fuentes y registra el resultado en `app_meta` y `audit_log`.

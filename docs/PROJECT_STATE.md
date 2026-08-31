@@ -105,7 +105,7 @@ Las variables con prefijo `NEXT_PUBLIC_*` son expuestas al cliente (navegador) y
 - `NEXT_PUBLIC_SUPABASE_URL`: Endpoint del proyecto Supabase.
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: Clave pública de Supabase.
 
-### Bindings de Cloudflare (definidos en hosting/Wrangler)
+### Bindings de Cloudflare (definidos en `wrangler.jsonc`)
 - `DB`: Instancia de base de datos Cloudflare D1.
 - `FILES`: Bucket de almacenamiento Cloudflare R2.
 - `MUTATION_RATE_LIMITER`: protección por integrante autenticado para creaciones, ediciones e importaciones costosas.
@@ -116,16 +116,16 @@ Las variables con prefijo `NEXT_PUBLIC_*` son expuestas al cliente (navegador) y
 
 - **Autenticación y RBAC**: Implementados mediante Supabase Auth y sincronizados con la tabla `users` en D1 (`admin`, `coordinator`, `musician`, acceso público).
 - **Control de acceso y filtrado**: Implementados en servidor (filtrado de campos como `director_notes` e `instrumentation`, y verificación de visibilidad de recursos en `/api/resources/[id]`).
-- **Protecciones adicionales**: validación de origen, firmas binarias para archivos y límite de tasa en las operaciones costosas de catálogo.
+- **Protecciones adicionales**: validación de origen, firmas binarias para archivos, límite de tasa en las operaciones costosas de catálogo y cabeceras globales contra clickjacking, interpretación MIME y filtración innecesaria de procedencia.
 - **Schema en producción**: si la migración vigente está registrada, el arranque evita el bloque de DDL compatible; las bases locales antiguas conservan una vía de inicialización segura.
 
 ---
 
 ## Estado de despliegue
 
-- **Entorno productivo verificado**: Cloudflare Workers en `https://himnodia-ibgi.phdigital.workers.dev/`, con D1 y R2 enlazados.
+- **Entorno productivo único**: Cloudflare Workers en `https://himnodia-ibgi.phdigital.workers.dev/`, con D1 y R2 enlazados. La integración histórica de Sites fue retirada del repositorio.
 - **Datos verificados al 2026-08-26**: 181 alabanzas, 27 integrantes y 4 actividades; integridad referencial comprobada sin registros huérfanos.
-- **Pipeline de calidad**: lint, pruebas, TypeScript y build agrupados en `npm run check`.
+- **Pipeline de calidad**: lint, pruebas, TypeScript y build agrupados en `npm run check` y ejecutados también por GitHub Actions.
 
 ---
 

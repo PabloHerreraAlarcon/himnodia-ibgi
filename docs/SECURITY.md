@@ -106,3 +106,7 @@ La estabilización posterior a la auditoría dejó el siguiente estado:
 5. **Mantenimiento de DDL en tiempo de ejecución — reducido a compatibilidad local**:
    - Si D1 registra la migración vigente, `ensureCatalogSchema()` retorna antes de ejecutar DDL. Solo bases antiguas sin historial de migraciones recorren la inicialización compatible.
    - Los backfills y cambios históricos requieren `ALLOW_RUNTIME_DATA_MAINTENANCE=true` dentro de una ventana controlada y con respaldo.
+6. **Cabeceras de seguridad — implementadas**:
+   - Las respuestas de aplicación bloquean su inclusión en marcos externos y declaran políticas de tipo de contenido, procedencia, permisos del navegador y transporte HTTPS.
+7. **Carga pública del catálogo — acotada**:
+   - `/api/songs` entrega por defecto el índice liviano. Las fichas completas requieren el parámetro `detail`, evitando reconstrucciones anónimas del catálogo completo en el Worker.

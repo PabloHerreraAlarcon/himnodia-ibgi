@@ -28,7 +28,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { jsonString, readJsonRecord } from '../../../lib/http-json';
-import { musicalKeyName } from '../../../lib/musical-keys';
 import { downloadRepertoireImage } from '../../../lib/repertoire-canvas';
 import {
   INSTRUMENT_ROLES,
@@ -62,76 +61,28 @@ import { ConfirmationDialog } from '../../ui/confirmation-dialog';
 import { AppLink } from '../../ui/app-link';
 import type { RepertoireSectionPreset } from '../../../lib/repertoire-presets';
 import { matchesSearchText, normalizeSearchText } from '../../../lib/search';
-
-type EventDetail = {
-  id: number;
-  kind: 'service' | 'conference' | 'rehearsal';
-  title: string;
-  startsAt: string;
-  endsAt: string | null;
-  allDay: boolean;
-  location: string;
-  status: 'draft' | 'published' | 'cancelled' | 'completed';
-  assignmentMode?: 'fixed' | 'song';
-};
-
-type Section = { id: number; kind: string; title: string; startsAt: string | null; position: number };
-
-type EventSong = {
-  id: number;
-  sectionId: number | null;
-  songId: number;
-  title: string;
-  authors: string[];
-  instrumentation: string;
-  musicalKey: string;
-  notes: string;
-  position: number;
-  voiceCount?: number;
-  overrideInstruments?: boolean;
-  voices?: Record<string, string>;
-  instruments?: Record<string, string>;
-};
-
-type AvailableSong = {
-  id: number;
-  title: string;
-  authors: string[];
-  musicalKey: string;
-  lastEventAt: string | null;
-  lastEventKind: 'service' | 'conference' | null;
-};
-
-type PlannerPayload = {
-  canEdit: boolean;
-  event: EventDetail;
-  designationRevision: string;
-  baseAssignments?: Record<string, string>;
-  seatingAssignments?: SeatingAssignment[];
-  sections: Section[];
-  songs: EventSong[];
-  activeMembers?: ActiveMember[];
-  availableSongs: AvailableSong[];
-};
-
-type ProgramItem =
-  | { type: 'section'; position: number; id: number; value: Section }
-  | { type: 'song'; position: number; id: number; value: EventSong };
-
-type PlannerTab = 'program' | 'designations' | 'seating' | 'share';
-type ShareTemplate = 'himnodia' | 'traditional';
-
-const sectionTypePresets = [
-  ['welcome', 'Bienvenida y oración'],
-  ['prayer', 'Oración'],
-  ['locution', 'Locución'],
-  ['scripture', 'Lectura bíblica'],
-  ['sermon', 'Sermón'],
-  ['offering', 'Ofrenda'],
-  ['closing', 'Oración pastoral y cierre'],
-  ['session', 'Sesión'],
-  ['custom', 'Sección personalizada'],
-] as const;
+import {
+  buildDesignationItems,
+  eventDateKey,
+  formatDate,
+  formatDayMonth,
+  formatHistoryDate,
+  formatMusicalKey,
+  formatRange,
+  kindLabel,
+  programItemKey,
+  sectionTypePresets,
+  shareDate,
+  shareSongLabel,
+  statusLabel,
+  type EventDetail,
+  type EventSong,
+  type PlannerPayload,
+  type PlannerTab,
+  type ProgramItem,
+  type Section,
+  type ShareTemplate,
+} from './event-planner-model';
 
 export default function EventPlanner({
   eventId,
@@ -1960,116 +1911,6 @@ function SongRow({
       )}
     </div>
   );
-}
-
-function kindLabel(value: EventDetail['kind']) {
-  return value === 'service' ? 'Culto' : value === 'conference' ? 'Conferencia' : 'Ensayo';
-}
-
-function statusLabel(value: EventDetail['status']) {
-  return value === 'draft' ? 'Borrador' : value === 'published' ? 'Publicado' : value === 'cancelled' ? 'Cancelado' : 'Realizado';
-}
-
-function formatDate(value: string) {
-  const date = new Date(value);
-  const text = new Intl.DateTimeFormat('es-CL', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
-    .format(date)
-    .replace(',', '');
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function formatDayMonth(value: string) {
-  const date = new Date(value);
-  return new Intl.DateTimeFormat('es-CL', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  })
-    .format(date)
-    .replace(',', '');
-}
-
-function formatRange(event: EventDetail) {
-  if (event.allDay) return 'Todo el día';
-  const time = (val: string) =>
-    new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(val));
-  return event.endsAt ? `${time(event.startsAt)}–${time(event.endsAt)} hrs` : `${time(event.startsAt)} hrs`;
-}
-
-function formatMusicalKey(value: string) {
-  const latin = musicalKeyName(value);
-  return latin === value ? value : `${value}/${latin}`;
-}
-
-function formatHistoryDate(value: string) {
-  return new Intl.DateTimeFormat('es-CL', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
-    .format(new Date(value))
-    .replace(',', '');
-}
-
-function programItemKey(item: ProgramItem) {
-  return `${item.type}:${item.id}`;
-}
-
-function eventDateKey(value: string) {
-  const date = new Date(value);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-function shareDate(value: string) {
-  const date = new Date(value);
-  const days = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
-  const months = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
-  return `${days[date.getDay()]} ${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
-}
-
-function shareSongLabel(song: EventSong) {
-  return `${song.title}${song.musicalKey ? ` (${formatMusicalKey(song.musicalKey)})` : ''}`;
-}
-
-function buildDesignationItems(
-  programItems: ProgramItem[],
-  data: PlannerPayload,
-): DesignationProgramItem[] {
-  const baseAssignments = data.baseAssignments || {};
-  const assignmentMode = data.event.assignmentMode || 'fixed';
-
-  return programItems.map(item => {
-    if (item.type === 'section') {
-      return { type: 'section', id: item.id, title: item.value.title };
-    }
-
-    const songDesig = item.value;
-    const overrideInstruments = Boolean(songDesig.overrideInstruments);
-    const instruments = songDesig.instruments || {};
-    const usesSongInstruments = assignmentMode === 'song' || overrideInstruments;
-
-    return {
-      type: 'song',
-      id: item.value.id,
-      title: item.value.title,
-      musicalKey: item.value.musicalKey,
-      songData: {
-        id: item.value.id,
-        songId: item.value.songId,
-        title: item.value.title,
-        musicalKey: item.value.musicalKey,
-        voiceCount: songDesig.voiceCount ?? DEFAULT_VOICE_COUNT,
-        overrideInstruments: usesSongInstruments,
-        voices: songDesig.voices || {},
-        instruments: usesSongInstruments ? { ...baseAssignments, ...instruments } : {},
-      },
-    };
-  });
 }
 
 function PublishedEventViewer({ data, items }: { data: PlannerPayload; items: ProgramItem[] }) {

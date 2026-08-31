@@ -7,15 +7,18 @@ const value = name => {
   const index = args.indexOf(name);
   return index === -1 ? null : args[index + 1];
 };
-const modulePath = value('--module');
-const exportName = value('--export');
-const batchKey = value('--key');
-const batchName = value('--name');
+const worshipBatch = value('--worship-batch');
+const worshipBatchNumber = worshipBatch == null ? null : Number(worshipBatch);
+const hasWorshipBatch = Number.isInteger(worshipBatchNumber) && worshipBatchNumber >= 1 && worshipBatchNumber <= 9;
+const modulePath = hasWorshipBatch ? 'lib/worship-research-batches.ts' : value('--module');
+const exportName = hasWorshipBatch ? `worshipResearchBatch${worshipBatchNumber}` : value('--export');
+const batchKey = hasWorshipBatch ? `worship_research_batch_${worshipBatchNumber}_v1` : value('--key');
+const batchName = hasWorshipBatch ? `worship_${worshipBatchNumber}` : value('--name');
 const config = value('--config') ?? 'wrangler.jsonc';
 const binding = value('--binding') ?? 'DB';
 const modes = ['--local', '--remote'].filter(mode => args.includes(mode));
 if (!modulePath || !exportName || !batchKey || !batchName || modes.length !== 1) {
-  throw new Error('Uso: --module <archivo.ts> --export <nombre> --key <app_meta> --name <lote> (--local|--remote)');
+  throw new Error('Uso: --worship-batch <1-9> (--local|--remote), o --module <archivo.ts> --export <nombre> --key <app_meta> --name <lote> (--local|--remote)');
 }
 
 const imported = await import(pathToFileURL(path.resolve(modulePath)).href);

@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createSupabaseRouteClient } from '../server';
+import { createSupabaseRouteClient, sameOrigin } from '../server';
 
 export async function POST(request: NextRequest) {
-  const origin = request.headers.get('origin');
-  if (origin && origin !== new URL(request.url).origin) {
+  if (!sameOrigin(request)) {
     return NextResponse.json({ error: 'Origen no válido.' }, { status: 403 });
   }
 

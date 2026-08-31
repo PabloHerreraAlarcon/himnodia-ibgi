@@ -10,7 +10,7 @@
     "build": "vinext build",
     "start": "vinext start",
     "lint": "eslint app lib db",
-    "test": "node --experimental-strip-types --test scripts/audit-log.test.mjs scripts/catalog-loading.test.mjs scripts/catalog-split.test.mjs scripts/designations.test.mjs scripts/local-d1-path.test.mjs scripts/repertoire-paths.test.mjs scripts/repertoire-presets.test.mjs scripts/search-normalization.test.mjs scripts/user-profile.test.mjs",
+    "test": "node --experimental-strip-types --test scripts/audit-log.test.mjs scripts/catalog-loading.test.mjs scripts/catalog-split.test.mjs scripts/designations.test.mjs scripts/local-d1-path.test.mjs scripts/repertoire-paths.test.mjs scripts/repertoire-presets.test.mjs scripts/research-batches.test.mjs scripts/search-normalization.test.mjs scripts/security-baseline.test.mjs scripts/user-profile.test.mjs",
     "typecheck": "tsc --noEmit --incremental false",
     "check": "npm run lint && npm run test && npm run typecheck && npm run build",
     "db:generate": "drizzle-kit generate"
@@ -27,7 +27,6 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.53.1",
     "@cloudflare/workers-types": "5.20260823.1",
-    "@openai/sites-vite-plugin": "^0.1.0 || ^0.2.0",
     "@tailwindcss/postcss": "4.2.1",
     "@types/node": "22.19.19",
     "@types/react": "19.2.18",

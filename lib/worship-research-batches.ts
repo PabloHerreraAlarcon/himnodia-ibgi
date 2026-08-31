@@ -1,0 +1,9 @@
+export { worshipResearchBatch1 } from './worship-research-batch-1.ts';
+export { worshipResearchBatch2 } from './worship-research-batch-2.ts';
+export { worshipResearchBatch3 } from './worship-research-batch-3.ts';
+export { worshipResearchBatch4 } from './worship-research-batch-4.ts';
+export { worshipResearchBatch5 } from './worship-research-batch-5.ts';
+export { worshipResearchBatch6 } from './worship-research-batch-6.ts';
+export { worshipResearchBatch7 } from './worship-research-batch-7.ts';
+export { worshipResearchBatch8 } from './worship-research-batch-8.ts';
+export { worshipResearchBatch9 } from './worship-research-batch-9.ts';

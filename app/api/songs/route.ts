@@ -33,8 +33,13 @@ export async function GET(request: NextRequest) {
   const view=request.nextUrl.searchParams.get('view');
   const rawDetail=request.nextUrl.searchParams.get('detail')?.replace(/^db-/,'');
   const detailId=rawDetail?Number(rawDetail):undefined;
+  if(view&&view!=='summary')return NextResponse.json({error:'Vista de catálogo no válida.'},{status:400});
   if(rawDetail&&(!Number.isInteger(detailId)||Number(detailId)<=0))return NextResponse.json({error:'Himno no válido.'},{status:400});
-  return NextResponse.json(await loadCatalogPayload(request,undefined,view==='summary'?{summary:true}:detailId?{detailId}:{}), { headers: { 'Cache-Control': 'private, no-store' } });
+  // La respuesta completa dejó de ser parte del contrato público: en Workers
+  // podía exceder recursos. Sin parámetros entregamos el índice liviano; una
+  // ficha completa siempre requiere `detail`.
+  const options=detailId?{detailId}:{summary:true};
+  return NextResponse.json(await loadCatalogPayload(request,undefined,options), { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export async function POST(request: NextRequest) {

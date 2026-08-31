@@ -37,6 +37,9 @@ test('la API valida el detalle y no permite cachear información privada', () =>
   const route = read('app/api/songs/route.ts');
   assert.match(route, /Number\.isInteger\(detailId\)/);
   assert.match(route, /private, no-store/);
+  assert.match(route, /const options=detailId\?\{detailId\}:\{summary:true\}/);
+  assert.doesNotMatch(route, /detailId\?\{detailId\}:\{\}/);
+  assert.match(route, /view&&view!=='summary'/);
 });
 
 test('la sincronización editorial mantiene un conjunto cerrado de campos', () => {

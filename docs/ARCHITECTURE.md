@@ -40,7 +40,7 @@ Este documento describe la arquitectura técnica real de la aplicación, comprob
 - `drizzle/`: Migraciones SQL generadas por Drizzle Kit.
 - `lib/`: Lógica de negocio reutilizable, validación de designaciones, revisión de concurrencia, exportación de imágenes, serialización del catálogo y mapeo de tonalidades musicales.
 - `public/`: Recursos estáticos e identidad gráfica (`/brand/ibgi.svg`, `/brand/sgv.svg`).
-- `.openai/hosting.json`: Configuración de bindings para D1 (`DB`) y R2 (`FILES`).
+- `wrangler.jsonc`: configuración única del Worker y de los bindings D1 (`DB`) y R2 (`FILES`).
 
 ---
 
@@ -118,7 +118,8 @@ Himnodia IBGI utiliza una arquitectura dual de recursos:
 ## Límites arquitectónicos conocidos
 
 - **Mantenimiento compatible**: aún existe una ruta de inicialización para bases antiguas sin historial, pero producción usa migraciones formales y evita DDL durante tráfico normal.
-- **Pipeline de calidad**: GitHub Actions ejecuta instalación reproducible, lint, TypeScript y build en cada pull request y push a `main`. El despliegue automatizado continúa siendo una decisión separada.
+- **Pipeline de calidad**: GitHub Actions ejecuta instalación reproducible, las pruebas automatizadas, lint, TypeScript y build en cada pull request y push a `main`. El despliegue automatizado continúa siendo una decisión separada.
+- **Despliegue único**: Cloudflare Workers es el único destino configurado en el repositorio; se retiró la integración histórica de Sites para evitar publicaciones paralelas.
 - **Separación de servicios**: La identidad (Supabase), los datos estructurados (Cloudflare D1) y los archivos binarios (Cloudflare R2 / Google Drive) utilizan servicios independientes que requieren coordinación a nivel de aplicación.
 - **Aplicación instalable futura**: el proyecto todavía no registra un manifiesto web ni un service worker. La evolución prevista es una PWA progresiva, empezando por el shell instalable y continuando con almacenamiento offline explícito de repertorios. Los recursos de Google Drive requerirán una descarga iniciada por el usuario y reglas de vigencia, disponibilidad y permisos; no se asumirá que un enlace externo puede cachearse silenciosamente.
 
