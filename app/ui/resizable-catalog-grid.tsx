@@ -12,7 +12,7 @@ export function ResizableCatalogGrid({ children }: { children: ReactNode }) {
   const draggingRef = useRef(false);
   const splitPercentRef = useRef(DESKTOP_CATALOG_SPLIT);
   const [splitPercent, setSplitPercent] = useState(DESKTOP_CATALOG_SPLIT);
-  const [bounds, setBounds] = useState(() => catalogSplitBounds(1440));
+  const [bounds, setBounds] = useState(() => catalogSplitBounds(1440, 1440));
   const [dragging, setDragging] = useState(false);
 
   const containerWidth = () => containerRef.current?.getBoundingClientRect().width ?? (typeof window === 'undefined' ? 1440 : window.innerWidth);
@@ -21,10 +21,10 @@ export function ResizableCatalogGrid({ children }: { children: ReactNode }) {
   const updateFromClientX = (clientX: number) => {
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect?.width) return;
-    applySplit(clampCatalogSplit((clientX - rect.left) / rect.width * 100, rect.width));
+    applySplit(clampCatalogSplit((clientX - rect.left) / rect.width * 100, rect.width, window.innerWidth));
   };
   const reset = () => {
-    const value = clampCatalogSplit(defaultCatalogSplit(window.innerWidth), containerWidth());
+    const value = clampCatalogSplit(defaultCatalogSplit(window.innerWidth), containerWidth(), window.innerWidth);
     applySplit(value);
     persist(value);
   };
@@ -36,15 +36,15 @@ export function ResizableCatalogGrid({ children }: { children: ReactNode }) {
       const width = container.getBoundingClientRect().width || window.innerWidth;
       let saved = Number.NaN;
       try { saved = Number(window.localStorage.getItem(storageKey)); } catch { /* Se usa el ancho recomendado. */ }
-      setBounds(catalogSplitBounds(width));
-      applySplit(clampCatalogSplit(Number.isFinite(saved) && saved > 0 ? saved : defaultCatalogSplit(window.innerWidth), width));
+      setBounds(catalogSplitBounds(width, window.innerWidth));
+      applySplit(clampCatalogSplit(Number.isFinite(saved) && saved > 0 ? saved : defaultCatalogSplit(window.innerWidth), width, window.innerWidth));
     });
     if (typeof ResizeObserver === 'undefined') return () => window.cancelAnimationFrame(frame);
     const observer = new ResizeObserver(entries => {
       const nextWidth = entries[0]?.contentRect.width;
       if (nextWidth) {
-        setBounds(catalogSplitBounds(nextWidth));
-        applySplit(clampCatalogSplit(splitPercentRef.current, nextWidth));
+        setBounds(catalogSplitBounds(nextWidth, window.innerWidth));
+        applySplit(clampCatalogSplit(splitPercentRef.current, nextWidth, window.innerWidth));
       }
     });
     observer.observe(container);
@@ -84,7 +84,7 @@ export function ResizableCatalogGrid({ children }: { children: ReactNode }) {
     const width = containerWidth();
     const pixels = event.shiftKey ? 24 : 8;
     setSplitPercent(current => {
-      const next = clampCatalogSplit(current + direction * pixels / width * 100, width);
+      const next = clampCatalogSplit(current + direction * pixels / width * 100, width, window.innerWidth);
       splitPercentRef.current = next;
       persist(next);
       return next;

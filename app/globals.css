@@ -748,6 +748,7 @@
 .responsive-sidebar-brand-mark{display:none;width:42px;height:42px;object-fit:contain}
 .responsive-sidebar-toggle{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;border:1px solid #d9ddd3;border-radius:10px;background:#fbfbf8;color:var(--olive-dark);cursor:pointer}
 .responsive-sidebar-toggle:hover{background:#e8ebe2}.responsive-sidebar-toggle:focus-visible{outline:2px solid #78866f;outline-offset:2px}
+.responsive-sidebar-backdrop{display:none}
 .app-primary-nav a{gap:11px}.app-nav-children a{gap:9px}.app-nav-icon{flex:0 0 auto}.app-nav-copy{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fixed-grid .filter-row{flex-wrap:wrap}
 .responsive-sidebar.is-collapsed{padding-inline:10px}
@@ -771,7 +772,10 @@
   .app-shell,.repertoire-shell{display:grid;padding-bottom:0;grid-template-columns:76px minmax(0,1fr)}
   .app-shell:has(>.responsive-sidebar.is-expanded),.repertoire-shell:has(>.responsive-sidebar.is-expanded){grid-template-columns:76px minmax(0,1fr)}
   .responsive-sidebar,.repertoire-rail.responsive-sidebar{position:sticky;top:0;width:auto;height:100dvh;display:flex;padding:18px 10px max(14px,env(safe-area-inset-bottom));border-right:1px solid var(--line);border-bottom:0;background:#f1f0e9}
+  .responsive-sidebar{z-index:90}
   .responsive-sidebar.is-expanded{width:224px;padding-inline:16px;box-shadow:18px 0 36px #242a201f}
+  .responsive-sidebar-backdrop.is-visible{position:fixed;inset:0;z-index:89;display:block;border:0;background:#f7f6f1d9;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);cursor:default}
+  .responsive-sidebar-backdrop:focus-visible{outline:2px solid #78866f;outline-offset:-4px}
   .responsive-sidebar .app-primary-nav,.responsive-sidebar .sidebar-profile{display:grid}
   .responsive-sidebar .sidebar-profile{margin-top:auto}
   .responsive-sidebar.is-expanded .responsive-sidebar-header{display:flex}

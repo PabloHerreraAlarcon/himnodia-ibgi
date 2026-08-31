@@ -47,31 +47,49 @@ export function ResponsiveSidebar({
     return () => media.removeEventListener('change', syncDefault);
   }, []);
 
-  return <aside className={`sidebar responsive-sidebar ${expanded ? 'is-expanded' : 'is-collapsed'} ${className}`.trim()}>
-    <div className="responsive-sidebar-header">
-      <AppLink href="/" className="responsive-sidebar-brand" aria-label="IBGI, volver a la biblioteca" onClick={onLibraryClick}>
-        <img className="responsive-sidebar-brand-full" src="/brand/ibgi.svg" alt="IBGI"/>
-        <img className="responsive-sidebar-brand-mark" src="/brand/sgv.svg" alt="" aria-hidden="true"/>
-      </AppLink>
-      <button
-        type="button"
-        className="responsive-sidebar-toggle"
-        aria-label={expanded ? 'Reducir menú lateral' : 'Expandir menú lateral'}
-        aria-expanded={expanded}
-        onClick={() => setExpanded(value => !value)}
-      >
-        {expanded ? <PanelLeftClose size={18}/> : <PanelLeftOpen size={18}/>}
-      </button>
-    </div>
-    <PrimaryNavigation
-      active={active}
-      signedIn={signedIn}
-      canEdit={canEdit}
-      isAdmin={isAdmin}
-      drafts={drafts}
-      archived={archived}
-      onLibraryClick={onLibraryClick}
+  useEffect(() => {
+    if (!expanded || window.matchMedia(desktopSidebarQuery).matches) return;
+    const closeWithEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setExpanded(false);
+    };
+    window.addEventListener('keydown', closeWithEscape);
+    return () => window.removeEventListener('keydown', closeWithEscape);
+  }, [expanded]);
+
+  return <>
+    <aside className={`sidebar responsive-sidebar ${expanded ? 'is-expanded' : 'is-collapsed'} ${className}`.trim()}>
+      <div className="responsive-sidebar-header">
+        <AppLink href="/" className="responsive-sidebar-brand" aria-label="IBGI, volver a la biblioteca" onClick={onLibraryClick}>
+          <img className="responsive-sidebar-brand-full" src="/brand/ibgi.svg" alt="IBGI"/>
+          <img className="responsive-sidebar-brand-mark" src="/brand/sgv.svg" alt="" aria-hidden="true"/>
+        </AppLink>
+        <button
+          type="button"
+          className="responsive-sidebar-toggle"
+          aria-label={expanded ? 'Reducir menú lateral' : 'Expandir menú lateral'}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(value => !value)}
+        >
+          {expanded ? <PanelLeftClose size={18}/> : <PanelLeftOpen size={18}/>}
+        </button>
+      </div>
+      <PrimaryNavigation
+        active={active}
+        signedIn={signedIn}
+        canEdit={canEdit}
+        isAdmin={isAdmin}
+        drafts={drafts}
+        archived={archived}
+        onLibraryClick={onLibraryClick}
+      />
+      <SidebarProfile signedIn={signedIn} displayName={displayName} role={role} returnTo={returnTo} photoUrl={photoUrl}/>
+    </aside>
+    <button
+      type="button"
+      className={`responsive-sidebar-backdrop${expanded ? ' is-visible' : ''}`}
+      aria-label="Cerrar menú lateral"
+      tabIndex={expanded ? 0 : -1}
+      onClick={() => setExpanded(false)}
     />
-    <SidebarProfile signedIn={signedIn} displayName={displayName} role={role} returnTo={returnTo} photoUrl={photoUrl}/>
-  </aside>;
+  </>;
 }
