@@ -38,7 +38,7 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 ## Rutas y páginas de la aplicación
 
 ### Interfaz de usuario (App Router)
-- `/`: Catálogo y biblioteca principal interactiva (búsqueda local sobre índice liviano, carga progresiva de fichas, caché acotada, filtros por categoría y tonalidad, paginación adaptativa, visor de letras, historias, fuentes documentales, notas y visor integrado de Drive y YouTube).
+- `/`: Catálogo y biblioteca principal interactiva (búsqueda local sobre índice liviano, carga progresiva de fichas, caché acotada, filtros por categoría y tonalidad, paginación adaptativa, visor de letras, historias, fuentes documentales, notas y visor integrado de Drive y YouTube). Para coordinación y administración, el menú de Biblioteca muestra conteos exactos de notas, atención, borradores, archivo y papelera.
 - `/login`: Inicio de sesión para miembros con correo y contraseña.
 - `/activar-cuenta`: Solicitud de enlace OTP para la activación de cuentas invitadas.
 - `/recuperar-contrasena`: Formulario para solicitar reestablecimiento de contraseña.
@@ -48,6 +48,7 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 - `/papelera`: Gestor de canciones en estado de borrado lógico (*soft delete*) con opción de restaurar o eliminar definitivamente.
 - `/borradores`: Área privada para que administradores y coordinadores completen y publiquen futuros himnos sin mostrarlos en la biblioteca. Indica el estado y los datos esenciales aún pendientes.
 - `/archivo`: Área privada y reversible para conservar himnos fuera del repertorio activo, con estado visible, motivo opcional, restauración y opción de deshacer.
+- `/gestion`: Centro editorial responsivo para coordinación y administración, con accesos y conteos de himnos con notas, que requieren atención, borradores, archivo y papelera.
 - `/repertorio`: Calendario anual privado para músicos, coordinadores y administradores. Permite crear cultos, conferencias y ensayos; ordenar secciones e himnos; publicar, duplicar y eliminar actividades; consultar el historial de uso de himnos; y abrir un visor imprimible o descargable en formatos tradicional e Himnodia.
 - `/repertorio/[fecha-id]`: Constructor protegido del programa de una actividad, con una URL canónica legible como `/repertorio/2026-08-30-1`, ordenamiento por arrastre, edición de secciones e himnos y hasta cinco presets de secciones compartidos por todo el equipo. Para músicos funciona como visor de actividades publicadas. Los enlaces numéricos anteriores redirigen sin romper marcadores existentes.
 - `/repertorio/[fecha-id]/ver`: Visor de lectura de un repertorio publicado, preparado para impresión, PDF y descarga como imagen.
@@ -57,7 +58,6 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
   - `Usuarios y roles`: Invitación de integrantes, asignación de roles y estados, y envío de correos de acceso.
   - `Actividad`: Registro administrativo paginado con filtros por periodo, área e integrante; identifica las alabanzas afectadas y los campos modificados, y traduce los eventos a descripciones legibles sin mostrar contenido sensible.
   - `Seguridad`: Visualización de los controles de acceso y políticas de visibilidad.
-  - `Importar desde Drive`: Importación masiva por lotes de canciones y recursos revisados.
 
 ### Rutas de autenticación (`/auth/*`)
 - `POST /auth/login`: Validación de credenciales e inicio de sesión.
@@ -81,7 +81,6 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 - `POST /api/admin/users`: Creación/invitación de un nuevo integrante.
 - `PATCH /api/admin/users`: Cambio de rol o estado (`active`, `invited`, `suspended`).
 - `POST /api/admin/users/recovery`: Envío de correo administrativo de recuperación.
-- `POST /api/admin/import-drive`: Proceso de importación masiva en lotes de 1 a 20 canciones.
 - `GET /api/repertoire`: Consulta protegida de actividades del calendario dentro de un período acotado.
 - `POST /api/repertoire`: Creación protegida de cultos, conferencias y ensayos por administradores o coordinadores.
 - `GET`, `PATCH` y `DELETE /api/repertoire/[id]`: Consulta, publicación o retorno a borrador y eliminación de una actividad según rol y estado.
@@ -108,7 +107,7 @@ Las variables con prefijo `NEXT_PUBLIC_*` son expuestas al cliente (navegador) y
 ### Bindings de Cloudflare (definidos en `wrangler.jsonc`)
 - `DB`: Instancia de base de datos Cloudflare D1.
 - `FILES`: Bucket de almacenamiento Cloudflare R2.
-- `MUTATION_RATE_LIMITER`: protección por integrante autenticado para creaciones, ediciones e importaciones costosas.
+- `MUTATION_RATE_LIMITER`: protección por integrante autenticado para creaciones y ediciones costosas.
 
 ---
 
@@ -131,7 +130,7 @@ Las variables con prefijo `NEXT_PUBLIC_*` son expuestas al cliente (navegador) y
 
 ## Funcionalidades pendientes / Próximos pasos
 
-1. **Perfil de integrantes**: implementado y desplegado en `/perfil`, con edición de datos personales, fotografía privada optimizada a WebP y acceso al flujo seguro de contraseña.
+1. **Perfil de integrantes**: implementado en `/perfil`, con fecha de nacimiento opcional, edad calculada, edición de datos personales, fotografía privada optimizada a WebP y acceso al flujo seguro de contraseña.
 2. **Modularización del constructor**: dividir progresivamente el componente principal de repertorio en piezas probadas y reversibles.
 3. **Documentación de repertorio**: continuar en lotes pequeños siguiendo `docs/EDITORIAL_RESEARCH.md`, conservando los datos existentes y asociando cada aporte a sus fuentes.
 4. **Dirección futura instalable**: evolucionar Himnodia hacia una PWA instalable cuando la experiencia móvil y tablet esté consolidada. La meta incluye repertorios seleccionados disponibles sin conexión, control explícito de descarga de recursos externos y una política de caché que nunca exponga datos privados ni oculte la vigencia del contenido.

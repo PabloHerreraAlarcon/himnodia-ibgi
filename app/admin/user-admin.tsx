@@ -13,6 +13,7 @@ export type ManagedUser = {
   instruments?: string | null;
   role: 'admin' | 'coordinator' | 'musician';
   status: 'active' | 'invited' | 'suspended';
+  authLinked: boolean;
   lastLoginAt: string | null;
 };
 
@@ -24,6 +25,7 @@ function isManagedUser(value: unknown): value is ManagedUser {
     && typeof value.lastName === 'string'
     && (value.role === 'admin' || value.role === 'coordinator' || value.role === 'musician')
     && (value.status === 'active' || value.status === 'invited' || value.status === 'suspended')
+    && typeof value.authLinked === 'boolean'
     && (typeof value.lastLoginAt === 'string' || value.lastLoginAt === null);
 }
 
@@ -64,7 +66,7 @@ export default function UserAdmin({ initialUsers, currentUserId }: { initialUser
 
   const sendAccountEmail=async(member:ManagedUser)=>{
     setSavingId(`recovery:${member.id}`);setError('');setNotice('');
-    const activation=member.status==='invited';
+    const activation=!member.authLinked;
     const response=activation
       ?await fetch('/auth/activate',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json'},body:new URLSearchParams({email:member.email})})
       :await fetch('/api/admin/users/recovery',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({id:member.id})});
@@ -78,7 +80,7 @@ export default function UserAdmin({ initialUsers, currentUserId }: { initialUser
     {showInvite&&<form className="invite-form" onSubmit={invite}><label><span>Nombre</span><input name="firstName" required maxLength={80}/></label><label><span>Apellido</span><input name="lastName" required maxLength={120}/></label><label><span>Correo</span><input name="email" type="email" required maxLength={254}/></label><label><span>Rol</span><select name="role" defaultValue="musician"><option value="musician">Equipo de alabanza</option><option value="coordinator">Coordinador</option><option value="admin">Administrador</option></select></label><button className="primary" type="submit">Guardar invitación</button></form>}
     {error&&<div className="form-alert" role="alert">{error}</div>}
     {notice&&<div className="form-notice" role="status">{notice}</div>}
-    <div className="user-table"><div className="user-row user-head"><span>USUARIO</span><span>ROL</span><span>ESTADO</span><span>ÚLTIMO ACCESO</span><span>CUENTA</span></div>{members.map(member=><div className="user-row" key={member.id}><span className="user-name"><i>{`${member.firstName[0]??''}${member.lastName[0]??''}`}</i><span><b>{member.firstName} {member.lastName}</b><small>{member.email}</small></span></span><span><select className="role-pill" value={member.role} disabled={savingId===member.id||member.id===currentUserId} onChange={event=>update(member,{role:event.target.value as ManagedUser['role']})}><option value="musician">Equipo de alabanza</option><option value="coordinator">Coordinador</option><option value="admin">Administrador</option></select></span><span><select className="status-select" value={member.status} disabled={savingId===member.id||member.id===currentUserId} onChange={event=>update(member,{status:event.target.value as ManagedUser['status']})}><option value="active">Activo</option><option value="invited">Invitado</option><option value="suspended">Suspendido</option></select></span><span>{member.lastLoginAt?new Intl.DateTimeFormat('es-CL',{dateStyle:'medium'}).format(new Date(member.lastLoginAt)):'Sin ingreso'}</span><span><button className="recovery-button" type="button" disabled={savingId!==null||member.status==='suspended'} onClick={()=>sendAccountEmail(member)}>{savingId===`recovery:${member.id}`?'Enviando…':member.status==='invited'?'Enviar activación':'Recuperar contraseña'}</button></span></div>)}</div>
+    <div className="user-table"><div className="user-row user-head"><span>USUARIO</span><span>ROL</span><span>ESTADO</span><span>ÚLTIMO ACCESO</span><span>CUENTA</span></div>{members.map(member=><div className="user-row" key={member.id}><span className="user-name"><i>{`${member.firstName[0]??''}${member.lastName[0]??''}`}</i><span><b>{member.firstName} {member.lastName}</b><small>{member.email}</small></span></span><span><select className="role-pill" value={member.role} disabled={savingId===member.id||member.id===currentUserId} onChange={event=>update(member,{role:event.target.value as ManagedUser['role']})}><option value="musician">Equipo de alabanza</option><option value="coordinator">Coordinador</option><option value="admin">Administrador</option></select></span><span><select className="status-select" value={member.status} disabled={savingId===member.id||member.id===currentUserId} onChange={event=>update(member,{status:event.target.value as ManagedUser['status']})}><option value="active">Activo</option><option value="invited">Invitado</option><option value="suspended">Suspendido</option></select></span><span>{member.lastLoginAt?new Intl.DateTimeFormat('es-CL',{dateStyle:'medium'}).format(new Date(member.lastLoginAt)):'Sin ingreso'}</span><span><button className="recovery-button" type="button" disabled={savingId!==null||member.status==='suspended'} onClick={()=>sendAccountEmail(member)}>{savingId===`recovery:${member.id}`?'Enviando…':member.authLinked?'Recuperar contraseña':'Enviar activación'}</button></span></div>)}</div>
     <section className="musical-profile-editor" aria-labelledby="musical-profile-title">
       <div><p className="eyebrow">DESIGNACIONES</p><h3 id="musical-profile-title">Perfil musical</h3><p>Define una nomenclatura única y las capacidades que habilitan a cada integrante en el constructor.</p></div>
       <label><span>Integrante</span><select value={profileId} onChange={event=>setProfileId(event.target.value)}>{members.map(member=><option key={member.id} value={member.id}>{member.firstName} {member.lastName}</option>)}</select></label>

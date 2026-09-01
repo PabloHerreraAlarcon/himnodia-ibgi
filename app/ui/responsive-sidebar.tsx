@@ -19,7 +19,12 @@ type ResponsiveSidebarProps = {
   photoUrl?: string | null;
   drafts?: number;
   archived?: number;
+  withNotes?: number;
+  requiresAttention?: number;
+  trash?: number;
   onLibraryClick?: () => void;
+  leadershipFilter?: 'all' | 'with_notes' | 'requires_attention';
+  onLeadershipFilter?: (filter: 'with_notes' | 'requires_attention') => void;
   className?: string;
 };
 
@@ -36,10 +41,20 @@ export function ResponsiveSidebar({
   photoUrl,
   drafts,
   archived,
+  withNotes,
+  requiresAttention,
+  trash,
   onLibraryClick,
+  leadershipFilter,
+  onLeadershipFilter,
   className = '',
 }: ResponsiveSidebarProps) {
   const [expanded, setExpanded] = useState(true);
+  const editorialSection = returnTo.startsWith('/borradores') ? 'drafts'
+    : returnTo.startsWith('/archivo') ? 'archive'
+    : returnTo.startsWith('/papelera') ? 'trash'
+    : returnTo.startsWith('/gestion') ? 'overview'
+    : undefined;
 
   useEffect(() => {
     const media = window.matchMedia(desktopSidebarQuery);
@@ -82,7 +97,13 @@ export function ResponsiveSidebar({
         isAdmin={isAdmin}
         drafts={drafts}
         archived={archived}
+        withNotes={withNotes}
+        requiresAttention={requiresAttention}
+        trash={trash}
         onLibraryClick={onLibraryClick}
+        leadershipFilter={leadershipFilter}
+        onLeadershipFilter={onLeadershipFilter}
+        editorialSection={editorialSection}
       />
       <SidebarProfile signedIn={signedIn} displayName={displayName} role={role} returnTo={returnTo} photoUrl={photoUrl}/>
     </aside>

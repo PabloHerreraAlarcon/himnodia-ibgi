@@ -7,6 +7,7 @@ export const users=sqliteTable('users',{
   firstName:text('first_name').notNull(),
   lastName:text('last_name').notNull(),
   age:integer('age'),
+  birthDate:text('birth_date'),
   musicalCode:text('musical_code'),
   instruments:text('instruments'),
   status:text('status',{enum:['active','invited','suspended']}).notNull().default('invited'),

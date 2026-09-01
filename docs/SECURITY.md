@@ -21,7 +21,7 @@ El control de acceso está centralizado en `app/permissions.ts` a través de la 
 | **Público / Anónimo** | Visitantes no autenticados o usuarios sin cuenta activa. | • Consulta canciones con `published = true` y `deleted_at IS NULL`.<br>• Acceso únicamente a recursos con `visibility = 'public'`.<br>• No recibe en la respuesta el campo de notas (`director_notes` en D1 / `directorNotes` en el payload) ni el detalle de participación (`instrumentation` en D1 / `musicians` en el payload). |
 | **`musician`**<br>*(Equipo de alabanza)* | Integrantes del equipo de música con cuenta en estado `active`. | • Mismas capacidades de consulta pública.<br>• Acceso a recursos con `visibility = 'private'` mediante solicitud a `/api/resources/[id]`.<br>• Acceso al campo de participación musical (`instrumentation` en D1 / `musicians` en el payload). |
 | **`coordinator`**<br>*(Coordinador)* | Líderes y directores de música con cuenta en estado `active`. | • Mismas capacidades que el rol `musician`.<br>• Acceso al campo de notas de dirección (`director_notes` en D1 / `directorNotes` en el payload).<br>• Creación (`POST /api/songs`) y edición (`PATCH /api/songs/[id]`) de canciones y recursos.<br>• Envío a la papelera (`POST /api/songs/[id]/trash`) y restauración (`DELETE /api/songs/[id]/trash`).<br>• Consulta de canciones en papelera (`GET /api/trash`). |
-| **`admin`**<br>*(Administrador)* | Administradores de la plataforma con cuenta en estado `active`. | • Mismas capacidades que el rol `coordinator`.<br>• Acceso a la página de administración `/admin`.<br>• Invitación de usuarios (`POST /api/admin/users`) y modificación de roles y estados (`PATCH /api/admin/users`).<br>• Envío de correos de recuperación de contraseña (`POST /api/admin/users/recovery`).<br>• Eliminación definitiva de canciones en papelera (`DELETE /api/songs/[id]`).<br>• Importación masiva por lotes desde Google Drive (`POST /api/admin/import-drive`). |
+| **`admin`**<br>*(Administrador)* | Administradores de la plataforma con cuenta en estado `active`. | • Mismas capacidades que el rol `coordinator`.<br>• Acceso a la página de administración `/admin`.<br>• Invitación de usuarios (`POST /api/admin/users`) y modificación de roles y estados (`PATCH /api/admin/users`).<br>• Envío de correos de recuperación de contraseña (`POST /api/admin/users/recovery`).<br>• Eliminación definitiva de canciones en papelera (`DELETE /api/songs/[id]`). |
 
 El calendario de repertorios y ensayos requiere una cuenta activa. Los músicos solo reciben actividades publicadas o realizadas; administradores y coordinadores pueden consultar borradores y crear actividades. La autorización se valida en servidor en `/api/repertoire`.
 
@@ -75,7 +75,7 @@ El código fuente registra formalmente eventos en la tabla `audit_log` para las 
 - `user.password_recovery_sent`: Envío administrativo de solicitud de recuperación (`app/api/admin/users/recovery/route.ts`).
 - `user.profile_updated`, `user.avatar_updated` y `user.avatar_removed`: cambios personales realizados por el integrante autenticado.
 - `event_section_preset.created`, `event_section_preset.applied` y `event_section_preset.removed`: creación, uso y eliminación de presets globales del programa, incluyendo nombre y cantidad de secciones sin contenido sensible.
-- `drive.import.batch`: Proceso de importación masiva por lotes (`app/api/admin/import-drive/route.ts`).
+- `drive.import.batch`: identificador histórico que se conserva únicamente para traducir registros de importaciones anteriores; la herramienta y su endpoint ya no forman parte de la aplicación activa.
 - `drive.tonality.backfill`: Aplicación de backfill de tonalidades inicial (`db/ensure-schema.ts`).
 - `auth.login_succeeded` y `auth.logout`: inicio correcto y cierre voluntario de sesión. No almacenan contraseña, token, cookie, dirección IP ni credenciales.
 
@@ -101,7 +101,7 @@ La estabilización posterior a la auditoría dejó el siguiente estado:
 3. **Validación de archivos — reforzada**:
    - Además del MIME y tamaño declarados, los PDF y audios subidos se validan por su firma binaria antes de almacenarse en R2.
 4. **Control de tasa de solicitudes (*rate limiting*) — resuelto**:
-   - `POST /api/songs`, `PATCH /api/songs/[id]` y la importación administrativa usan el binding `MUTATION_RATE_LIMITER`. El límite se calcula por integrante autenticado y operación, devuelve HTTP 429 con un mensaje visible y evita depender de direcciones IP compartidas.
+   - `POST /api/songs` y `PATCH /api/songs/[id]` usan el binding `MUTATION_RATE_LIMITER`. El límite se calcula por integrante autenticado y operación, devuelve HTTP 429 con un mensaje visible y evita depender de direcciones IP compartidas.
    - El contador de Cloudflare es local por centro de datos y deliberadamente aproximado; protege recursos costosos, pero no se utiliza como sistema de contabilidad.
 5. **Mantenimiento de DDL en tiempo de ejecución — reducido a compatibilidad local**:
    - Si D1 registra la migración vigente, `ensureCatalogSchema()` retorna antes de ejecutar DDL. Solo bases antiguas sin historial de migraciones recorren la inicialización compatible.

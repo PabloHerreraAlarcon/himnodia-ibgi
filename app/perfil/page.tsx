@@ -24,7 +24,7 @@ export default async function ProfilePage() {
       <ProfileEditor profile={{
         firstName: member.firstName,
         lastName: member.lastName,
-        age: member.age,
+        birthDate: member.birthDate,
         email: member.email,
         musicalCode: member.musicalCode,
         roleLabel: roleLabel(access.role),

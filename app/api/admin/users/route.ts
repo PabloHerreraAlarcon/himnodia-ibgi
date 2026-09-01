@@ -137,6 +137,17 @@ async function musicalCodeExists(db: ReturnType<typeof getDb>, musicalCode: stri
   return Boolean(duplicate);
 }
 
-function serialize(user: { id: string; email: string; firstName: string; lastName: string; musicalCode?: string | null; instruments?: string | null; role: string; status: string; lastLoginAt: Date | null }) {
-  return { ...user, lastLoginAt: user.lastLoginAt?.toISOString() ?? null };
+function serialize(user: { id: string; email: string; firstName: string; lastName: string; musicalCode?: string | null; instruments?: string | null; role: string; status: string; authSubject?: string | null; lastLoginAt: Date | null }) {
+  return {
+    id: user.id,
+    email: user.email,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    musicalCode: user.musicalCode,
+    instruments: user.instruments,
+    role: user.role,
+    status: user.status,
+    authLinked: Boolean(user.authSubject),
+    lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
+  };
 }

@@ -4,14 +4,14 @@ import { Camera, Check, KeyRound, Trash2, UserRound } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { jsonString, readJsonRecord } from '../../lib/http-json';
 import { optimizeProfileImage } from '../../lib/profile-image-client';
-import { userDisplayName, userInitials } from '../../lib/user-profile';
+import { ageFromBirthDate, formatBirthDate, userDisplayName, userInitials } from '../../lib/user-profile';
 import styles from './profile.module.css';
 
 type ProfileEditorProps = {
   profile: {
     firstName: string;
     lastName: string;
-    age: number | null;
+    birthDate: string | null;
     email: string;
     musicalCode: string | null;
     roleLabel: string;
@@ -23,7 +23,7 @@ export default function ProfileEditor({ profile }: ProfileEditorProps) {
   const [tab, setTab] = useState<'personal' | 'security'>('personal');
   const [firstName, setFirstName] = useState(profile.firstName);
   const [lastName, setLastName] = useState(profile.lastName);
-  const [age, setAge] = useState(profile.age?.toString() ?? '');
+  const [birthDate, setBirthDate] = useState(profile.birthDate ?? '');
   const [avatarVersion, setAvatarVersion] = useState(0);
   const [avatarMissing, setAvatarMissing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -32,6 +32,7 @@ export default function ProfileEditor({ profile }: ProfileEditorProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const displayName = userDisplayName(firstName, lastName);
   const initials = userInitials(firstName, lastName);
+  const calculatedAge = ageFromBirthDate(birthDate);
 
   const saveProfile = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -40,7 +41,7 @@ export default function ProfileEditor({ profile }: ProfileEditorProps) {
       const response = await fetch('/api/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ firstName, lastName, age }),
+        body: JSON.stringify({ firstName, lastName, birthDate }),
       });
       const body = await readJsonRecord(response);
       if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos guardar tu perfil.');
@@ -118,7 +119,8 @@ export default function ProfileEditor({ profile }: ProfileEditorProps) {
 
       <dl className={styles.identityFacts}>
         <div><dt>Correo</dt><dd title={profile.email}>{profile.email}</dd></div>
-        <div><dt>Edad</dt><dd>{age || 'No informada'}</dd></div>
+        <div><dt>Fecha de nacimiento</dt><dd>{formatBirthDate(birthDate)}</dd></div>
+        <div><dt>Edad</dt><dd>{calculatedAge===null?'No informada':`${calculatedAge} años`}</dd></div>
         <div><dt>Último acceso</dt><dd>{profile.lastAccess}</dd></div>
       </dl>
     </section>
@@ -136,7 +138,7 @@ export default function ProfileEditor({ profile }: ProfileEditorProps) {
       <div className={styles.formGrid}>
         <label><span>Nombres</span><input value={firstName} onChange={event=>setFirstName(event.target.value)} required maxLength={80} autoComplete="given-name"/></label>
         <label><span>Apellidos</span><input value={lastName} onChange={event=>setLastName(event.target.value)} required maxLength={120} autoComplete="family-name"/></label>
-        <label><span>Edad <small>Opcional</small></span><input value={age} onChange={event=>setAge(event.target.value)} type="number" min={0} max={120} inputMode="numeric"/></label>
+        <label><span>Fecha de nacimiento <small>Opcional</small></span><input value={birthDate} onChange={event=>setBirthDate(event.target.value)} type="date" autoComplete="bday"/></label>
         <label><span>Correo electrónico</span><input value={profile.email} readOnly aria-readonly="true"/></label>
       </div>
       <div className={styles.formFooter}><p>El correo y el rol solo pueden ser administrados desde Usuarios y roles.</p><button className="primary" disabled={busy} type="submit">{busy?'Guardando…':'Guardar cambios'}</button></div>

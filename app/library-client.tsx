@@ -40,7 +40,7 @@ const youtubeEmbedUrl = (value?: string | null) => {
   } catch { return null; }
 };
 
-export default function LibraryClient({initialPayload,initialSelectedId}:{initialPayload:CatalogPayload;initialSelectedId?:string}) {
+export default function LibraryClient({initialPayload,initialSelectedId,initialLeadershipFilter='all'}:{initialPayload:CatalogPayload;initialSelectedId?:string;initialLeadershipFilter?:'all'|'with_notes'|'requires_attention'}) {
   const [songs,setSongs]=useState<Song[]>(initialPayload.songs);
   const [catalogLoading,setCatalogLoading]=useState(initialPayload.songs.length<initialPayload.totalSongs);
   const [selectedId,setSelectedId]=useState<string>(initialSelectedId||initialPayload.songs[0]?.id||'');
@@ -52,7 +52,7 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
   const [keyFilter,setKeyFilter]=useState<string>('all');
   const [participationFilter,setParticipationFilter]=useState<string>('');
   const [themeFilter,setThemeFilter]=useState<string>('all');
-  const [leadershipFilter,setLeadershipFilter]=useState<'all'|'with_notes'|'requires_attention'|'both'>('all');
+  const [leadershipFilter,setLeadershipFilter]=useState<'all'|'with_notes'|'requires_attention'>(initialPayload.viewer.canViewDirectorNotes?initialLeadershipFilter:'all');
   const [filtersOpen,setFiltersOpen]=useState(false);
   const [mobilePage,setMobilePage]=useState(0);
   const [desktopPage,setDesktopPage]=useState(0);
@@ -103,7 +103,6 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
     (keyFilter !== 'all' ? 1 : 0) +
     (viewer.member && participationFilter !== '' ? 1 : 0) +
     (themeFilter !== 'all' ? 1 : 0) +
-    (viewer.canViewDirectorNotes && leadershipFilter !== 'all' ? 1 : 0) +
     (sortMode !== 'alphabetical' ? 1 : 0);
 
   const filtered=useMemo(()=>{
@@ -117,11 +116,9 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
       const matchesLeadership=!viewer.canViewDirectorNotes||leadershipFilter==='all'
         ? true
         : leadershipFilter==='with_notes'
-        ? Boolean(song.directorNotes)
+        ? Boolean(song.directorNotes?.trim())
         : leadershipFilter==='requires_attention'
         ? Boolean(song.requiresAttention)
-        : leadershipFilter==='both'
-        ? Boolean(song.directorNotes)&&Boolean(song.requiresAttention)
         : true;
       const matchesSearch=matchesSearchText(query,[song.title,song.originalTitle,...song.authors,song.translator,...song.themes,viewer.member?song.musicians:'']);
 
@@ -167,13 +164,13 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
     setKeyFilter('all');
     setParticipationFilter('');
     setThemeFilter('all');
-    setLeadershipFilter('all');
     setSortMode('alphabetical');
     resetPagination();
   };
   const resetLibrary=()=>{
     setQuery('');
     setCategoryFilter('all');
+    setLeadershipFilter('all');
     clearAdvancedFilters();
     setFiltersOpen(false);
   };
@@ -187,6 +184,17 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
       if(!oldest)break;
       cache.delete(oldest);
     }
+  };
+  const applyLeadershipFilter=(filter:'with_notes'|'requires_attention')=>{
+    setQuery('');
+    setCategoryFilter('all');
+    setKeyFilter('all');
+    setParticipationFilter('');
+    setThemeFilter('all');
+    setLeadershipFilter(filter);
+    setSortMode('alphabetical');
+    setFiltersOpen(false);
+    resetPagination();
   };
   const selectSong=(id:string)=>{
     setSelectedId(id);
@@ -275,7 +283,7 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
   useEffect(()=>{if(!previewResource&&!youtubePreviewOpen)return;const previousFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;const dialog=dialogRef.current;window.requestAnimationFrame(()=>dialog?.querySelector<HTMLElement>('[data-dialog-close]')?.focus());const close=(event:KeyboardEvent)=>{if(event.key==='Escape'){setPreviewResource(null);setYoutubePreviewOpen(false);return;}if(event.key==='Tab'&&dialog){const focusable=[...dialog.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),iframe,[tabindex]:not([tabindex="-1"])')];if(!focusable.length)return;const first=focusable[0],last=focusable[focusable.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}};document.body.style.overflow='hidden';window.addEventListener('keydown',close);return()=>{document.body.style.overflow='';window.removeEventListener('keydown',close);previousFocus?.focus();};},[previewResource,youtubePreviewOpen]);
 
   return <main className="app-shell">
-    <ResponsiveSidebar active="library" signedIn={viewer.signedIn} canEdit={viewer.canEdit} isAdmin={viewer.isAdmin} drafts={initialPayload.workflow.drafts} archived={initialPayload.workflow.archived} displayName={viewer.displayName} role={viewer.role} returnTo="/" onLibraryClick={resetLibrary}/>
+    <ResponsiveSidebar active="library" signedIn={viewer.signedIn} canEdit={viewer.canEdit} isAdmin={viewer.isAdmin} drafts={initialPayload.workflow.drafts} archived={initialPayload.workflow.archived} withNotes={initialPayload.workflow.withNotes} requiresAttention={initialPayload.workflow.requiresAttention} trash={initialPayload.workflow.trash} displayName={viewer.displayName} role={viewer.role} returnTo="/" onLibraryClick={resetLibrary} leadershipFilter={viewer.canViewDirectorNotes?leadershipFilter:'all'} onLeadershipFilter={viewer.canViewDirectorNotes?applyLeadershipFilter:undefined}/>
     <section className="workspace" id="biblioteca">
       {undoArchive&&<div className="action-toast" role="status"><span>“{undoArchive.title}” fue archivado.</span><button disabled={actionBusy} onClick={undoArchiveSelected}>Deshacer</button><button aria-label="Cerrar mensaje" onClick={()=>setUndoArchive(null)}>×</button></div>}
       <header className="topbar"><div><p className="eyebrow">REPERTORIO</p><h1>Himnodia IBGI</h1></div><div className="top-actions">{viewer.canEdit?<Link className="primary add-hymn-link" href="/hymnos/nuevo">＋ Añadir himno</Link>:!viewer.signedIn?<Link className="secondary add-hymn-link" href="/login">Iniciar sesión</Link>:null}</div></header>
@@ -333,18 +341,6 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
                       </select>
                     </label>
 
-                    {viewer.canViewDirectorNotes&&(
-                      <label className="popover-field">
-                        <span>Estado de liderazgo</span>
-                        <select value={leadershipFilter} onChange={e=>{setLeadershipFilter(e.target.value as typeof leadershipFilter);resetPagination();}}>
-                          <option value="all">Todos los estados</option>
-                          <option value="with_notes">Con notas</option>
-                          <option value="requires_attention">Requiere atención</option>
-                          <option value="both">Notas y atención</option>
-                        </select>
-                      </label>
-                    )}
-
                     <label className="popover-field">
                       <span>Ordenar por</span>
                       <select value={sortMode} onChange={e=>{setSortMode(e.target.value as typeof sortMode);resetPagination();}}>
@@ -374,10 +370,14 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
               )}
             </div>
           </div>
+          {viewer.canViewDirectorNotes&&<div className="mobile-leadership-filters" aria-label="Filtros del liderazgo">
+            <button type="button" className={leadershipFilter==='with_notes'?'active':''} onClick={()=>applyLeadershipFilter('with_notes')}>Con notas</button>
+            <button type="button" className={leadershipFilter==='requires_attention'?'active':''} onClick={()=>applyLeadershipFilter('requires_attention')}>Requiere atención</button>
+          </div>}
           <div className="library-results-count">
             <span>{catalogLoading&&query===''&&categoryFilter==='all'&&activeAdvancedCount===0?initialPayload.totalSongs:filtered.length} {(catalogLoading?initialPayload.totalSongs:filtered.length)===1?'resultado':'resultados'}</span>
           </div>
-          <div className="song-list">{filtered.map((song,index)=><button key={song.id} className={`song-row ${viewer.member?'':'public-song-row'} ${selected.id===song.id?'selected':''} ${index>=mobileStart&&index<mobileEnd?'mobile-page-visible':''} ${index>=desktopStart&&index<desktopEnd?'desktop-page-visible':''}`} onClick={()=>selectSong(song.id)}><span className="song-index">{String(index+1).padStart(2,'0')}</span><span className="song-main"><b>{song.title}{viewer.canViewDirectorNotes&&(song.requiresAttention?<span className="status-dot dot-attention" role="img" title="Requiere atención del liderazgo" aria-label="Requiere atención del liderazgo"/>:Boolean(song.directorNotes)?<span className="status-dot dot-note" role="img" title="Tiene nota del liderazgo" aria-label="Tiene nota del liderazgo"/>:null)}</b><small>{song.authors.join(' · ')||'-'}</small></span>{viewer.member&&<span className="song-meta musicians-meta"><small>PARTICIPACIÓN</small><b>{song.musicians||'-'}</b></span>}<span className="chevron">›</span></button>)}{filtered.length===0&&<p className="empty">No encontramos resultados para “{query}”.</p>}</div>
+          <div className="song-list">{filtered.map((song,index)=><button key={song.id} className={`song-row ${selected.id===song.id?'selected':''} ${index>=mobileStart&&index<mobileEnd?'mobile-page-visible':''} ${index>=desktopStart&&index<desktopEnd?'desktop-page-visible':''}`} onClick={()=>selectSong(song.id)}><span className="song-index">{String(index+1).padStart(2,'0')}</span><span className="song-main"><b>{song.title}{viewer.canViewDirectorNotes&&(song.requiresAttention?<span className="status-dot dot-attention" role="img" title="Requiere atención del liderazgo" aria-label="Requiere atención del liderazgo"/>:Boolean(song.directorNotes)?<span className="status-dot dot-note" role="img" title="Tiene nota del liderazgo" aria-label="Tiene nota del liderazgo"/>:null)}</b><small>{song.authors.join(' · ')||'-'}</small></span><span className="chevron">›</span></button>)}{filtered.length===0&&<p className="empty">No encontramos resultados para “{query}”.</p>}</div>
           {filtered.length>desktopPageSize&&<nav className="desktop-song-pagination" aria-label="Páginas del repertorio"><button type="button" disabled={safeDesktopPage===0} onClick={()=>goToDesktopPage(safeDesktopPage-1)}>← Anterior</button><span>Página {safeDesktopPage+1} de {desktopPageCount}</span><button type="button" disabled={safeDesktopPage===desktopPageCount-1} onClick={()=>goToDesktopPage(safeDesktopPage+1)}>Siguiente →</button></nav>}
           {filtered.length>mobilePageSize&&<nav className="mobile-song-pagination" aria-label="Páginas del repertorio"><button type="button" disabled={safeMobilePage===0} onClick={()=>goToMobilePage(safeMobilePage-1)}>← Anterior</button><span>Página {safeMobilePage+1} de {mobilePageCount}</span><button type="button" disabled={safeMobilePage===mobilePageCount-1} onClick={()=>goToMobilePage(safeMobilePage+1)}>Siguiente →</button></nav>}
           <p className="result-count desktop-result-count">{filtered.length?`Mostrando ${desktopStart+1}–${desktopEnd} de ${filtered.length}`:'0 resultados'}</p>
@@ -389,7 +389,7 @@ export default function LibraryClient({initialPayload,initialSelectedId}:{initia
           <div className="detail-heading"><img className="hymn-logo" src="/brand/sgv.svg" alt="SGV"/><div><p className="eyebrow">{selected.category==='worship'?'ADORACIÓN':selected.category==='exaltation'?'EXALTACIÓN':'HIMNO'} {viewer.canEdit&&<span className="state-badge state-active">Publicado</span>}</p><h2>{selected.title}</h2><p>{selected.authors.join(' · ')||'-'}</p></div>{viewer.canEdit&&selected.id.startsWith('db-')&&<div className="song-menu-wrap"><button className="more" aria-label="Opciones del himno" aria-expanded={songMenuOpen} onClick={()=>setSongMenuOpen(value=>!value)}>•••</button>{songMenuOpen&&<div className="song-menu" role="menu"><Link role="menuitem" href={`/hymnos/${encodeURIComponent(selected.id)}/editar`}>Editar himno</Link><button role="menuitem" disabled={actionBusy} onClick={requestArchive}>Archivar himno</button><button role="menuitem" className="trash-option" disabled={actionBusy} onClick={requestTrash}>Mover a papelera</button></div>}</div>}</div>
           <div className="facts"><span><small>TONALIDAD</small><b>{selected.key?`${selected.key} (${selected.keyName})`:'-'}</b></span><span><small>COMPÁS</small><b>{selected.timeSignature||'-'}</b></span><span><small>TEMPO</small><b>{selected.bpm?`${selected.bpm} BPM`:'-'}</b></span><span><small>AÑO</small><b>{selected.year??'-'}</b></span></div>
           <dl className="hymn-identity"><div><dt>AUTORÍA</dt><dd>{selected.authors.length?selected.authors.map(author=><button key={author} onClick={()=>filterBy(author)}>{author}</button>):'-'}</dd></div><div><dt>TÍTULO ORIGINAL</dt><dd>{selected.originalTitle||'-'}</dd></div><div><dt>TRADUCCIÓN</dt><dd>{selected.translator?<button onClick={()=>filterBy(selected.translator)}>{selected.translator}</button>:'-'}</dd></div><div><dt>REFERENCIAS BÍBLICAS</dt><dd className="scripture-list">{selected.scripture?splitScriptures(selected.scripture).map(reference=><span key={reference}>{reference}</span>):'-'}</dd></div></dl>
-          <div className="theme-block"><small>TEMÁTICAS</small><div>{selected.themes.length?selected.themes.map(theme=><button key={theme} onClick={()=>filterBy(theme)}>{theme}</button>):<em>-</em>}</div></div>
+          <div className="classification-row"><div className="theme-block"><small>TEMÁTICAS</small><div>{selected.themes.length?selected.themes.map(theme=><button key={theme} onClick={()=>filterBy(theme)}>{theme}</button>):<em>-</em>}</div></div>{viewer.member&&<div className="designation-block"><small>DESIGNACIÓN</small><span className="participation-chip">{selected.musicians||'Sin especificar'}</span></div>}</div>
           <div className="tabs" role="tablist"><button role="tab" aria-selected={visibleTab==='letra'} onClick={()=>setTab('letra')} className={visibleTab==='letra'?'active':''}>Letra</button><button role="tab" aria-selected={visibleTab==='historia'} onClick={()=>setTab('historia')} className={visibleTab==='historia'?'active':''}>Sobre el himno</button>{viewer.canViewDirectorNotes&&(selected.directorNotes||selected.requiresAttention)&&<button role="tab" aria-selected={visibleTab==='notas'} onClick={()=>setTab('notas')} className={visibleTab==='notas'?'active':''}>Notas {selected.requiresAttention?<span className="tab-status-dot dot-attention" role="img" title="Requiere atención del liderazgo" aria-label="Requiere atención del liderazgo"/>:Boolean(selected.directorNotes)?<span className="tab-status-dot dot-note" role="img" title="Tiene nota del liderazgo" aria-label="Tiene nota del liderazgo"/>:null}<span className="tab-privacy">Privado</span></button>}<button role="tab" aria-selected={visibleTab==='recursos'} onClick={()=>setTab('recursos')} className={visibleTab==='recursos'?'active':''}>Recursos <span className="tab-count">{selected.resources.length+(selected.youtubeUrl?1:0)}</span></button></div>
           {visibleTab==='letra'&&<div className="lyrics">{selected.lyric.length?selected.lyric.map((line,index)=>structureLabel.test(line.trim())?<small className="section-label" key={`${line}-${index}`}>{line}</small>:<p key={`${line}-${index}`}>{line}</p>):<p className="pending-copy">-</p>}</div>}
           {visibleTab==='historia'&&<article className="history"><p className="eyebrow">SOBRE EL HIMNO</p><h3>Información y contexto</h3><p>{selected.history||'-'}</p>{selected.history&&<aside className="history-documentation-note"><span className="history-documentation-icon" aria-hidden="true"><Info size={16} strokeWidth={1.8}/></span><p><b>Nota documental.</b> Esta reseña reúne información histórica disponible. Algunos datos pueden variar entre fuentes, ediciones y traducciones, por lo que permanece abierta a precisiones y correcciones.</p></aside>}<dl><div><dt>Texto original</dt><dd>{selected.authors.join(', ')||'-'}</dd></div><div><dt>Traducción utilizada</dt><dd>{selected.translator||'-'}</dd></div><div><dt>Primera publicación</dt><dd>{selected.year??'-'}</dd></div></dl>{Boolean(selected.researchSources?.length)&&<section className="research-sources"><div className="research-sources-heading"><div><p className="eyebrow">FUENTES DOCUMENTALES</p><h4>Referencias consultadas</h4></div></div>{selected.researchSources!.map(source=><a href={source.url} target="_blank" rel="noreferrer" key={source.url}><span className="research-source-icon" aria-hidden="true"><ExternalLink size={16}/></span><span className="research-source-copy"><b>{source.title}</b><span>{source.publisher||'Fuente documental'}{source.supports?` · Respalda: ${source.supports}`:''}</span>{viewer.canEdit&&source.notes&&<small>{source.notes}</small>}</span></a>)}</section>}</article>}

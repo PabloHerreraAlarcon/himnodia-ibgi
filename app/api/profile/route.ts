@@ -5,6 +5,7 @@ import { auditLog, users } from '../../../db/schema';
 import { sameOrigin } from '../../auth/server';
 import { getAccessContext } from '../../permissions';
 import { isJsonRecord } from '../../../lib/http-json';
+import { normalizeBirthDate } from '../../../lib/user-profile';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,22 +18,22 @@ export async function PATCH(request: NextRequest) {
   const body = await safeJson(request);
   const firstName = cleanText(body?.firstName, 80);
   const lastName = cleanText(body?.lastName, 120);
-  const age = normalizeAge(body?.age);
-  if (!firstName || !lastName || age === undefined) {
-    return NextResponse.json({ error: 'Revisa tu nombre, apellido y edad.' }, { status: 422 });
+  const birthDate = normalizeBirthDate(body?.birthDate);
+  if (!firstName || !lastName || birthDate === undefined) {
+    return NextResponse.json({ error: 'Revisa tu nombre, apellido y fecha de nacimiento.' }, { status: 422 });
   }
 
   const db = getDb();
-  await db.update(users).set({ firstName, lastName, age }).where(eq(users.id, access.member.id)).run();
+  await db.update(users).set({ firstName, lastName, birthDate }).where(eq(users.id, access.member.id)).run();
   await db.insert(auditLog).values({
     actorId: access.member.id,
     action: 'user.profile_updated',
     entityType: 'user',
     entityId: access.member.id,
-    details: JSON.stringify({ fields: ['firstName', 'lastName', 'age'] }),
+    details: JSON.stringify({ fields: ['firstName', 'lastName', 'birthDate'] }),
     createdAt: new Date(),
   }).run();
-  return NextResponse.json({ profile: { firstName, lastName, age } });
+  return NextResponse.json({ profile: { firstName, lastName, birthDate } });
 }
 
 async function safeJson(request: Request): Promise<Record<string, unknown> | null> {
@@ -47,10 +48,4 @@ async function safeJson(request: Request): Promise<Record<string, unknown> | nul
 function cleanText(value: unknown, maxLength: number) {
   if (typeof value !== 'string') return '';
   return value.trim().replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').slice(0, maxLength);
-}
-
-function normalizeAge(value: unknown): number | null | undefined {
-  if (value === '' || value === null || value === undefined) return null;
-  const age = Number(value);
-  return Number.isInteger(age) && age >= 0 && age <= 120 ? age : undefined;
 }

@@ -22,7 +22,7 @@ export function navigationModulesFor(access: NavigationAccess): NavigationModule
   ];
 
   if (access.signedIn) modules.push({ id: 'repertoire', label: 'Repertorio', href: '/repertorio' });
-  if (access.canEdit) modules.push({ id: 'editorial', label: 'Gestión', href: '/borradores' });
+  if (access.canEdit) modules.push({ id: 'editorial', label: 'Gestión', href: '/gestion' });
   if (access.isAdmin) modules.push({ id: 'admin', label: 'Admin', href: '/admin?section=summary' });
   modules.push(access.signedIn
     ? { id: 'profile', label: 'Perfil', href: '/perfil' }

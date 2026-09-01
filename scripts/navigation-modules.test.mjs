@@ -14,7 +14,9 @@ test('un músico ve biblioteca, repertorio y perfil', () => {
 });
 
 test('coordinación añade la gestión editorial', () => {
-  assert.deepEqual(ids({ signedIn: true, canEdit: true, isAdmin: false }), ['library', 'repertoire', 'editorial', 'profile']);
+  const modules = navigationModulesFor({ signedIn: true, canEdit: true, isAdmin: false });
+  assert.deepEqual(modules.map(module => module.id), ['library', 'repertoire', 'editorial', 'profile']);
+  assert.equal(modules.find(module => module.id === 'editorial')?.href, '/gestion');
 });
 
 test('administración conserva un máximo de cinco módulos', () => {

@@ -22,7 +22,8 @@ Almacena los usuarios autorizados para acceder a los recursos privados y áreas 
 | `email` | `TEXT` | `NOT NULL`, `UNIQUE` | Correo electrónico en minúsculas. |
 | `first_name` | `TEXT` | `NOT NULL` | Nombre de pila. |
 | `last_name` | `TEXT` | `NOT NULL` | Apellido. |
-| `age` | `INTEGER` | Opcional | Edad del integrante. |
+| `age` | `INTEGER` | Legado, opcional | Campo histórico conservado por compatibilidad; la aplicación ya no lo modifica. |
+| `birth_date` | `TEXT` (`AAAA-MM-DD`) | Opcional | Fecha de nacimiento; la edad visible se calcula automáticamente. |
 | `musical_code` | `TEXT` | Único cuando está informado | Nomenclatura breve utilizada en las designaciones. |
 | `instruments` | `TEXT` (JSON) | Opcional | Capacidades musicales declaradas por el integrante. |
 | `status` | `TEXT` | `NOT NULL`, `DEFAULT 'invited'` | Estado de la cuenta: `'active'`, `'invited'`, `'suspended'`. |
