@@ -5,7 +5,7 @@ import { getDb } from '../../../../../db';
 import { ensureCatalogSchema } from '../../../../../db/ensure-schema';
 import { auditLog, eventAttendance, ministryEvents, users } from '../../../../../db/schema';
 import { normalizeAttendanceRecords } from '../../../../../lib/attendance';
-import { isMusicalMember, type ActiveMember } from '../../../../../lib/musical-members';
+import { isMusicalActive, isMusicalMember, type ActiveMember } from '../../../../../lib/musical-members';
 import { sameOrigin } from '../../../../auth/server';
 import { getAccessContext } from '../../../../permissions';
 
@@ -31,6 +31,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       instruments: users.instruments,
       role: users.role,
       status: users.status,
+      musicalStatus: users.musicalStatus,
     }).from(users).orderBy(asc(users.firstName), asc(users.lastName)).all(),
     db.select().from(eventAttendance).where(eq(eventAttendance.eventId, id)).all(),
   ]);
@@ -39,21 +40,24 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   const recordedByUser = new Map(attendanceRows.map(row => [row.userId, row]));
   const memberRows = userRows.filter(user => {
     const member = user as ActiveMember;
-    return recordedByUser.has(user.id) || (user.status === 'active' && isMusicalMember(member));
+    return recordedByUser.has(user.id) || (isMusicalActive(member) && isMusicalMember(member));
   });
 
   return NextResponse.json({
     event: { ...event, startsAt: event.startsAt.toISOString() },
     recorded: attendanceRows.length > 0,
-    members: memberRows.map(member => ({
-      id: member.id,
-      firstName: member.firstName,
-      lastName: member.lastName,
-      musicalCode: member.musicalCode,
-      instruments: member.instruments,
-      active: member.status === 'active',
-      status: recordedByUser.get(member.id)?.status ?? 'pending',
-    })),
+    members: memberRows.map(member => {
+      const activeMember = member as ActiveMember;
+      return {
+        id: member.id,
+        firstName: member.firstName,
+        lastName: member.lastName,
+        musicalCode: member.musicalCode,
+        instruments: member.instruments,
+        active: isMusicalActive(activeMember),
+        status: recordedByUser.get(member.id)?.status ?? 'pending',
+      };
+    }),
   }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
@@ -81,6 +85,7 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
       instruments: users.instruments,
       role: users.role,
       status: users.status,
+      musicalStatus: users.musicalStatus,
     }).from(users).all(),
     db.select({ userId: eventAttendance.userId }).from(eventAttendance).where(eq(eventAttendance.eventId, id)).all(),
   ]);
@@ -88,7 +93,7 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
   if (event.status === 'cancelled') return NextResponse.json({ error: 'No se registra asistencia en una actividad cancelada.' }, { status: 409 });
 
   const activeMusicalIds = new Set(userRows
-    .filter(user => user.status === 'active' && isMusicalMember(user as ActiveMember))
+    .filter(user => isMusicalActive(user as ActiveMember) && isMusicalMember(user as ActiveMember))
     .map(user => user.id));
   const allowedIds = new Set([...activeMusicalIds, ...previousRows.map(row => row.userId)]);
   const normalized = normalizeAttendanceRecords(body.records, activeMusicalIds, allowedIds);

@@ -11,6 +11,7 @@ export const users=sqliteTable('users',{
   musicalCode:text('musical_code'),
   instruments:text('instruments'),
   status:text('status',{enum:['active','invited','suspended']}).notNull().default('invited'),
+  musicalStatus:text('musical_status',{enum:['active','inactive','historical']}).notNull().default('active'),
   role:text('role',{enum:['admin','coordinator','musician','leader','viewer']}).notNull().default('musician'),
   createdAt:integer('created_at',{mode:'timestamp'}).notNull(),
   lastLoginAt:integer('last_login_at',{mode:'timestamp'})
@@ -42,6 +43,7 @@ export const ministryEvents=sqliteTable('ministry_events',{
   assignmentMode:text('assignment_mode',{enum:['fixed','song']}).notNull().default('fixed'),
   notes:text('notes'),
   inviteAll:integer('invite_all',{mode:'boolean'}).notNull().default(false),
+  isHistoricalRecord:integer('is_historical_record',{mode:'boolean'}).notNull().default(false),
   createdBy:text('created_by').notNull().references(()=>users.id),
   createdAt:integer('created_at',{mode:'timestamp'}).notNull(),
   updatedBy:text('updated_by').references(()=>users.id),

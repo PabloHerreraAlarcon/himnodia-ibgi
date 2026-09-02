@@ -13,6 +13,7 @@ export type EventDetail = {
   location: string;
   status: 'draft' | 'published' | 'cancelled' | 'completed';
   assignmentMode?: 'fixed' | 'song';
+  isHistoricalRecord?: boolean;
 };
 
 export type Section = { id: number; kind: string; title: string; startsAt: string | null; position: number };
@@ -135,7 +136,6 @@ export function shareSongLabel(song: EventSong) {
 }
 
 export function buildDesignationItems(programItems: ProgramItem[], data: PlannerPayload): DesignationProgramItem[] {
-  const baseAssignments = data.baseAssignments || {};
   const assignmentMode = data.event.assignmentMode || 'fixed';
   return programItems.map(item => {
     if (item.type === 'section') return { type: 'section', id: item.id, title: item.value.title };
@@ -148,7 +148,7 @@ export function buildDesignationItems(programItems: ProgramItem[], data: Planner
         voiceCount: song.voiceCount ?? DEFAULT_VOICE_COUNT,
         overrideInstruments: usesSongInstruments,
         voices: song.voices || {},
-        instruments: usesSongInstruments ? { ...baseAssignments, ...(song.instruments || {}) } : {},
+        instruments: usesSongInstruments ? { ...(song.instruments || {}) } : {},
       },
     };
   });

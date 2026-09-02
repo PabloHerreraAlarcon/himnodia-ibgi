@@ -20,6 +20,7 @@ import {
   validateSeatingAssignments,
 } from '../lib/instrumentalist-seating.ts';
 import { designationRevision } from '../lib/designation-revision.ts';
+import { resolveDesignationInstrumentUserId } from '../lib/designation-instruments.ts';
 
 const members = [
   member('member-a', 'Ana', 'Pérez', 'AP', 'vocals,piano'),
@@ -86,6 +87,28 @@ test('una designación válida preserva Voz 1 como dirección', () => {
   }], new Set([10]), memberMap, 'fixed');
   assert.equal('error' in result, false);
   if (!('error' in result)) assert.equal(result.designations[0].voices[0].role, 'voice_1');
+});
+
+test('una excepción por alabanza no recupera músicos del equipo base', () => {
+  const baseAssignments = { piano: 'member-a', drums: 'member-b', bass: 'member-c' };
+  const songData = {
+    id: 10,
+    songId: 1,
+    title: 'Solo teclado',
+    musicalKey: 'C',
+    voiceCount: 1,
+    overrideInstruments: true,
+    voices: {},
+    instruments: { piano: 'member-a' },
+  };
+
+  assert.equal(resolveDesignationInstrumentUserId(songData, baseAssignments, 'piano'), 'member-a');
+  assert.equal(resolveDesignationInstrumentUserId(songData, baseAssignments, 'drums'), undefined);
+  assert.equal(resolveDesignationInstrumentUserId(songData, baseAssignments, 'bass'), undefined);
+  assert.equal(
+    resolveDesignationInstrumentUserId({ ...songData, overrideInstruments: false }, baseAssignments, 'drums'),
+    'member-b',
+  );
 });
 
 test('la distribución reconoce grupos y persiste únicamente puestos concretos', () => {

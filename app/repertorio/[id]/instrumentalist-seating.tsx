@@ -2,7 +2,7 @@
 
 import { ArrowLeft, ArrowRight, GripVertical, Minus, Plus, RotateCcw, Users } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
-import { computeMusicalCode, type ActiveMember } from '../../../lib/musical-members';
+import { canAssignMemberToEvent, computeMusicalCode, type ActiveMember, type EventMusicalContext } from '../../../lib/musical-members';
 import {
   clampSeatingCounts,
   memberSeatingGroups,
@@ -21,17 +21,22 @@ export function InstrumentalistSeatingBuilder({
   members,
   assignments,
   seatCounts,
+  eventContext,
   onChange,
   onSeatCountsChange,
 }: {
   members: ActiveMember[];
   assignments: SeatingAssignment[];
   seatCounts: SeatingSeatCounts;
+  eventContext?: EventMusicalContext;
   onChange: (assignments: SeatingAssignment[]) => void;
   onSeatCountsChange: (counts: SeatingSeatCounts) => void;
 }) {
-  const eligibleMembers = members.filter(member => memberSeatingGroups(member).length > 0);
-  const assignedIds = new Set(assignments.map(item => item.userId));
+  const assignedIds = useMemo(() => new Set(assignments.map(item => item.userId)), [assignments]);
+  const eligibleMembers = useMemo(
+    () => members.filter(member => memberSeatingGroups(member).length > 0 && canAssignMemberToEvent(member, eventContext, { isAssigned: assignedIds.has(member.id) })),
+    [members, assignedIds, eventContext],
+  );
   const resting = eligibleMembers.filter(member => !assignedIds.has(member.id));
   const rosterGroups = SEATING_ROSTER_GROUPS.map(group => {
     const groupMembers = eligibleMembers
@@ -47,7 +52,7 @@ export function InstrumentalistSeatingBuilder({
       assignedCount: groupMembers.filter(member => assignedIds.has(member.id)).length,
     };
   }).filter(group => group.members.length > 0);
-  const seatLimits = useMemo(() => seatingLimitsFromMembers(members), [members]);
+  const seatLimits = useMemo(() => seatingLimitsFromMembers(members, eventContext, { isAssignedIds: assignedIds }), [members, eventContext, assignedIds]);
   const defaultCounts = useMemo(
     () => Object.fromEntries(SEATING_GROUPS.map(group => [
       group.id,

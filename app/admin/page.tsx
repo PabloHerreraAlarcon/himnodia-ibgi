@@ -38,6 +38,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     instruments: member.instruments,
     role: member.role === 'leader' ? 'coordinator' : member.role === 'admin' || member.role === 'coordinator' || member.role === 'musician' ? member.role : 'musician',
     status: member.status,
+    musicalStatus: member.musicalStatus ?? 'active',
     authLinked: Boolean(member.authSubject),
     lastLoginAt: member.lastLoginAt?.toISOString() ?? null,
   }));

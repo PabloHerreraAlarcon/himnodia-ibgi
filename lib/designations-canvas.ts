@@ -1,5 +1,6 @@
 import { computeMusicalCode, type InstrumentRole, type ActiveMember } from './musical-members';
 import { musicalKeyName } from './musical-keys';
+import { resolveDesignationInstrumentUserId } from './designation-instruments';
 
 export interface DesignationSongItem {
   id: number;
@@ -282,9 +283,7 @@ export function renderDesignationsHimnodiaCanvas(
           const startX = colX[idx + 1];
           const colW = colX[idx + 2] - startX;
 
-          const assignedUserId = songData?.overrideInstruments && songData.instruments[instRole]
-            ? songData.instruments[instRole]
-            : baseAssignments[instRole];
+          const assignedUserId = resolveDesignationInstrumentUserId(songData, baseAssignments, instRole);
 
           const member = assignedUserId ? membersMap.get(assignedUserId) : undefined;
           const text = member
@@ -525,9 +524,7 @@ export function renderDesignationsTraditionalCanvas(
           const startX = colX[idx + 1];
           const colW = colX[idx + 2] - startX;
 
-          const assignedUserId = songData?.overrideInstruments && songData.instruments[instRole]
-            ? songData.instruments[instRole]
-            : baseAssignments[instRole];
+          const assignedUserId = resolveDesignationInstrumentUserId(songData, baseAssignments, instRole);
 
           const member = assignedUserId ? membersMap.get(assignedUserId) : undefined;
           const text = member

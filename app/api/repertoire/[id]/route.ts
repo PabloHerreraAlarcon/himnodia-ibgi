@@ -1,9 +1,9 @@
-import { and, asc, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
 import { type NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../../db';
 import { ensureCatalogSchema } from '../../../../db/ensure-schema';
 import { auditLog, eventAssignments, eventSections, eventSongAssignments, eventSongSettings, eventSongs, ministryEvents, songs, users } from '../../../../db/schema';
-import { DEFAULT_VOICE_COUNT, isMusicalMember, type ActiveMember } from '../../../../lib/musical-members';
+import { canAssignMemberToEvent, DEFAULT_VOICE_COUNT, isMusicalMember, type ActiveMember } from '../../../../lib/musical-members';
 import { seatingGroupFromRole } from '../../../../lib/instrumentalist-seating';
 import { DESIGNATION_INSTRUMENT_ROLES } from '../../../../lib/designations-validation';
 import { designationRevision } from '../../../../lib/designation-revision';
@@ -60,7 +60,8 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       instruments: users.instruments,
       role: users.role,
       status: users.status,
-    }).from(users).where(eq(users.status, 'active')).orderBy(asc(users.firstName), asc(users.lastName)).all(),
+      musicalStatus: users.musicalStatus,
+    }).from(users).where(ne(users.status, 'suspended')).orderBy(asc(users.firstName), asc(users.lastName)).all(),
   ]);
 
   const assignedUserIds = new Set<string>();
@@ -94,9 +95,13 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   // Editors need the full active roster to assign or replace people. A musician
   // only needs the names referenced by this published activity; do not expose
   // the rest of the active team through the detail endpoint.
-  const activeMusicalMembers = activeUserRows.filter(u => access.canEdit
-    ? isMusicalMember(u as ActiveMember) || assignedUserIds.has(u.id)
-    : assignedUserIds.has(u.id));
+  // Historical members assigned to this activity are always preserved.
+  const activeMusicalMembers = activeUserRows.filter(u => {
+    const member = u as ActiveMember;
+    const isAssigned = assignedUserIds.has(u.id);
+    if (!access.canEdit) return isAssigned;
+    return isAssigned || (canAssignMemberToEvent(member, { isHistoricalRecord: event.isHistoricalRecord }) && isMusicalMember(member));
+  });
 
   const songSettingsBySong = new Map<number, { voiceCount: number; overrideInstruments: boolean }>();
   for (const row of songSettingRows) {
@@ -136,6 +141,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       assignmentMode: event.assignmentMode || 'fixed',
       notes: event.notes ?? '',
       inviteAll: event.inviteAll,
+      isHistoricalRecord: Boolean(event.isHistoricalRecord),
     },
     baseAssignments,
     seatingAssignments,

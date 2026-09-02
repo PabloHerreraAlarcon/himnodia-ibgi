@@ -36,7 +36,6 @@ import {
   getEligibleMembersForInstrument,
   getEligibleMembersForVoice,
   getVoiceRoles,
-  hasCapability,
   memberDisplayName,
   type ActiveMember,
   type InstrumentRole,
@@ -46,6 +45,7 @@ import {
   downloadDesignationsImage,
   type DesignationProgramItem,
 } from '../../../lib/designations-canvas';
+import { resolveDesignationInstrumentUserId } from '../../../lib/designation-instruments';
 import { downloadInstrumentalistSeatingImage } from '../../../lib/instrumentalist-seating-canvas';
 import {
   seatingCountsFromAssignments,
@@ -183,11 +183,9 @@ export default function EventPlanner({
 
       if (!designationsInitializedRef.current) {
         setAssignmentMode(payload.event.assignmentMode || 'fixed');
-        const loadedMembers = new Map((payload.activeMembers || []).map(member => [member.id, member]));
         const validBaseAssignments = Object.fromEntries(
           Object.entries(payload.baseAssignments || {}).filter(([role, userId]) => {
-            const member = loadedMembers.get(userId);
-            return Boolean(member && INSTRUMENT_ROLES.some(instrument => instrument.id === role && hasCapability(member, instrument.id)));
+            return Boolean(userId && INSTRUMENT_ROLES.some(instrument => instrument.id === role));
           }),
         );
         setBaseAssignments(validBaseAssignments);
@@ -197,7 +195,7 @@ export default function EventPlanner({
         setSeatingAssignments(loadedSeating);
         setSeatingSeatCounts(seatingCountsFromAssignments(
           loadedSeating,
-          seatingLimitsFromMembers(payload.activeMembers || []),
+          seatingLimitsFromMembers(payload.activeMembers || [], payload.event),
         ));
         seatingInitializedRef.current = true;
       }
@@ -208,17 +206,14 @@ export default function EventPlanner({
           if (designationsInitializedRef.current && prev[song.id]) {
             next[song.id] = prev[song.id];
           } else {
-            const loadedMembers = new Map((payload.activeMembers || []).map(member => [member.id, member]));
             const validVoices = Object.fromEntries(
               Object.entries(song.voices || {}).filter(([role, userId]) => {
-                const member = loadedMembers.get(userId);
-                return /^voice_[1-4]$/.test(role) && Boolean(member && hasCapability(member, 'vocals'));
+                return Boolean(userId && /^voice_[1-4]$/.test(role));
               }),
             );
             const validInstruments = Object.fromEntries(
               Object.entries(song.instruments || {}).filter(([role, userId]) => {
-                const member = loadedMembers.get(userId);
-                return Boolean(member && INSTRUMENT_ROLES.some(instrument => instrument.id === role && hasCapability(member, instrument.id)));
+                return Boolean(userId && INSTRUMENT_ROLES.some(instrument => instrument.id === role));
               }),
             );
             next[song.id] = {
@@ -681,10 +676,10 @@ export default function EventPlanner({
     setNotice(`Voces copiadas desde “${voiceClipboard.sourceTitle}”.`);
   };
 
-  const effectiveSongInstruments = (designation: NonNullable<typeof currentSongDesignation>) => ({
-    ...baseAssignments,
-    ...designation.instruments,
-  });
+  const effectiveSongInstruments = (designation: NonNullable<typeof currentSongDesignation>) =>
+    assignmentMode === 'song' || designation.overrideInstruments
+      ? designation.instruments
+      : baseAssignments;
 
   const handleCopyInstruments = (song: EventSong, designation: NonNullable<typeof currentSongDesignation>) => {
     const assignedInstruments = Object.fromEntries(
@@ -801,7 +796,7 @@ export default function EventPlanner({
         voiceCount: songDesig?.voiceCount ?? item.value.voiceCount ?? DEFAULT_VOICE_COUNT,
         overrideInstruments: usesSongInstruments,
         voices: songDesig?.voices || item.value.voices || {},
-        instruments: usesSongInstruments ? { ...baseAssignments, ...instruments } : {},
+        instruments: usesSongInstruments ? { ...instruments } : {},
       },
     };
   });
@@ -1325,7 +1320,7 @@ export default function EventPlanner({
                         }}
                       >
                         <option value="">Sin asignar</option>
-                        {getEligibleMembersForInstrument(activeMembersList, inst.id, assignedUserId).map(m => (
+                        {getEligibleMembersForInstrument(activeMembersList, inst.id, assignedUserId, data.event).map(m => (
                           <option key={m.id} value={m.id}>
                             {memberDisplayName(m)}
                           </option>
@@ -1481,7 +1476,7 @@ export default function EventPlanner({
                           }
                         >
                           <option value="">Seleccionar voz…</option>
-                          {getEligibleMembersForVoice(activeMembersList, assignedUserId, otherAssignedIds).map(m => (
+                          {getEligibleMembersForVoice(activeMembersList, assignedUserId, otherAssignedIds, data.event).map(m => (
                             <option key={m.id} value={m.id}>
                               {memberDisplayName(m)}
                             </option>
@@ -1553,8 +1548,7 @@ export default function EventPlanner({
                       )}
                       <div className="hm-instrument-fields">
                       {INSTRUMENT_ROLES.map(inst => {
-                        const assignedUserId =
-                          currentSongDesignation.instruments[inst.id] ?? baseAssignments[inst.id] ?? '';
+                        const assignedUserId = currentSongDesignation.instruments[inst.id] ?? '';
                         return (
                           <label className="hm-instrument-field" key={inst.id}>
                             <span>{inst.shortName}</span>
@@ -1571,7 +1565,7 @@ export default function EventPlanner({
                               }
                             >
                               <option value="">Sin asignar</option>
-                              {getEligibleMembersForInstrument(activeMembersList, inst.id, assignedUserId).map(m => (
+                              {getEligibleMembersForInstrument(activeMembersList, inst.id, assignedUserId, data.event).map(m => (
                                 <option key={m.id} value={m.id}>
                                   {memberDisplayName(m)}
                                 </option>
@@ -1597,6 +1591,7 @@ export default function EventPlanner({
           members={activeMembersList}
           assignments={seatingAssignments}
           seatCounts={seatingSeatCounts}
+          eventContext={data.event}
           onChange={setSeatingAssignments}
           onSeatCountsChange={setSeatingSeatCounts}
         />
@@ -2130,10 +2125,7 @@ export function DesignationsPreviewCard({
                       <strong>{fullTitle}</strong>
                     </div>
                     {instRoles.map(inst => {
-                      const uid =
-                        songData?.overrideInstruments && songData.instruments[inst]
-                          ? songData.instruments[inst]
-                          : baseAssignments[inst];
+                      const uid = resolveDesignationInstrumentUserId(songData, baseAssignments, inst);
                       const member = uid ? membersMap.get(uid) : undefined;
                       return (
                         <div key={inst}>

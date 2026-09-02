@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 
 let ready: Promise<void> | null = null;
-const CURRENT_MIGRATION = '0016_funny_spacker_dave.sql';
+const CURRENT_MIGRATION = '0018_add_is_historical_record.sql';
 
 export function ensureCatalogSchema() {
   ready ??= initialize().catch(error => {
@@ -67,7 +67,7 @@ async function initialize() {
     import('../lib/worship-research-batch-4'),
   ]);
   await db.batch([
-    db.prepare(`CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY NOT NULL, auth_subject TEXT, email TEXT NOT NULL, first_name TEXT NOT NULL, last_name TEXT NOT NULL, age INTEGER, birth_date TEXT, musical_code TEXT, instruments TEXT, status TEXT DEFAULT 'invited' NOT NULL, role TEXT DEFAULT 'musician' NOT NULL, created_at INTEGER NOT NULL, last_login_at INTEGER)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY NOT NULL, auth_subject TEXT, email TEXT NOT NULL, first_name TEXT NOT NULL, last_name TEXT NOT NULL, age INTEGER, birth_date TEXT, musical_code TEXT, instruments TEXT, status TEXT DEFAULT 'invited' NOT NULL, musical_status TEXT DEFAULT 'active' NOT NULL, role TEXT DEFAULT 'musician' NOT NULL, created_at INTEGER NOT NULL, last_login_at INTEGER)`),
     db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users (email)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS songs (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, original_title TEXT, year_written INTEGER, year_label TEXT, author TEXT NOT NULL, translator TEXT, category TEXT NOT NULL, theme TEXT, history TEXT, director_notes TEXT, requires_attention INTEGER DEFAULT 0 NOT NULL, instrumentation TEXT, scripture TEXT, musical_key TEXT, time_signature TEXT, bpm INTEGER, lyrics TEXT NOT NULL, youtube_url TEXT, published INTEGER DEFAULT 0 NOT NULL, created_by TEXT REFERENCES users(id), created_at INTEGER NOT NULL, updated_by TEXT REFERENCES users(id), updated_at INTEGER, archived_by TEXT REFERENCES users(id), archived_at INTEGER, archive_reason TEXT, deleted_by TEXT REFERENCES users(id), deleted_at INTEGER)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_songs_published_created_at ON songs (published, created_at)`),
@@ -87,7 +87,7 @@ async function initialize() {
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_audit_log_actor_created_at ON audit_log (actor_id, created_at)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_audit_log_action_created_at ON audit_log (action, created_at)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_audit_log_entity ON audit_log (entity_type, entity_id)`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS ministry_events (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, starts_at INTEGER NOT NULL, ends_at INTEGER, all_day INTEGER DEFAULT 0 NOT NULL, location TEXT, status TEXT DEFAULT 'draft' NOT NULL, assignment_mode TEXT DEFAULT 'fixed' NOT NULL CHECK (assignment_mode IN ('fixed','song')), notes TEXT, invite_all INTEGER DEFAULT 0 NOT NULL, created_by TEXT NOT NULL REFERENCES users(id), created_at INTEGER NOT NULL, updated_by TEXT REFERENCES users(id), updated_at INTEGER, published_by TEXT REFERENCES users(id), published_at INTEGER)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS ministry_events (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, starts_at INTEGER NOT NULL, ends_at INTEGER, all_day INTEGER DEFAULT 0 NOT NULL, location TEXT, status TEXT DEFAULT 'draft' NOT NULL, assignment_mode TEXT DEFAULT 'fixed' NOT NULL CHECK (assignment_mode IN ('fixed','song')), notes TEXT, invite_all INTEGER DEFAULT 0 NOT NULL, is_historical_record INTEGER DEFAULT 0 NOT NULL, created_by TEXT NOT NULL REFERENCES users(id), created_at INTEGER NOT NULL, updated_by TEXT REFERENCES users(id), updated_at INTEGER, published_by TEXT REFERENCES users(id), published_at INTEGER)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_ministry_events_starts_at ON ministry_events (starts_at)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_ministry_events_status_starts_at ON ministry_events (status, starts_at)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS event_sections (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, event_id INTEGER NOT NULL REFERENCES ministry_events(id) ON DELETE CASCADE, kind TEXT DEFAULT 'custom' NOT NULL, title TEXT NOT NULL, starts_at INTEGER, position INTEGER DEFAULT 0 NOT NULL)`),
@@ -131,6 +131,9 @@ async function initialize() {
   }
   if (!userColumns.results.some(column => column.name === 'birth_date')) {
     await db.prepare('ALTER TABLE users ADD COLUMN birth_date TEXT').run();
+  }
+  if (!userColumns.results.some(column => column.name === 'musical_status')) {
+    await db.prepare("ALTER TABLE users ADD COLUMN musical_status TEXT DEFAULT 'active' NOT NULL").run();
   }
   await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_auth_subject ON users (auth_subject)').run();
   const duplicateMusicalCode = await db.prepare("SELECT lower(trim(musical_code)) AS normalized_code FROM users WHERE trim(coalesce(musical_code, '')) <> '' GROUP BY lower(trim(musical_code)) HAVING count(*) > 1 LIMIT 1").first();

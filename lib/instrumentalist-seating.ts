@@ -1,4 +1,10 @@
-import { hasCapability, type ActiveMember, type AnyMusicalCapability } from './musical-members.ts';
+import {
+  canAssignMemberToEvent,
+  hasCapability,
+  type ActiveMember,
+  type AnyMusicalCapability,
+  type EventMusicalContext,
+} from './musical-members.ts';
 
 export const SEATING_GROUPS = [
   { id: 'brass', label: 'Bronces', eventRole: 'brass', defaultSeats: 2, stageOrder: 1, rosterOrder: 3, capabilities: ['saxophone', 'trombone'], shareFill: { himnodia: '#dceff0', traditional: '#d8f0f2' } },
@@ -36,9 +42,19 @@ export const DEFAULT_SEATING_COUNTS = Object.fromEntries(
   SEATING_GROUPS.map(group => [group.id, group.defaultSeats]),
 ) as SeatingSeatCounts;
 
-export function seatingLimitsFromMembers(members: Iterable<ActiveMember>): SeatingSeatCounts {
+export function seatingLimitsFromMembers(
+  members: Iterable<ActiveMember>,
+  eventContext?: EventMusicalContext,
+  options?: { isAssignedIds?: Set<string> },
+): SeatingSeatCounts {
   const limits = Object.fromEntries(SEATING_GROUPS.map(group => [group.id, 0])) as SeatingSeatCounts;
+  const includeAll = typeof eventContext === 'boolean' ? eventContext : false;
+  const contextParam = typeof eventContext === 'boolean' ? undefined : eventContext;
   for (const member of members) {
+    const isAssigned = Boolean(options?.isAssignedIds && options.isAssignedIds.has(member.id));
+    if (!includeAll && !canAssignMemberToEvent(member, contextParam, { isAssigned })) {
+      continue;
+    }
     for (const group of memberSeatingGroups(member)) limits[group] += 1;
   }
   return limits;
@@ -89,11 +105,15 @@ export function memberCanSeatInGroup(member: ActiveMember, group: SeatingGroup):
   return memberSeatingGroups(member).includes(group);
 }
 
-export function validateSeatingAssignments(values: unknown[], members: Map<string, ActiveMember>) {
+export function validateSeatingAssignments(
+  values: unknown[],
+  members: Map<string, ActiveMember>,
+  eventContext?: EventMusicalContext,
+) {
   const assignments: { userId: string; role: SeatingEventRole; position: number }[] = [];
   const seenMembers = new Set<string>();
   const seenPositions = new Set<string>();
-  const limits = seatingLimitsFromMembers(members.values());
+  const limits = seatingLimitsFromMembers(members.values(), eventContext ?? true);
 
   for (const value of values) {
     if (!isRecord(value) || !SEATING_GROUPS.some(item => item.id === value.group)) {
@@ -112,8 +132,8 @@ export function validateSeatingAssignments(values: unknown[], members: Map<strin
       return { error: 'Un instrumentista no puede ocupar dos lugares en la distribución.' } as const;
     }
     const member = members.get(userId);
-    if (!member || !memberCanSeatInGroup(member, group)) {
-      return { error: 'Un instrumentista no está activo o no pertenece al grupo seleccionado.' } as const;
+    if (!member || !canAssignMemberToEvent(member, eventContext, { isAssigned: true }) || !memberCanSeatInGroup(member, group)) {
+      return { error: 'Un instrumentista no pertenece al grupo seleccionado.' } as const;
     }
     const positionKey = `${group}:${position}`;
     if (position >= 0 && seenPositions.has(positionKey)) {

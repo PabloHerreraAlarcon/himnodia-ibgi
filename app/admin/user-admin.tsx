@@ -13,6 +13,7 @@ export type ManagedUser = {
   instruments?: string | null;
   role: 'admin' | 'coordinator' | 'musician';
   status: 'active' | 'invited' | 'suspended';
+  musicalStatus: 'active' | 'inactive' | 'historical';
   authLinked: boolean;
   lastLoginAt: string | null;
 };
@@ -25,6 +26,7 @@ function isManagedUser(value: unknown): value is ManagedUser {
     && typeof value.lastName === 'string'
     && (value.role === 'admin' || value.role === 'coordinator' || value.role === 'musician')
     && (value.status === 'active' || value.status === 'invited' || value.status === 'suspended')
+    && (value.musicalStatus === 'active' || value.musicalStatus === 'inactive' || value.musicalStatus === 'historical' || value.musicalStatus === undefined)
     && typeof value.authLinked === 'boolean'
     && (typeof value.lastLoginAt === 'string' || value.lastLoginAt === null);
 }
@@ -48,7 +50,7 @@ export default function UserAdmin({ initialUsers, currentUserId }: { initialUser
     setMembers(current=>[user,...current]);form.reset();setShowInvite(false);setNotice('Usuario añadido. Ya puedes enviarle su enlace de activación.');
   };
 
-  const update=async(member:ManagedUser,patch:Partial<Pick<ManagedUser,'role'|'status'|'musicalCode'|'instruments'>>)=>{
+  const update=async(member:ManagedUser,patch:Partial<Pick<ManagedUser,'role'|'status'|'musicalStatus'|'musicalCode'|'instruments'>>)=>{
     const next={...member,...patch};setSavingId(member.id);setError('');setNotice('');
     const response=await fetch('/api/admin/users',{method:'PATCH',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({id:member.id,...patch})});
     const result:Record<string,unknown>=await readJsonRecord(response).catch(()=>({error:'Respuesta inesperada.'}));
@@ -61,7 +63,8 @@ export default function UserAdmin({ initialUsers, currentUserId }: { initialUser
     if(!profileMember)return;
     const data=new FormData(event.currentTarget);
     const instruments=MUSICAL_CAPABILITIES.filter(capability=>data.getAll('capability').includes(capability.id)).map(capability=>capability.id).join(',');
-    if(await update(profileMember,{musicalCode:String(data.get('musicalCode')??''),instruments}))setNotice('Perfil musical actualizado.');
+    const musicalStatus=String(data.get('musicalStatus')??'active') as ManagedUser['musicalStatus'];
+    if(await update(profileMember,{musicalCode:String(data.get('musicalCode')??''),musicalStatus,instruments}))setNotice('Perfil musical actualizado.');
   };
 
   const sendAccountEmail=async(member:ManagedUser)=>{
@@ -82,10 +85,11 @@ export default function UserAdmin({ initialUsers, currentUserId }: { initialUser
     {notice&&<div className="form-notice" role="status">{notice}</div>}
     <div className="user-table"><div className="user-row user-head"><span>USUARIO</span><span>ROL</span><span>ESTADO</span><span>ÚLTIMO ACCESO</span><span>CUENTA</span></div>{members.map(member=><div className="user-row" key={member.id}><span className="user-name"><i>{`${member.firstName[0]??''}${member.lastName[0]??''}`}</i><span><b>{member.firstName} {member.lastName}</b><small>{member.email}</small></span></span><span><select className="role-pill" value={member.role} disabled={savingId===member.id||member.id===currentUserId} onChange={event=>update(member,{role:event.target.value as ManagedUser['role']})}><option value="musician">Equipo de alabanza</option><option value="coordinator">Coordinador</option><option value="admin">Administrador</option></select></span><span><select className="status-select" value={member.status} disabled={savingId===member.id||member.id===currentUserId} onChange={event=>update(member,{status:event.target.value as ManagedUser['status']})}><option value="active">Activo</option><option value="invited">Invitado</option><option value="suspended">Suspendido</option></select></span><span>{member.lastLoginAt?new Intl.DateTimeFormat('es-CL',{dateStyle:'medium'}).format(new Date(member.lastLoginAt)):'Sin ingreso'}</span><span><button className="recovery-button" type="button" disabled={savingId!==null||member.status==='suspended'} onClick={()=>sendAccountEmail(member)}>{savingId===`recovery:${member.id}`?'Enviando…':member.authLinked?'Recuperar contraseña':'Enviar activación'}</button></span></div>)}</div>
     <section className="musical-profile-editor" aria-labelledby="musical-profile-title">
-      <div><p className="eyebrow">DESIGNACIONES</p><h3 id="musical-profile-title">Perfil musical</h3><p>Define una nomenclatura única y las capacidades que habilitan a cada integrante en el constructor.</p></div>
-      <label><span>Integrante</span><select value={profileId} onChange={event=>setProfileId(event.target.value)}>{members.map(member=><option key={member.id} value={member.id}>{member.firstName} {member.lastName}</option>)}</select></label>
-      {profileMember&&<form key={`${profileMember.id}:${profileMember.musicalCode}:${profileMember.instruments}`} onSubmit={saveMusicalProfile}>
+      <div><p className="eyebrow">DESIGNACIONES</p><h3 id="musical-profile-title">Perfil musical</h3><p>Define la nomenclatura, estado ministerial y capacidades que habilitan a cada integrante en el constructor.</p></div>
+      <label><span>Integrante</span><select value={profileId} onChange={event=>setProfileId(event.target.value)}>{members.map(member=><option key={member.id} value={member.id}>{member.firstName} {member.lastName}{member.musicalStatus === 'historical' ? ' (Histórico)' : member.musicalStatus === 'inactive' ? ' (Inactivo)' : ''}</option>)}</select></label>
+      {profileMember&&<form key={`${profileMember.id}:${profileMember.musicalCode}:${profileMember.musicalStatus}:${profileMember.instruments}`} onSubmit={saveMusicalProfile}>
         <label><span>Nomenclatura musical</span><input name="musicalCode" defaultValue={profileMember.musicalCode??''} maxLength={12} placeholder="Ej. PH"/></label>
+        <label><span>Participación ministerial</span><select name="musicalStatus" defaultValue={profileMember.musicalStatus ?? 'active'}><option value="active">Activo (participa en nuevos cultos)</option><option value="inactive">Inactivo (en receso temporal)</option><option value="historical">Histórico (retirado, conserva historial)</option></select></label>
         <fieldset><legend>Capacidades musicales</legend><div className="musical-capability-grid">{MUSICAL_CAPABILITIES.map(capability=><label key={capability.id}><input type="checkbox" name="capability" value={capability.id} defaultChecked={parseMusicalCapabilities(profileMember.instruments).includes(capability.id)}/><span>{capability.name}</span></label>)}</div></fieldset>
         <button className="primary" type="submit" disabled={savingId===profileMember.id}>{savingId===profileMember.id?'Guardando…':'Guardar perfil musical'}</button>
       </form>}

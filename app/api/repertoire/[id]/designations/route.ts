@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { type NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../../../db';
@@ -50,7 +50,8 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
       instruments: users.instruments,
       role: users.role,
       status: users.status,
-    }).from(users).where(eq(users.status, 'active')).all(),
+      musicalStatus: users.musicalStatus,
+    }).from(users).where(ne(users.status, 'suspended')).all(),
   ]);
   if (!event) return NextResponse.json({ error: 'La actividad no existe.' }, { status: 404 });
 
@@ -72,14 +73,15 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
   }
 
   const activeMembers = new Map(activeUserRows.map(member => [member.id, member as ActiveMember]));
-  const baseResult = validateBaseAssignments(body.baseAssignments, activeMembers);
+  const eventContext = { isHistoricalRecord: event.isHistoricalRecord };
+  const baseResult = validateBaseAssignments(body.baseAssignments, activeMembers, eventContext);
   if ('error' in baseResult) return NextResponse.json({ error: baseResult.error }, { status: 422 });
 
   const validEventSongIds = new Set(currentEventSongs.map(song => song.id));
-  const songResult = validateSongDesignations(body.songDesignations, validEventSongIds, activeMembers, assignmentMode);
+  const songResult = validateSongDesignations(body.songDesignations, validEventSongIds, activeMembers, assignmentMode, eventContext);
   if ('error' in songResult) return NextResponse.json({ error: songResult.error }, { status: 422 });
   const seatingResult = Array.isArray(body.seatingAssignments)
-    ? validateSeatingAssignments(body.seatingAssignments, activeMembers)
+    ? validateSeatingAssignments(body.seatingAssignments, activeMembers, eventContext)
     : null;
   if (seatingResult && 'error' in seatingResult) {
     return NextResponse.json({ error: seatingResult.error }, { status: 422 });

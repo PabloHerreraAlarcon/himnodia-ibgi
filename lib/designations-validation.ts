@@ -1,4 +1,4 @@
-import { hasCapability, type ActiveMember, type InstrumentRole } from './musical-members.ts';
+import { canAssignMemberToEvent, hasCapability, type ActiveMember, type EventMusicalContext, type InstrumentRole } from './musical-members.ts';
 
 export const DESIGNATION_INSTRUMENT_ROLES: InstrumentRole[] = [
   'piano',
@@ -18,7 +18,11 @@ export type ValidatedSongDesignation = {
   instruments: { role: InstrumentRole; userId: string; position: number }[];
 };
 
-export function validateBaseAssignments(values: unknown[], members: Map<string, ActiveMember>) {
+export function validateBaseAssignments(
+  values: unknown[],
+  members: Map<string, ActiveMember>,
+  eventContext?: EventMusicalContext,
+) {
   const assignments: { userId: string; role: InstrumentRole; position: number }[] = [];
   const seenRoles = new Set<string>();
   const seenMembers = new Set<string>();
@@ -32,8 +36,8 @@ export function validateBaseAssignments(values: unknown[], members: Map<string, 
     if (seenRoles.has(role)) return { error: `El puesto ${role} está repetido.` } as const;
     if (seenMembers.has(userId)) return { error: 'Una persona no puede ocupar dos instrumentos al mismo tiempo.' } as const;
     const member = members.get(userId);
-    if (!member || !hasCapability(member, role)) {
-      return { error: 'Uno de los integrantes no está activo o no tiene la capacidad musical requerida.' } as const;
+    if (!member || !canAssignMemberToEvent(member, eventContext, { isAssigned: true }) || !hasCapability(member, role)) {
+      return { error: 'Uno de los integrantes no tiene la capacidad musical requerida o no está disponible para esta actividad.' } as const;
     }
     seenRoles.add(role);
     seenMembers.add(userId);
@@ -47,6 +51,7 @@ export function validateSongDesignations(
   eventSongIds: Set<number>,
   members: Map<string, ActiveMember>,
   assignmentMode: 'fixed' | 'song',
+  eventContext?: EventMusicalContext,
 ) {
   const designations: ValidatedSongDesignation[] = [];
   const seenSongs = new Set<number>();
@@ -69,8 +74,8 @@ export function validateSongDesignations(
       const userId = cleanUserId(voicesValue[role]);
       if (!userId) continue;
       const member = members.get(userId);
-      if (!member || !hasCapability(member, 'vocals')) {
-        return { error: 'Una voz seleccionada no está activa o no está habilitada para cantar.' } as const;
+      if (!member || !canAssignMemberToEvent(member, eventContext, { isAssigned: true }) || !hasCapability(member, 'vocals')) {
+        return { error: 'Una voz seleccionada no está habilitada para cantar o no está disponible para esta actividad.' } as const;
       }
       if (seenVoiceUsers.has(userId)) return { error: 'Una persona no puede ocupar dos voces en la misma alabanza.' } as const;
       seenVoiceUsers.add(userId);
@@ -86,8 +91,8 @@ export function validateSongDesignations(
         if (!userId) continue;
         if (seenInstrumentUsers.has(userId)) return { error: 'Una persona no puede ocupar dos instrumentos en la misma alabanza.' } as const;
         const member = members.get(userId);
-        if (!member || !hasCapability(member, role)) {
-          return { error: 'Un instrumentista seleccionado no está activo o no tiene la capacidad requerida.' } as const;
+        if (!member || !canAssignMemberToEvent(member, eventContext, { isAssigned: true }) || !hasCapability(member, role)) {
+          return { error: 'Un instrumentista seleccionado no tiene la capacidad requerida o no está disponible para esta actividad.' } as const;
         }
         seenInstrumentUsers.add(userId);
         instruments.push({ role, userId, position: instruments.length });
