@@ -41,6 +41,7 @@ export async function GET(request: NextRequest) {
     allDay: ministryEvents.allDay,
     location: ministryEvents.location,
     status: ministryEvents.status,
+    isHistoricalRecord: ministryEvents.isHistoricalRecord,
   }).from(ministryEvents).where(condition).orderBy(asc(ministryEvents.startsAt), asc(ministryEvents.id)).all();
 
   const eventIds = rows.map(row => row.id);
@@ -62,6 +63,7 @@ export async function GET(request: NextRequest) {
       allDay: row.allDay,
       location: row.location ?? '',
       status: row.status,
+      isHistoricalRecord: Boolean(row.isHistoricalRecord),
       songCount: songCountByEvent.get(row.id) ?? 0,
       sectionCount: sectionCountByEvent.get(row.id) ?? 0,
     })),
@@ -87,6 +89,7 @@ export async function POST(request: NextRequest) {
   const notes = cleanText(body.notes, 2000);
   const allDay = body.allDay === true;
   const inviteAll = kind === 'rehearsal' && body.inviteAll === true;
+  const isHistoricalRecord = body.isHistoricalRecord === true;
 
   if (!kind) return NextResponse.json({ error: 'Selecciona un tipo de actividad válido.' }, { status: 422 });
   if (!title) return NextResponse.json({ error: 'Escribe un nombre para la actividad.' }, { status: 422 });
@@ -105,6 +108,7 @@ export async function POST(request: NextRequest) {
     status: 'draft',
     notes: notes || null,
     inviteAll,
+    isHistoricalRecord,
     createdBy: access.member.id,
     createdAt: now,
   }).returning({ id: ministryEvents.id }).get();
@@ -114,7 +118,7 @@ export async function POST(request: NextRequest) {
     action: 'ministry_event.created',
     entityType: 'ministry_event',
     entityId: String(created.id),
-    details: JSON.stringify({ kind, title, startsAt: startsAt.toISOString() }),
+    details: JSON.stringify({ kind, title, startsAt: startsAt.toISOString(), isHistoricalRecord }),
     createdAt: now,
   }).run();
 

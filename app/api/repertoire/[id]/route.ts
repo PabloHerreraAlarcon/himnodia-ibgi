@@ -194,13 +194,31 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'No pudimos leer la acción.' }, { status: 400 }); }
-  if (!isRecord(body) || !['publish', 'draft'].includes(String(body.action))) return NextResponse.json({ error: 'Acción no válida.' }, { status: 422 });
+  if (!isRecord(body) || !['publish', 'draft', 'update_historical_record'].includes(String(body.action))) {
+    return NextResponse.json({ error: 'Acción no válida.' }, { status: 422 });
+  }
 
   const db = getDb();
   const event = await db.select().from(ministryEvents).where(eq(ministryEvents.id, id)).get();
   if (!event) return NextResponse.json({ error: 'La actividad no existe.' }, { status: 404 });
   const action = String(body.action);
   const now = new Date();
+
+  if (action === 'update_historical_record') {
+    const isHistorical = body.isHistoricalRecord === true;
+    await db.update(ministryEvents).set({
+      isHistoricalRecord: isHistorical,
+      updatedAt: now,
+      updatedBy: access.member.id,
+    }).where(eq(ministryEvents.id, id)).run();
+    await recordAudit(isHistorical ? 'ministry_event.marked_historical' : 'ministry_event.marked_operational');
+    return NextResponse.json({
+      message: isHistorical
+        ? 'Actividad configurada como registro histórico.'
+        : 'Actividad configurada como culto operativo.',
+      isHistoricalRecord: isHistorical,
+    });
+  }
 
   if (action === 'publish') {
     const songCount = await db.select({ count: sql<number>`count(*)` }).from(eventSongs).where(eq(eventSongs.eventId, id)).get();

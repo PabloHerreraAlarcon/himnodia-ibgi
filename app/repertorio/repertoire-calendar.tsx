@@ -22,6 +22,7 @@ type CalendarEvent = {
   status: EventStatus;
   songCount: number;
   sectionCount: number;
+  isHistoricalRecord?: boolean;
 };
 
 const monthNames = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
@@ -120,7 +121,7 @@ export default function RepertoireCalendar({ canEdit, displayName, role, initial
 
         <aside className="repertoire-day-panel">
           <div className="repertoire-day-heading"><p className="eyebrow">FECHA SELECCIONADA</p><h2>{formatSelectedDate(selectedDate)}</h2></div>
-          {loading?<p className="repertoire-empty">Cargando actividades…</p>:selectedEvents.length===0?<div className="repertoire-empty"><CalendarDays size={24}/><b>No hay actividades</b><p>Esta fecha todavía está libre.</p>{canEdit&&<button className="secondary" onClick={()=>setCreateOpen(true)}>Crear aquí</button>}</div>:<div className="repertoire-event-list">{selectedEvents.map(event=><article key={event.id} className={`repertoire-event event-${event.kind}`}><div className="repertoire-event-top"><span>{kindLabel(event.kind)}</span><small className={`repertoire-status status-${event.status}`}>{statusLabel(event.status)}</small></div><h3>{event.title}</h3><p><Clock3 size={13}/>{formatEventRange(event)}</p>{event.location&&<p><MapPin size={13}/>{event.location}</p>}<dl><div><dt>Himnos</dt><dd>{event.songCount}</dd></div><div><dt>Secciones</dt><dd>{event.sectionCount}</dd></div></dl><div className="repertoire-event-actions">{['published','completed'].includes(event.status)&&<AppLink className="primary repertoire-view-link" href={repertoireEventPath(event,true)}>Ver repertorio</AppLink>}{canEdit&&(hasEventPassed(event)?<button className="secondary repertoire-prepare-link" type="button" onClick={()=>setPastEditEvent(event)}>{event.status==='draft'?'Preparar contenido':'Editar contenido'}</button>:<AppLink className="secondary repertoire-prepare-link" href={repertoireEventPath(event)}>{event.status==='draft'?'Preparar contenido':'Editar contenido'}</AppLink>)}{canEdit&&event.kind!=='rehearsal'&&['published','completed'].includes(event.status)&&<AppLink className="secondary repertoire-confirm-link" href={`${repertoireEventPath(event)}/confirmar`}><CheckCircle2 size={14}/>{event.status==='completed'?'Revisar asistencia y repertorio':'Confirmar asistencia y repertorio'}</AppLink>}{canEdit&&<div className="repertoire-management-actions"><button className="secondary" onClick={()=>openDuplicate(event)}><Copy size={13}/> Duplicar</button><button className="repertoire-delete-action" onClick={()=>{setRemoveEvent(event);setDeletePhrase('');}}><Trash2 size={13}/> Eliminar</button></div>}</div></article>)}</div>}
+          {loading?<p className="repertoire-empty">Cargando actividades…</p>:selectedEvents.length===0?<div className="repertoire-empty"><CalendarDays size={24}/><b>No hay actividades</b><p>Esta fecha todavía está libre.</p>{canEdit&&<button className="secondary" onClick={()=>setCreateOpen(true)}>Crear aquí</button>}</div>:<div className="repertoire-event-list">{selectedEvents.map(event=><article key={event.id} className={`repertoire-event event-${event.kind}`}><div className="repertoire-event-top"><span>{kindLabel(event.kind)}</span>{event.isHistoricalRecord&&<span className="repertoire-badge-historical">Histórico</span>}<small className={`repertoire-status status-${event.status}`}>{statusLabel(event.status)}</small></div><h3>{event.title}</h3><p><Clock3 size={13}/>{formatEventRange(event)}</p>{event.location&&<p><MapPin size={13}/>{event.location}</p>}<dl><div><dt>Himnos</dt><dd>{event.songCount}</dd></div><div><dt>Secciones</dt><dd>{event.sectionCount}</dd></div></dl><div className="repertoire-event-actions">{['published','completed'].includes(event.status)&&<AppLink className="primary repertoire-view-link" href={repertoireEventPath(event,true)}>Ver repertorio</AppLink>}{canEdit&&(hasEventPassed(event)?<button className="secondary repertoire-prepare-link" type="button" onClick={()=>setPastEditEvent(event)}>{event.status==='draft'?'Preparar contenido':'Editar contenido'}</button>:<AppLink className="secondary repertoire-prepare-link" href={repertoireEventPath(event)}>{event.status==='draft'?'Preparar contenido':'Editar contenido'}</AppLink>)}{canEdit&&event.kind!=='rehearsal'&&['published','completed'].includes(event.status)&&<AppLink className="secondary repertoire-confirm-link" href={`${repertoireEventPath(event)}/confirmar`}><CheckCircle2 size={14}/>{event.status==='completed'?'Revisar asistencia y repertorio':'Confirmar asistencia y repertorio'}</AppLink>}{canEdit&&<div className="repertoire-management-actions"><button className="secondary" onClick={()=>openDuplicate(event)}><Copy size={13}/> Duplicar</button><button className="repertoire-delete-action" onClick={()=>{setRemoveEvent(event);setDeletePhrase('');}}><Trash2 size={13}/> Eliminar</button></div>}</div></article>)}</div>}
         </aside>
       </div>
     </section>
@@ -132,6 +133,13 @@ export default function RepertoireCalendar({ canEdit, displayName, role, initial
   </main>;
 }
 
+function isDateInPast(dateKeyStr: string) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const target = parseDateKey(dateKeyStr);
+  return target.getTime() < today.getTime();
+}
+
 function CreateEventDialog({ selectedDate, onClose, onCreated }: { selectedDate: string; onClose: () => void; onCreated: (message: string) => Promise<void> }) {
   const [kind,setKind]=useState<EventKind>('service');
   const [title,setTitle]=useState('Culto general');
@@ -141,11 +149,16 @@ function CreateEventDialog({ selectedDate, onClose, onCreated }: { selectedDate:
   const [location,setLocation]=useState('');
   const [allDay,setAllDay]=useState(false);
   const [inviteAll,setInviteAll]=useState(false);
+  const [isHistoricalRecord, setIsHistoricalRecord] = useState(() => isDateInPast(selectedDate));
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
 
   const chooseKind=(value:EventKind)=>{setKind(value);setTitle(value==='service'?'Culto general':value==='conference'?'Conferencia':'Ensayo musical');setStart(value==='rehearsal'?'18:30':value==='conference'?'09:00':'11:00');setEnd(value==='rehearsal'?'21:00':value==='conference'?'19:00':'13:00');setAllDay(false);setInviteAll(value==='rehearsal');};
-  const submit=async(event:React.FormEvent)=>{event.preventDefault();setBusy(true);setError('');try{const startsAt=localDateTime(date,start);const endsAt=end?localDateTime(date,end):null;const response=await fetch('/api/repertoire',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,title,startsAt:startsAt.toISOString(),endsAt:endsAt?.toISOString(),location,allDay,inviteAll})});const body=await readJsonRecord(response);if(!response.ok)throw new Error(jsonString(body.error)||'No pudimos crear la actividad.');await onCreated(jsonString(body.message)||'Actividad creada.');}catch(reason){setError(reason instanceof Error?reason.message:'No pudimos crear la actividad.');}finally{setBusy(false);}};
+  const onDateChange=(value:string)=>{
+    setDate(value);
+    setIsHistoricalRecord(isDateInPast(value));
+  };
+  const submit=async(event:React.FormEvent)=>{event.preventDefault();setBusy(true);setError('');try{const startsAt=localDateTime(date,start);const endsAt=end?localDateTime(date,end):null;const response=await fetch('/api/repertoire',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,title,startsAt:startsAt.toISOString(),endsAt:endsAt?.toISOString(),location,allDay,inviteAll,isHistoricalRecord})});const body=await readJsonRecord(response);if(!response.ok)throw new Error(jsonString(body.error)||'No pudimos crear la actividad.');await onCreated(jsonString(body.message)||'Actividad creada.');}catch(reason){setError(reason instanceof Error?reason.message:'No pudimos crear la actividad.');}finally{setBusy(false);}};
 
   return <div className="repertoire-dialog-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
     <section className="repertoire-dialog" role="dialog" aria-modal="true" aria-labelledby="create-event-title">
@@ -153,7 +166,37 @@ function CreateEventDialog({ selectedDate, onClose, onCreated }: { selectedDate:
       <form onSubmit={submit}>
         <label><span>Tipo de actividad</span><select value={kind} onChange={event=>chooseKind(event.target.value as EventKind)}><option value="service">Culto</option><option value="conference">Conferencia</option><option value="rehearsal">Ensayo</option></select></label>
         <label><span>Nombre</span><input value={title} maxLength={120} required onChange={event=>setTitle(event.target.value)}/></label>
-        <div className="repertoire-form-row"><label><span>Fecha</span><input type="date" value={date} required onChange={event=>setDate(event.target.value)}/></label><label><span>Inicio</span><input type="time" value={start} required onChange={event=>setStart(event.target.value)}/></label><label><span>Término</span><input type="time" value={end} onChange={event=>setEnd(event.target.value)}/></label></div>
+        <div className="repertoire-form-row"><label><span>Fecha</span><input type="date" value={date} required onChange={event=>onDateChange(event.target.value)}/></label><label><span>Inicio</span><input type="time" value={start} required onChange={event=>setStart(event.target.value)}/></label><label><span>Término</span><input type="time" value={end} onChange={event=>setEnd(event.target.value)}/></label></div>
+        {isDateInPast(date) && (
+          <div className="repertoire-record-type-box">
+            <span className="repertoire-record-type-title">REGISTRO DEL CULTO</span>
+            <div className="repertoire-radio-group">
+              <label className="repertoire-radio-label">
+                <input
+                  type="radio"
+                  name="recordType"
+                  checked={!isHistoricalRecord}
+                  onChange={() => setIsHistoricalRecord(false)}
+                />
+                <span>Culto operativo</span>
+              </label>
+              <label className="repertoire-radio-label">
+                <input
+                  type="radio"
+                  name="recordType"
+                  checked={isHistoricalRecord}
+                  onChange={() => setIsHistoricalRecord(true)}
+                />
+                <span><strong>Registro histórico</strong></span>
+              </label>
+            </div>
+            <p className="repertoire-record-type-hint">
+              {isHistoricalRecord
+                ? 'Registro histórico: reconstruye un culto realizado anteriormente y permite utilizar integrantes que pertenecían anteriormente al ministerio.'
+                : 'Culto operativo habitual. No incluye integrantes históricos en las opciones de designación.'}
+            </p>
+          </div>
+        )}
         <label><span>Lugar <small>Opcional</small></span><input value={location} maxLength={160} onChange={event=>setLocation(event.target.value)}/></label>
         {kind==='conference'&&<label className="repertoire-check"><input type="checkbox" checked={allDay} onChange={event=>setAllDay(event.target.checked)}/><span>Evento de jornada completa</span></label>}
         {kind==='rehearsal'&&<label className="repertoire-check"><input type="checkbox" checked={inviteAll} onChange={event=>setInviteAll(event.target.checked)}/><span>Convocar inicialmente a todo el equipo</span></label>}

@@ -160,6 +160,7 @@ export default function EventPlanner({
 
   // Share view state
   const [nameMode, setNameMode] = useState<'short' | 'full'>('short');
+  const [historicalModalOpen, setHistoricalModalOpen] = useState(false);
 
   const isStepCompleted = (tab: PlannerTab) => {
     if (tab === 'program') return (data?.songs.length ?? 0) > 0;
@@ -432,6 +433,27 @@ export default function EventPlanner({
       await load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No pudimos cambiar el estado.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const changeHistoricalRecord = async (newVal: boolean) => {
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch(`/api/repertoire/${eventId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'update_historical_record', isHistoricalRecord: newVal }),
+      });
+      const body = await readJsonRecord(response);
+      if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos actualizar la clasificación.');
+      setHistoricalModalOpen(false);
+      setNotice(jsonString(body.message) || 'Clasificación actualizada.');
+      await load();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No pudimos actualizar la clasificación.');
     } finally {
       setBusy(false);
     }
@@ -819,8 +841,24 @@ export default function EventPlanner({
         </div>
         <div className="planner-header-actions">
           <span className={`repertoire-status status-${data.event.status}`}>{statusLabel(data.event.status)}</span>
+          <span
+            className={`repertoire-badge-type ${data.event.isHistoricalRecord ? 'type-historical' : 'type-operational'}`}
+            title={data.event.isHistoricalRecord ? 'Registro histórico: reconstruye un culto anterior y habilita integrantes históricos' : 'Culto operativo: solo integrantes activos'}
+          >
+            {data.event.isHistoricalRecord ? 'Registro histórico' : 'Culto operativo'}
+          </span>
           {canEdit && (
             <>
+              <button
+                type="button"
+                className="secondary"
+                style={{ fontSize: '12px', padding: '0 10px' }}
+                disabled={busy}
+                onClick={() => setHistoricalModalOpen(true)}
+                title="Modificar si el culto es operativo o registro histórico"
+              >
+                {data.event.isHistoricalRecord ? 'Cambiar a operativo' : 'Marcar como histórico'}
+              </button>
               <button className="primary" disabled={busy} onClick={() => void saveAllAndExit()}>
                 <Save size={14} /> Guardar nuevos cambios
               </button>
@@ -1237,7 +1275,7 @@ export default function EventPlanner({
             </div>
             <span className="hm-badge">
               {activeMembersList.length}{' '}
-              {activeMembersList.length === 1 ? 'integrante activo disponible' : 'integrantes activos disponibles'}
+              {activeMembersList.length === 1 ? 'integrante disponible' : 'integrantes disponibles'}
             </span>
           </div>
 
@@ -1834,6 +1872,19 @@ export default function EventPlanner({
           />
         </label>
       </ConfirmationDialog>
+      <ConfirmationDialog
+        open={historicalModalOpen}
+        title={data.event.isHistoricalRecord ? 'Cambiar a culto operativo' : 'Marcar como registro histórico'}
+        description={
+          data.event.isHistoricalRecord
+            ? 'Si cambias este culto a operativo, dejará de considerarse parte del archivo histórico. Los integrantes históricos que no hayan sido asignados dejarán de aparecer como opciones en los desplegables de designación. Las asignaciones que ya estén guardadas se conservarán intactas.'
+            : 'Si marcas este culto como registro histórico, se considerará parte del archivo retrospectivo y permitirá seleccionar integrantes que pertenecían anteriormente al ministerio para completar las designaciones.'
+        }
+        confirmLabel={data.event.isHistoricalRecord ? 'Sí, cambiar a operativo' : 'Sí, marcar como histórico'}
+        busy={busy}
+        onCancel={() => setHistoricalModalOpen(false)}
+        onConfirm={() => void changeHistoricalRecord(!data.event.isHistoricalRecord)}
+      />
     </main>
   );
 }
