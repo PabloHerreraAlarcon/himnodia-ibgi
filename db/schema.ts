@@ -133,6 +133,29 @@ export const eventSongSettings=sqliteTable('event_song_settings',{
   check('chk_event_song_settings_override',sql`${table.overrideInstruments} IN (0,1)`),
 ]);
 
+export const eventAttendance=sqliteTable('event_attendance',{
+  eventId:integer('event_id').notNull().references(()=>ministryEvents.id,{onDelete:'cascade'}),
+  userId:text('user_id').notNull().references(()=>users.id,{onDelete:'restrict'}),
+  status:text('status',{enum:['pending','present','late','absent','excused']}).notNull().default('pending'),
+  recordedBy:text('recorded_by').notNull().references(()=>users.id,{onDelete:'restrict'}),
+  updatedAt:integer('updated_at',{mode:'timestamp'}).notNull(),
+},table=>[
+  primaryKey({columns:[table.eventId,table.userId]}),
+  index('idx_event_attendance_event_status').on(table.eventId,table.status),
+  index('idx_event_attendance_user_event').on(table.userId,table.eventId),
+  check('chk_event_attendance_status',sql`${table.status} IN ('pending','present','late','absent','excused')`),
+]);
+
+export const eventSongOutcomes=sqliteTable('event_song_outcomes',{
+  eventSongId:integer('event_song_id').primaryKey().references(()=>eventSongs.id,{onDelete:'cascade'}),
+  status:text('status',{enum:['pending','performed','skipped']}).notNull().default('pending'),
+  recordedBy:text('recorded_by').notNull().references(()=>users.id,{onDelete:'restrict'}),
+  updatedAt:integer('updated_at',{mode:'timestamp'}).notNull(),
+},table=>[
+  index('idx_event_song_outcomes_status').on(table.status),
+  check('chk_event_song_outcomes_status',sql`${table.status} IN ('pending','performed','skipped')`),
+]);
+
 export const rehearsalTargets=sqliteTable('rehearsal_targets',{
   rehearsalId:integer('rehearsal_id').notNull().references(()=>ministryEvents.id,{onDelete:'cascade'}),
   targetEventId:integer('target_event_id').notNull().references(()=>ministryEvents.id,{onDelete:'cascade'}),

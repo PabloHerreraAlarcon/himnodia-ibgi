@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 
 let ready: Promise<void> | null = null;
-const CURRENT_MIGRATION = '0014_cloudy_carmella_unuscione.sql';
+const CURRENT_MIGRATION = '0016_funny_spacker_dave.sql';
 
 export function ensureCatalogSchema() {
   ready ??= initialize().catch(error => {
@@ -107,6 +107,11 @@ async function initialize() {
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_event_song_assignments_song ON event_song_assignments (event_song_id)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_event_song_assignments_user ON event_song_assignments (user_id)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS event_song_settings (event_song_id INTEGER PRIMARY KEY NOT NULL REFERENCES event_songs(id) ON DELETE CASCADE, voice_count INTEGER DEFAULT 1 NOT NULL CHECK (voice_count BETWEEN 1 AND 4), override_instruments INTEGER DEFAULT 0 NOT NULL CHECK (override_instruments IN (0, 1)))`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS event_attendance (event_id INTEGER NOT NULL REFERENCES ministry_events(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT, status TEXT DEFAULT 'pending' NOT NULL CHECK (status IN ('pending','present','late','absent','excused')), recorded_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT, updated_at INTEGER NOT NULL, PRIMARY KEY (event_id, user_id))`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS idx_event_attendance_event_status ON event_attendance (event_id, status)`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS idx_event_attendance_user_event ON event_attendance (user_id, event_id)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS event_song_outcomes (event_song_id INTEGER PRIMARY KEY NOT NULL REFERENCES event_songs(id) ON DELETE CASCADE, status TEXT DEFAULT 'pending' NOT NULL CHECK (status IN ('pending','performed','skipped')), recorded_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT, updated_at INTEGER NOT NULL)`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS idx_event_song_outcomes_status ON event_song_outcomes (status)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS rehearsal_targets (rehearsal_id INTEGER NOT NULL REFERENCES ministry_events(id) ON DELETE CASCADE, target_event_id INTEGER NOT NULL REFERENCES ministry_events(id) ON DELETE CASCADE, PRIMARY KEY (rehearsal_id, target_event_id))`),
     db.prepare(`CREATE TABLE IF NOT EXISTS rehearsal_studies (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, rehearsal_id INTEGER NOT NULL REFERENCES ministry_events(id) ON DELETE CASCADE, title TEXT NOT NULL, summary TEXT, transcript TEXT, form_url TEXT, created_at INTEGER NOT NULL, updated_at INTEGER)`),
     db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_rehearsal_studies_rehearsal ON rehearsal_studies (rehearsal_id)`),

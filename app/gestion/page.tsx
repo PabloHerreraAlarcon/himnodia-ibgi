@@ -1,4 +1,4 @@
-import { Archive, ChevronRight, CircleAlert, FilePenLine, MessageSquareText, Trash2 } from 'lucide-react';
+import { Archive, BarChart3, ChevronRight, CircleAlert, FilePenLine, MessageSquareText, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getAccessContext } from '../permissions';
@@ -34,6 +34,11 @@ export default async function ManagementPage() {
             <span className={styles.copy}><span className={styles.title}><b>{destination.title}</b><strong>{counts[destination.count]}</strong></span><small>{destination.description}</small></span>
             <ChevronRight className={styles.chevron} size={18}/>
           </Link>; })}
+          <Link href="/estadisticas" className={styles.card}>
+            <span className={styles.icon}><BarChart3 size={20} strokeWidth={1.7}/></span>
+            <span className={styles.copy}><span className={styles.title}><b>Indicadores</b></span><small>Consulta asistencia, participación y uso real de las alabanzas.</small></span>
+            <ChevronRight className={styles.chevron} size={18}/>
+          </Link>
         </nav>
       </div>
     </section>

@@ -63,6 +63,7 @@ Este documento describe la arquitectura técnica real de la aplicación, comprob
 ## Planificación y exportación
 
 - El editor de actividades permanece en `app/repertorio/[id]/event-planner.tsx`.
+- La confirmación posterior al culto está separada del editor en `app/repertorio/[id]/confirmar`. Reutiliza los componentes de asistencia y cierre, pero mantiene su propia ruta, autorización de coordinación y administración, y acceso directo desde el calendario.
 - Las actividades usan una ruta canónica legible con fecha e identificador (`/repertorio/AAAA-MM-DD-ID`). Los enlaces numéricos anteriores continúan funcionando y redirigen a la ruta canónica; el identificador final evita colisiones cuando hay más de una actividad el mismo día.
 - En Designaciones, la edición de voces y la excepción de músicos por alabanza se presentan en paneles independientes, aunque conservan una única fuente de estado y persistencia.
 - La renderización descargable de repertorios está aislada en `lib/repertoire-canvas.ts`; la vista React y el lienzo descargable comparten datos, pero no mezclan sus responsabilidades.
@@ -70,6 +71,13 @@ Este documento describe la arquitectura técnica real de la aplicación, comprob
 - El reemplazo de designaciones se ejecuta en un lote atómico de D1, por lo que una operación fallida no deja una asignación parcialmente guardada.
 - Los presets del programa son globales, con un máximo de cinco para Himnodia. Guardan exclusivamente el orden, tipo y nombre de las secciones; no copian alabanzas ni asignaciones.
 - La API centraliza la lectura, creación, aplicación y eliminación de presets. Aplicarlos exige permisos de edición y un programa vacío para no sobrescribir trabajo existente.
+
+### Indicadores y trazabilidad
+
+- `/estadisticas` se consulta exclusivamente en servidor después de validar el rol de coordinación o administración.
+- El resumen y la participación utilizan únicamente actividades finalizadas y resultados confirmados; una actividad publicada no incrementa interpretaciones ni asistencia.
+- La vista de alabanzas cruza el catálogo activo con `event_songs`, `ministry_events` y `event_song_outcomes`. Conserva tres conceptos separados: aparición programada, interpretación confirmada y omisión confirmada.
+- Las alabanzas sin resultados también permanecen visibles. La interfaz las presenta como “sin registro confirmado en Himnodia” para no convertir la ausencia de datos digitales en una afirmación histórica sobre la iglesia.
 
 ---
 

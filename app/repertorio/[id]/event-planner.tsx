@@ -852,7 +852,8 @@ export default function EventPlanner({
             onClick={() => setActiveTab('program')}
           >
             <span className="planner-step-badge">1</span>
-            <span className="planner-step-title">Programa</span>
+            <span className="planner-step-title planner-step-title-full">Programa</span>
+            <span className="planner-step-title planner-step-title-short">Programa</span>
           </button>
           <span className="planner-step-line" aria-hidden="true" />
           <button
@@ -861,7 +862,8 @@ export default function EventPlanner({
             onClick={() => setActiveTab('designations')}
           >
             <span className="planner-step-badge">2</span>
-            <span className="planner-step-title">Designaciones</span>
+            <span className="planner-step-title planner-step-title-full">Designaciones</span>
+            <span className="planner-step-title planner-step-title-short">Designar</span>
           </button>
           <span className="planner-step-line" aria-hidden="true" />
           <button
@@ -870,7 +872,8 @@ export default function EventPlanner({
             onClick={() => setActiveTab('seating')}
           >
             <span className="planner-step-badge">3</span>
-            <span className="planner-step-title">Distribución</span>
+            <span className="planner-step-title planner-step-title-full">Distribución</span>
+            <span className="planner-step-title planner-step-title-short">Distribuir</span>
           </button>
           <span className="planner-step-line" aria-hidden="true" />
           <button
@@ -879,7 +882,8 @@ export default function EventPlanner({
             onClick={() => setActiveTab('share')}
           >
             <span className="planner-step-badge">4</span>
-            <span className="planner-step-title">Vista para compartir</span>
+            <span className="planner-step-title planner-step-title-full">Vista para compartir</span>
+            <span className="planner-step-title planner-step-title-short">Compartir</span>
           </button>
         </div>
       </nav>

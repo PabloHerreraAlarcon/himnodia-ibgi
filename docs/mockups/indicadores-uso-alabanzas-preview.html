@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mockup · Uso de alabanzas · Himnodia IBGI</title>
+  <style>
+    :root {
+      --ink:#10150e; --olive:#3d4a34; --olive-2:#64715a; --soft:#edf0e8;
+      --paper:#f6f5ef; --card:#fff; --line:#dedfd7; --muted:#777d73;
+      --gold:#c79b3b; --warn:#8a563f; --warn-soft:#f7eee9;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--paper);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+    button,input,select{font:inherit}
+    h1,h2,h3,p{margin:0} h1,h2,h3,.song-title,.value{font-family:Georgia,"Times New Roman",serif;font-weight:500}
+    .shell{min-height:100vh;display:grid;grid-template-columns:232px minmax(0,1fr)}
+    .sidebar{position:sticky;top:0;height:100vh;padding:22px 14px 18px;background:#f2f1ea;border-right:1px solid var(--line);display:flex;flex-direction:column}
+    .brand{display:flex;align-items:center;gap:8px;padding:0 8px 24px;font-family:Georgia,serif;font-size:29px;font-weight:700;letter-spacing:-1px}
+    .mark{width:42px;height:42px;border:2px solid var(--ink);border-radius:50%;display:grid;place-items:center;font-size:18px}
+    .nav-label{margin:16px 12px 8px;color:#92968e;font-size:9px;font-weight:800;letter-spacing:.16em}
+    .nav-item{display:flex;align-items:center;gap:11px;min-height:43px;padding:0 12px;border-radius:9px;color:#646a61;font-size:12px;font-weight:650}
+    .nav-item.active{background:#e2e6db;color:var(--ink)}
+    .nav-icon{width:18px;text-align:center;font-size:15px}
+    .account{margin-top:auto;border:1px solid var(--line);border-radius:12px;background:#fafaf7;overflow:hidden}
+    .account-main{display:flex;align-items:center;gap:10px;padding:13px}.avatar{width:34px;height:34px;border-radius:50%;background:#dce2d6;display:grid;place-items:center;font-weight:800;font-size:10px}.account b,.account small{display:block}.account b{font-size:10px}.account small{margin-top:3px;color:var(--muted);font-size:8px}.logout{padding:11px 13px;border-top:1px solid var(--line);font-size:9px;text-align:center}
+    main{min-width:0;padding-bottom:64px}
+    .top{min-height:143px;padding:28px clamp(24px,5vw,70px) 22px;background:#ffffffc7;border-bottom:1px solid var(--line);display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
+    .eyebrow{margin-bottom:8px;color:#7e8579;font-size:9px;font-weight:800;letter-spacing:.16em}.top h1{font-size:35px;letter-spacing:-.8px}.top .subtitle{margin-top:8px;color:var(--muted);font-size:11px}
+    .demo{align-self:flex-start;border:1px solid #d7d9d0;border-radius:999px;padding:7px 11px;background:#fff;color:var(--olive);font-size:9px;font-weight:750}
+    .tabs-wrap{background:#fff;border-bottom:1px solid var(--line);padding:0 clamp(24px,5vw,70px)}
+    .tabs{display:flex;gap:26px;overflow:auto}.tab{position:relative;padding:15px 2px 13px;white-space:nowrap;color:#747a71;font-size:11px;font-weight:650}.tab.active{color:var(--ink)}.tab.active:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--olive)}
+    .content{width:min(1240px,calc(100% - 48px));margin:0 auto;padding:24px 0}
+    .section-head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:14px}.section-head h2{font-size:25px}.section-head p{margin-top:6px;color:var(--muted);font-size:10px}.period{height:38px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--olive);font-size:10px;font-weight:700}
+    .summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:12px}.metric{min-height:116px;padding:17px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 3px 10px #26301f08}.metric .label{display:flex;justify-content:space-between;color:#81877d;font-size:8px;font-weight:800;letter-spacing:.08em}.metric .value{display:block;margin-top:18px;font-size:29px}.metric p{margin-top:5px;color:var(--muted);font-size:9px;line-height:1.4}.metric.attention{background:#fcfaf7}.metric.attention .value{color:var(--warn)}
+    .insight{display:flex;align-items:flex-start;gap:12px;margin-bottom:12px;padding:13px 15px;border:1px solid #daddd3;border-radius:10px;background:#eef1e9;color:#46513e}.insight span{width:26px;height:26px;flex:0 0 auto;display:grid;place-items:center;border-radius:50%;background:#fff;font-size:12px}.insight b{display:block;font-family:Georgia,serif;font-size:13px;font-weight:550}.insight p{margin-top:3px;font-size:9px;line-height:1.5}
+    .filters{display:grid;grid-template-columns:minmax(240px,1fr) auto auto;gap:8px;margin-bottom:10px}.search{height:42px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:10px;outline:none}.search:focus{border-color:#9aa58f;box-shadow:0 0 0 3px #e7ebe2}.filter{height:42px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:#fff;color:#555d51;font-size:10px}
+    .layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,.65fr);gap:12px}.card{border:1px solid var(--line);border-radius:13px;background:#fff;box-shadow:0 3px 12px #26301f08;overflow:hidden}.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid #ecece7}.card-head h3{font-size:17px}.card-head span{color:var(--muted);font-size:9px}
+    .table-head,.song-row{display:grid;grid-template-columns:minmax(210px,1.7fr) 85px 118px 96px 22px;align-items:center;gap:10px;padding:0 18px}.table-head{min-height:36px;background:#fafaf7;color:#969b92;font-size:7px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.song-row{min-height:68px;border-top:1px solid #efeee9;cursor:pointer;transition:.15s}.song-row:hover,.song-row.selected{background:#f1f3ed}.song-title{font-size:14px}.song-meta{display:block;margin-top:4px;color:#8a8f87;font-family:Inter,sans-serif;font-size:8px}.count{font-family:Georgia,serif;font-size:16px}.date{font-size:9px;line-height:1.4}.date small{display:block;color:var(--muted)}.status{width:max-content;padding:5px 8px;border-radius:999px;background:var(--soft);color:var(--olive);font-size:8px;font-weight:750}.status.warn{background:var(--warn-soft);color:var(--warn)}.status.neutral{background:#f1f1ed;color:#73786f}.arrow{color:#9da299}.more{display:block;width:100%;padding:13px;border:0;border-top:1px solid var(--line);background:#fff;color:var(--olive);font-size:9px;font-weight:800}
+    .detail{position:sticky;top:16px;align-self:start}.detail-cover{padding:20px;background:#f5f6f1;border-bottom:1px solid var(--line)}.detail-cover .rank{color:#8c9288;font-size:8px;font-weight:800;letter-spacing:.11em}.detail-cover h3{margin-top:8px;font-size:24px}.detail-cover p{margin-top:5px;color:var(--muted);font-size:9px}.detail-stats{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}.detail-stats div{padding:14px}.detail-stats div+div{border-left:1px solid var(--line)}.detail-stats small,.detail-stats strong{display:block}.detail-stats small{color:#8e938b;font-size:7px;font-weight:800;letter-spacing:.06em}.detail-stats strong{margin-top:7px;font-family:Georgia,serif;font-size:16px;font-weight:500}.timeline-title{padding:16px 18px 9px;font-size:9px;font-weight:800;letter-spacing:.08em;color:#7e847a}.timeline{padding:0 18px 16px}.event{position:relative;display:grid;grid-template-columns:10px 1fr auto;gap:10px;padding:9px 0}.event+.event{border-top:1px solid #efeee9}.dot{width:8px;height:8px;margin-top:4px;border-radius:50%;background:var(--olive-2)}.event b,.event small{display:block}.event b{font-family:Georgia,serif;font-size:12px;font-weight:550}.event small{margin-top:3px;color:var(--muted);font-size:8px}.event time{color:#6d7469;font-size:8px}.planned .dot{background:#fff;border:2px solid var(--gold)}.planned b{color:#6d6f69}.legend{margin:0 18px 17px;padding-top:12px;border-top:1px solid var(--line);color:#858a81;font-size:8px;line-height:1.55}.legend b{color:#5c6358}
+    .mobile-nav{display:none}
+    @media(max-width:980px){.shell{grid-template-columns:70px minmax(0,1fr)}.sidebar{padding:18px 8px}.brand{justify-content:center;padding:0 0 22px;font-size:0}.mark{width:42px}.nav-label,.nav-item span:not(.nav-icon),.account{display:none}.nav-item{justify-content:center;padding:0}.summary{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.detail{position:static}.table-head,.song-row{grid-template-columns:minmax(180px,1.5fr) 70px 110px 90px 18px}}
+    @media(max-width:680px){body{padding-bottom:66px}.shell{display:block}.sidebar{display:none}.top{min-height:auto;padding:24px 20px 20px;align-items:flex-start}.top h1{font-size:29px}.top .subtitle{line-height:1.5}.tabs-wrap{padding:0 20px}.tabs{gap:22px}.content{width:auto;padding:18px 12px}.section-head{align-items:stretch;flex-direction:column}.period{width:100%}.summary{gap:7px}.metric{min-height:106px;padding:14px}.metric .value{margin-top:13px;font-size:25px}.filters{grid-template-columns:1fr 1fr}.search{grid-column:1/-1}.layout{gap:9px}.table-head{display:none}.song-row{grid-template-columns:minmax(0,1fr) auto 16px;min-height:76px;padding:12px 15px;gap:10px}.song-row .date{display:none}.song-row .count{font-size:15px}.song-row .count:after{content:" veces";font-family:Inter,sans-serif;color:var(--muted);font-size:8px}.song-row .status{grid-column:1/2;margin-top:-12px}.song-row .arrow{grid-column:3;grid-row:1/3}.detail{display:none}.mobile-nav{position:fixed;z-index:10;left:0;right:0;bottom:0;height:64px;display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border-top:1px solid var(--line)}.mobile-nav div{display:grid;place-items:center;align-content:center;gap:4px;color:#777d74;font-size:7px}.mobile-nav div:before{font-size:15px}.mobile-nav .active{color:var(--olive);font-weight:800}.mobile-nav .active:after{content:"";position:absolute;top:0;width:44px;height:2px;background:var(--olive)}}
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="mark">✥</span>IBGI</div>
+      <div class="nav-item"><span class="nav-icon">▥</span><span>Biblioteca</span></div>
+      <div class="nav-item"><span class="nav-icon">□</span><span>Repertorio anual</span></div>
+      <div class="nav-item active"><span class="nav-icon">⌁</span><span>Indicadores</span></div>
+      <div class="nav-label">ADMINISTRACIÓN</div>
+      <div class="nav-item"><span class="nav-icon">▦</span><span>Panel general</span></div>
+      <div class="nav-item"><span class="nav-icon">♙</span><span>Usuarios y roles</span></div>
+      <div class="account"><div class="account-main"><div class="avatar">PH</div><div><b>Pablo Herrera</b><small>Administrador</small></div></div><div class="logout">Cerrar sesión</div></div>
+    </aside>
+
+    <main>
+      <header class="top">
+        <div><p class="eyebrow">MINISTERIO DE ALABANZA</p><h1>Indicadores</h1><p class="subtitle">Seguimiento del equipo y del uso del repertorio a partir de actividades confirmadas.</p></div>
+        <span class="demo">MOCKUP · DATOS ILUSTRATIVOS</span>
+      </header>
+      <nav class="tabs-wrap" aria-label="Secciones de indicadores"><div class="tabs"><div class="tab">Resumen</div><div class="tab active">Alabanzas</div><div class="tab">Equipo</div><div class="tab">Actividades</div></div></nav>
+
+      <div class="content">
+        <div class="section-head"><div><p class="eyebrow">TRAZABILIDAD MUSICAL</p><h2>Uso de alabanzas</h2><p>Distingue lo programado de lo que el equipo confirmó que realmente se interpretó.</p></div><select class="period"><option>Últimos 12 meses</option><option>Últimos 6 meses</option><option>Año actual</option><option>Todo el historial</option></select></div>
+
+        <section class="summary" aria-label="Resumen de uso">
+          <article class="metric"><div class="label"><span>INTERPRETACIONES</span><span>♪</span></div><strong class="value">42</strong><p>Registros confirmados en 8 actividades.</p></article>
+          <article class="metric"><div class="label"><span>ALABANZAS DIFERENTES</span><span>◌</span></div><strong class="value">26</strong><p>14% del catálogo activo.</p></article>
+          <article class="metric"><div class="label"><span>ROTACIÓN MEDIA</span><span>↻</span></div><strong class="value">73 días</strong><p>Entre interpretaciones confirmadas.</p></article>
+          <article class="metric attention"><div class="label"><span>SIN REGISTRO CONFIRMADO</span><span>!</span></div><strong class="value">155</strong><p>No significa que nunca se hayan cantado antes de usar Himnodia.</p></article>
+        </section>
+
+        <div class="insight"><span>◎</span><div><b>Lectura cuidadosa del historial</b><p>Himnodia contará una interpretación solo cuando coordinación cierre la actividad. Las alabanzas agregadas al programa, pero no confirmadas, quedarán como “programadas”.</p></div></div>
+
+        <div class="filters">
+          <input class="search" aria-label="Buscar alabanza" placeholder="⌕  Buscar alabanza por título o autor…" />
+          <select class="filter" aria-label="Estado de rotación"><option>Todas las rotaciones</option><option>Frecuentes</option><option>Uso regular</option><option>Sin uso en el período</option><option>Sin registro confirmado</option></select>
+          <select class="filter" aria-label="Ordenar"><option>Más interpretadas</option><option>Última interpretación</option><option>Mayor tiempo sin uso</option><option>Orden alfabético</option></select>
+        </div>
+
+        <div class="layout">
+          <section class="card">
+            <div class="card-head"><h3>Catálogo y rotación</h3><span>181 alabanzas</span></div>
+            <div class="table-head"><span>Alabanza</span><span>Interpretada</span><span>Última vez</span><span>Rotación</span><span></span></div>
+            <article class="song-row selected"><div><span class="song-title">A cualquiera parte</span><small class="song-meta">Jessie Brown Pounds · Helen C. A. Dixon</small></div><strong class="count">6×</strong><div class="date">30 ago 2026<small>hace 2 días</small></div><span class="status">Frecuente</span><span class="arrow">›</span></article>
+            <article class="song-row"><div><span class="song-title">A nuestro Padre Dios</span><small class="song-meta">Fuente en Estrella de Belén</small></div><strong class="count">4×</strong><div class="date">16 ago 2026<small>hace 16 días</small></div><span class="status">Regular</span><span class="arrow">›</span></article>
+            <article class="song-row"><div><span class="song-title">A Ti sea la gloria</span><small class="song-meta">Gerson Arvelo · Isaac Polanco</small></div><strong class="count">3×</strong><div class="date">19 jul 2026<small>hace 44 días</small></div><span class="status">Regular</span><span class="arrow">›</span></article>
+            <article class="song-row"><div><span class="song-title">Al Dios de Abraham, loor</span><small class="song-meta">Thomas Olivers · Comité de Celebremos</small></div><strong class="count">1×</strong><div class="date">11 ene 2026<small>hace 7 meses</small></div><span class="status warn">Sin uso reciente</span><span class="arrow">›</span></article>
+            <article class="song-row"><div><span class="song-title">A quién iré</span><small class="song-meta">Autoría no informada</small></div><strong class="count">0×</strong><div class="date">—<small>Sin confirmación</small></div><span class="status neutral">Sin registro</span><span class="arrow">›</span></article>
+            <button class="more">Ver las 181 alabanzas</button>
+          </section>
+
+          <aside class="card detail">
+            <div class="detail-cover"><p class="rank">ALABANZA SELECCIONADA</p><h3>A cualquiera parte</h3><p>Jessie Brown Pounds · Helen C. A. Dixon</p></div>
+            <div class="detail-stats"><div><small>INTERPRETADA</small><strong>6 veces</strong></div><div><small>PROGRAMADA</small><strong>7 veces</strong></div><div><small>ÚLTIMA VEZ</small><strong>30 ago</strong></div></div>
+            <p class="timeline-title">HISTORIAL EN HIMNODIA</p>
+            <div class="timeline">
+              <div class="event"><span class="dot"></span><div><b>Culto general</b><small>Interpretación confirmada</small></div><time>30 ago 2026</time></div>
+              <div class="event"><span class="dot"></span><div><b>Culto general</b><small>Interpretación confirmada</small></div><time>9 ago 2026</time></div>
+              <div class="event planned"><span class="dot"></span><div><b>Conferencia aniversario</b><small>Programada · no interpretada</small></div><time>26 jul 2026</time></div>
+              <div class="event"><span class="dot"></span><div><b>Culto general</b><small>Interpretación confirmada</small></div><time>28 jun 2026</time></div>
+            </div>
+            <p class="legend"><b>Importante:</b> “Sin registro” significa que aún no existe una interpretación confirmada dentro de Himnodia; no afirma que la iglesia nunca haya cantado esa alabanza.</p>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+  <nav class="mobile-nav"><div>⌂<span>Biblioteca</span></div><div>□<span>Repertorio</span></div><div class="active">⌁<span>Gestión</span></div><div>▦<span>Admin</span></div><div>♙<span>Perfil</span></div></nav>
+</body>
+</html>

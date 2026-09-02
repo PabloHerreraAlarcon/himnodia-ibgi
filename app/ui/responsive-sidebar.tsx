@@ -104,6 +104,7 @@ export function ResponsiveSidebar({
         leadershipFilter={leadershipFilter}
         onLeadershipFilter={onLeadershipFilter}
         editorialSection={editorialSection}
+        statisticsActive={returnTo.startsWith('/estadisticas')}
       />
       <SidebarProfile signedIn={signedIn} displayName={displayName} role={role} returnTo={returnTo} photoUrl={photoUrl}/>
     </aside>

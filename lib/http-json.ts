@@ -1,8 +1,14 @@
 export type JsonRecord = Record<string, unknown>;
 
 export async function readJsonRecord(response: Response): Promise<JsonRecord> {
-  const value: unknown = await response.json();
-  return isJsonRecord(value) ? value : {};
+  const raw = await response.text();
+  if (!raw.trim()) return {};
+  try {
+    const value: unknown = JSON.parse(raw);
+    return isJsonRecord(value) ? value : {};
+  } catch {
+    return {};
+  }
 }
 
 export function jsonString(value: unknown): string | undefined {

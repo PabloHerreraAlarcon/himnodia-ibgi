@@ -10,7 +10,7 @@
     "build": "vinext build",
     "start": "vinext start",
     "lint": "eslint app lib db",
-    "test": "node --experimental-strip-types --test scripts/audit-log.test.mjs scripts/catalog-loading.test.mjs scripts/catalog-split.test.mjs scripts/designations.test.mjs scripts/local-d1-path.test.mjs scripts/navigation-modules.test.mjs scripts/repertoire-paths.test.mjs scripts/repertoire-presets.test.mjs scripts/research-batches.test.mjs scripts/search-normalization.test.mjs scripts/security-baseline.test.mjs scripts/user-profile.test.mjs",
+    "test": "node --experimental-strip-types --test scripts/attendance.test.mjs scripts/audit-log.test.mjs scripts/catalog-loading.test.mjs scripts/catalog-split.test.mjs scripts/designations.test.mjs scripts/event-completion.test.mjs scripts/http-json.test.mjs scripts/local-d1-path.test.mjs scripts/ministry-statistics.test.mjs scripts/navigation-modules.test.mjs scripts/repertoire-paths.test.mjs scripts/repertoire-presets.test.mjs scripts/research-batches.test.mjs scripts/search-normalization.test.mjs scripts/security-baseline.test.mjs scripts/user-profile.test.mjs",
     "typecheck": "tsc --noEmit --incremental false",
     "check": "npm run lint && npm run test && npm run typecheck && npm run build",
     "db:generate": "drizzle-kit generate"

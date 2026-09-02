@@ -2,8 +2,8 @@
   // Himnodia IBGI — Configuración de Cloudflare Workers (deploy directo)
   // Este archivo es leído por @cloudflare/vite-plugin durante dev y build.
   // No contiene secretos. Los valores NEXT_PUBLIC_* se inyectan en build-time
-  // desde .env.production (no versionado). NEXT_PUBLIC_SITE_URL se definirá
-  // una vez que se obtenga la URL real *.workers.dev del primer deploy.
+  // desde .env.production (no versionado). NEXT_PUBLIC_SITE_URL utiliza el
+  // dominio oficial https://ibgi.himnodia.cl.
 
   "name": "himnodia-ibgi",
   "account_id": "6a00747d75da888b2bd88cce4e1746b7",

@@ -50,8 +50,10 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 - `/archivo`: Área privada y reversible para conservar himnos fuera del repertorio activo, con estado visible, motivo opcional, restauración y opción de deshacer.
 - `/gestion`: Centro editorial responsivo para coordinación y administración, con accesos y conteos de himnos con notas, que requieren atención, borradores, archivo y papelera.
 - `/repertorio`: Calendario anual privado para músicos, coordinadores y administradores. Permite crear cultos, conferencias y ensayos; ordenar secciones e himnos; publicar, duplicar y eliminar actividades; consultar el historial de uso de himnos; y abrir un visor imprimible o descargable en formatos tradicional e Himnodia.
-- `/repertorio/[fecha-id]`: Constructor protegido del programa de una actividad, con una URL canónica legible como `/repertorio/2026-08-30-1`, ordenamiento por arrastre, edición de secciones e himnos y hasta cinco presets de secciones compartidos por todo el equipo. Para músicos funciona como visor de actividades publicadas. Los enlaces numéricos anteriores redirigen sin romper marcadores existentes.
+- `/repertorio/[fecha-id]`: Constructor protegido del programa de una actividad, con una URL canónica legible como `/repertorio/2026-08-30-1`, cuatro pasos de preparación (programa, designaciones, distribución y vista para compartir), ordenamiento por arrastre, edición de secciones e himnos y hasta cinco presets de secciones compartidos por todo el equipo. Para músicos funciona como visor de actividades publicadas. Los enlaces numéricos anteriores redirigen sin romper marcadores existentes.
+- `/repertorio/[fecha-id]/confirmar`: Módulo independiente para que coordinación y administración registren la asistencia del equipo musical, confirmen las alabanzas efectivamente interpretadas y finalicen o reabran una actividad sin mezclar este trabajo posterior con el constructor del culto.
 - `/repertorio/[fecha-id]/ver`: Visor de lectura de un repertorio publicado, preparado para impresión, PDF y descarga como imagen.
+- `/estadisticas`: Área privada para coordinación y administración con cuatro vistas: resumen, uso de alabanzas, participación del equipo y actividades finalizadas. La trazabilidad musical permite buscar y filtrar todo el catálogo activo, diferencia programas publicados de interpretaciones u omisiones confirmadas y enlaza cada registro con su actividad de origen. “Sin registro confirmado” se limita deliberadamente al historial contenido en Himnodia.
 - El constructor incorpora designación musical por alabanza, voces (con `Voz 1 · Dirige`) y distribución visual de instrumentistas en puestos escalables por familia instrumental.
 - `/admin`: Panel administrativo con secciones:
   - `Resumen`: Métricas generales del sistema.
@@ -87,6 +89,8 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 - `POST /api/repertoire/[id]/duplicate`: Duplicación protegida de una actividad y su programa en una nueva fecha.
 - `POST`, `PATCH` y `DELETE /api/repertoire/[id]/sections`: Creación, edición y retiro de secciones visuales del programa.
 - `GET` y `POST /api/repertoire/presets`: Consulta compartida y creación protegida de presets globales de secciones.
+- `GET` y `PUT /api/repertoire/[id]/attendance`: Consulta y reemplazo atómico de la asistencia del equipo musical de una actividad.
+- `GET`, `PUT` y `PATCH /api/repertoire/[id]/completion`: Consulta y guardado de resultados de las alabanzas, finalización de la actividad y reapertura protegida para correcciones.
 - `DELETE /api/repertoire/presets/[presetId]`: Retiro protegido de un preset global.
 - `POST /api/repertoire/[id]/presets/[presetId]`: Aplicación atómica de un preset únicamente cuando el programa está vacío.
 - `POST` y `DELETE /api/repertoire/[id]/songs`: Incorporación o retiro de himnos publicados en una actividad.
@@ -122,7 +126,7 @@ Las variables con prefijo `NEXT_PUBLIC_*` son expuestas al cliente (navegador) y
 
 ## Estado de despliegue
 
-- **Entorno productivo único**: Cloudflare Workers en `https://himnodia-ibgi.phdigital.workers.dev/`, con D1 y R2 enlazados. La integración histórica de Sites fue retirada del repositorio.
+- **Entorno productivo único**: Cloudflare Workers publicado oficialmente en `https://ibgi.himnodia.cl/` y disponible también en la URL técnica `https://himnodia-ibgi.phdigital.workers.dev/`, con D1 y R2 enlazados. La integración histórica de Sites fue retirada del repositorio.
 - **Datos verificados al 2026-08-26**: 181 alabanzas, 27 integrantes y 4 actividades; integridad referencial comprobada sin registros huérfanos.
 - **Pipeline de calidad**: lint, pruebas, TypeScript y build agrupados en `npm run check` y ejecutados también por GitHub Actions.
 
