@@ -3,6 +3,7 @@
 import { CalendarDays, CircleAlert, Music2, RotateCcw, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { getRotationTier } from '../../lib/ministry-statistics';
 import styles from './statistics.module.css';
 
 type UsageTimelineItem = {
@@ -30,7 +31,7 @@ export type SongUsageItem = {
 };
 
 type Period = '12m' | '6m' | 'year' | 'all';
-type Rotation = 'all' | 'frequent' | 'regular' | 'stale' | 'unconfirmed';
+type Rotation = 'all' | 'frequent' | 'regular' | 'low' | 'stale' | 'unconfirmed';
 type Ordering = 'performed' | 'recent' | 'stale' | 'alphabetical';
 
 export function SongUsageExplorer({ songs, asOf }: { songs: SongUsageItem[]; asOf: string }) {
@@ -56,13 +57,12 @@ export function SongUsageExplorer({ songs, asOf }: { songs: SongUsageItem[]; asO
     const lastPerformed = song.lastPerformedAt ? new Date(song.lastPerformedAt) : null;
     const daysSince = lastPerformed ? Math.max(0, Math.floor((referenceDate.getTime() - lastPerformed.getTime()) / 86_400_000)) : null;
     const performed = performedDates.length;
+    const tier = getRotationTier(performed);
     const status: Exclude<Rotation, 'all'> = song.performed === 0
       ? 'unconfirmed'
-      : performed >= 4
-        ? 'frequent'
-        : performed > 0
-          ? 'regular'
-          : 'stale';
+      : performed === 0
+        ? 'stale'
+        : tier;
     return {
       ...song,
       filteredTimeline: timeline,
@@ -128,7 +128,7 @@ export function SongUsageExplorer({ songs, asOf }: { songs: SongUsageItem[]; asO
     <section className={styles.usageFilters} aria-label="Filtros de uso de alabanzas">
       <label className={styles.usageSearch}><Search size={14}/><span className="sr-only">Buscar alabanza</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar alabanza por título o autor…"/></label>
       <select aria-label="Tipo de actividad" value={eventKind} onChange={event => setEventKind(event.target.value)}><option value="all">Cultos y conferencias</option><option value="service">Solo cultos</option><option value="conference">Solo conferencias</option></select>
-      <select aria-label="Estado de rotación" value={rotation} onChange={event => setRotation(event.target.value as Rotation)}><option value="all">Todas las rotaciones</option><option value="frequent">Frecuentes</option><option value="regular">Uso regular</option><option value="stale">Sin uso en el período</option><option value="unconfirmed">Sin registro confirmado</option></select>
+      <select aria-label="Estado de rotación" value={rotation} onChange={event => setRotation(event.target.value as Rotation)}><option value="all">Todas las rotaciones</option><option value="frequent">Frecuentes (≥ 6 veces)</option><option value="regular">Uso regular (2–5 veces)</option><option value="low">Uso bajo (1 vez)</option><option value="stale">Sin uso en el período</option><option value="unconfirmed">Sin registro confirmado</option></select>
       <select aria-label="Categoría" value={category} onChange={event => setCategory(event.target.value)}><option value="all">Todas las categorías</option><option value="hymn">Himnos</option><option value="worship">Adoración</option><option value="exaltation">Exaltación</option><option value="praise">Alabanza</option></select>
       <select aria-label="Temática" value={theme} onChange={event => setTheme(event.target.value)}><option value="all">Todas las temáticas</option>{themes.map(item => <option key={item} value={item}>{item}</option>)}</select>
       <select aria-label="Ordenar alabanzas" value={ordering} onChange={event => setOrdering(event.target.value as Ordering)}><option value="performed">Más interpretadas</option><option value="recent">Interpretación más reciente</option><option value="stale">Mayor tiempo sin uso</option><option value="alphabetical">Orden alfabético</option></select>
@@ -207,7 +207,7 @@ function relativeDays(days: number) {
 }
 
 function rotationLabel(status: Exclude<Rotation, 'all'>) {
-  return { frequent: 'Frecuente', regular: 'Uso regular', stale: 'Sin uso en el período', unconfirmed: 'Sin registro' }[status];
+  return { frequent: 'Frecuente', regular: 'Uso regular', low: 'Uso bajo', stale: 'Sin uso en el período', unconfirmed: 'Sin registro' }[status];
 }
 
 function timelineLabel(status: UsageTimelineItem['status']) {

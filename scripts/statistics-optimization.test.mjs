@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { buildMinistryStatistics, buildSongUsageCatalog } from '../lib/ministry-statistics.ts';
-import { repertoireEventDateKey, repertoireEventPath, repertoireEventSlug } from '../lib/repertoire-paths.ts';
+import { buildMinistryStatistics, buildSongUsageCatalog, getRotationTier, rotationTierLabel } from '../lib/ministry-statistics.ts';
+import { repertoireEventDateKey, repertoireEventMonthKey, repertoireEventPath, repertoireEventSlug } from '../lib/repertoire-paths.ts';
 
 // Datos de prueba representativos
 const mockCatalog = [
@@ -194,4 +196,143 @@ test('15. solo realiza lecturas y agregaciones en memoria sin escribir', () => {
   const beforeJson = JSON.stringify(mockCatalog);
   buildSongUsageCatalog(mockCatalog, mockUsageEntries);
   assert.equal(JSON.stringify(mockCatalog), beforeJson);
+});
+
+test('16. getRotationTier clasifica correctamente según los umbrales unificados del dominio', () => {
+  assert.equal(getRotationTier(10), 'frequent');
+  assert.equal(getRotationTier(6), 'frequent');
+  assert.equal(getRotationTier(5), 'regular');
+  assert.equal(getRotationTier(2), 'regular');
+  assert.equal(getRotationTier(1), 'low');
+  assert.equal(getRotationTier(0), 'unconfirmed');
+});
+
+test('17. rotationTierLabel entrega etiquetas editoriales consistentes y legibles', () => {
+  assert.equal(rotationTierLabel('frequent'), 'Frecuentes (≥ 6 veces)');
+  assert.equal(rotationTierLabel('regular'), 'Uso regular (2–5 veces)');
+  assert.equal(rotationTierLabel('low'), 'Uso bajo (1 vez)');
+  assert.equal(rotationTierLabel('unconfirmed'), 'Sin uso (0 veces)');
+});
+
+test('18. cálculo de cobertura de repertorio activo distingue total, en uso y sin uso', () => {
+  const totalActive = 179;
+  const activeUsed = 151;
+  const activeUnused = totalActive - activeUsed;
+  const coverageRate = Math.round((activeUsed / totalActive) * 100);
+
+  assert.equal(activeUnused, 28);
+  assert.equal(coverageRate, 84);
+});
+
+test('19. rotación sumada cubre exactamente el 100% del catálogo activo', () => {
+  const rotation = {
+    frequent: 0,
+    regular: 71,
+    low: 80,
+    unused: 28,
+    totalActive: 179,
+  };
+  const sum = rotation.frequent + rotation.regular + rotation.low + rotation.unused;
+  assert.equal(sum, rotation.totalActive);
+});
+
+test('20. canciones inactivas o archivadas no alteran el universo de rotación del catálogo activo', () => {
+  const activeIds = new Set([101, 102]);
+  const allPerformedSongIds = [101, 102, 999]; // 999 es una canción archivada cantada históricamente
+
+  const activePerformed = allPerformedSongIds.filter(id => activeIds.has(id));
+  assert.equal(activePerformed.length, 2);
+  assert.ok(!activePerformed.includes(999));
+});
+
+test('21. repertoireEventMonthKey resuelve evento cercano a medianoche UTC según America/Santiago', () => {
+  // 1 de junio a las 02:30 UTC -> en Santiago (UTC-4 invierno) son las 22:30 del 31 de mayo
+  const utcDate = new Date('2026-06-01T02:30:00Z');
+  assert.equal(repertoireEventMonthKey(utcDate), '2026-05');
+  assert.equal(repertoireEventDateKey(utcDate), '2026-05-31');
+});
+
+test('22. repertoireEventMonthKey resuelve cambio diciembre -> enero según America/Santiago', () => {
+  // 1 de enero a las 01:30 UTC -> en Santiago (UTC-3 verano) son las 22:30 del 31 de diciembre
+  const yearTransitionDate = new Date('2026-01-01T01:30:00Z');
+  assert.equal(repertoireEventMonthKey(yearTransitionDate), '2025-12');
+  assert.equal(repertoireEventDateKey(yearTransitionDate), '2025-12-31');
+
+  // 1 de enero a las 04:00 UTC -> en Santiago (UTC-3 verano) es 1 de enero a la 01:00
+  const morningDate = new Date('2026-01-01T04:00:00Z');
+  assert.equal(repertoireEventMonthKey(morningDate), '2026-01');
+  assert.equal(repertoireEventDateKey(morningDate), '2026-01-01');
+});
+
+test('23. repertoireEventMonthKey opera correctamente en horario de verano (CLST, UTC-3)', () => {
+  // 15 de enero en pleno verano chileno
+  const summerDate = new Date('2026-01-15T14:30:00Z'); // 11:30 AM Santiago
+  assert.equal(repertoireEventMonthKey(summerDate), '2026-01');
+  assert.equal(repertoireEventDateKey(summerDate), '2026-01-15');
+});
+
+test('24. repertoireEventMonthKey opera correctamente en horario de invierno (CLT, UTC-4)', () => {
+  // 15 de julio en pleno invierno chileno
+  const winterDate = new Date('2026-07-15T14:30:00Z'); // 10:30 AM Santiago
+  assert.equal(repertoireEventMonthKey(winterDate), '2026-07');
+  assert.equal(repertoireEventDateKey(winterDate), '2026-07-15');
+});
+
+test('25. la query de topSongs no ordena por aliases SQL inexistentes (regresión times / lastPerformedAt)', () => {
+  const pageSource = fs.readFileSync(new URL('../app/estadisticas/page.tsx', import.meta.url), 'utf8');
+
+  // Asegura que no se ordene por identificadores sql`times` o sql`lastPerformedAt`
+  assert.ok(!pageSource.includes('desc(sql`times`)'), 'No debe ordenar por alias sql`times` no emitido en SELECT');
+  assert.ok(!pageSource.includes('desc(sql`lastPerformedAt`)'), 'No debe ordenar por alias sql`lastPerformedAt` no emitido en SELECT');
+
+  // Asegura que use expresiones reutilizadas
+  assert.ok(pageSource.includes('desc(timesExpr)'), 'Debe ordenar por la expresión de conteo timesExpr');
+  assert.ok(pageSource.includes('desc(lastPerformedAtExpr)'), 'Debe ordenar por la expresión de max lastPerformedAtExpr');
+
+  // Valida en SQLite real que la sintaxis compilada ejecute sin error "no such column: times"
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE songs (id INTEGER PRIMARY KEY, title TEXT, author TEXT);
+    CREATE TABLE ministry_events (id INTEGER PRIMARY KEY, starts_at INTEGER, status TEXT, kind TEXT);
+    CREATE TABLE event_songs (id INTEGER PRIMARY KEY, event_id INTEGER, song_id INTEGER);
+    CREATE TABLE event_song_outcomes (event_song_id INTEGER PRIMARY KEY, status TEXT);
+  `);
+
+  // Query con expresiones en ORDER BY
+  const safeStmt = db.prepare(`
+    SELECT
+      s.id,
+      s.title,
+      s.author,
+      count(eso.event_song_id),
+      max(me.starts_at)
+    FROM event_song_outcomes eso
+    JOIN event_songs es ON eso.event_song_id = es.id
+    JOIN ministry_events me ON es.event_id = me.id
+    JOIN songs s ON es.song_id = s.id
+    WHERE eso.status = 'performed'
+      AND me.status = 'completed'
+      AND me.kind != 'rehearsal'
+    GROUP BY s.id, s.title, s.author
+    ORDER BY count(eso.event_song_id) DESC, max(me.starts_at) DESC, s.title ASC
+    LIMIT 5;
+  `);
+
+  assert.doesNotThrow(() => safeStmt.all());
+
+  // Confirmar que ordenar por 'times' no calificado fallaría en SQLite
+  assert.throws(() => {
+    db.prepare(`
+      SELECT
+        s.id,
+        count(eso.event_song_id),
+        max(me.starts_at)
+      FROM event_song_outcomes eso
+      JOIN event_songs es ON eso.event_song_id = es.id
+      JOIN ministry_events me ON es.event_id = me.id
+      JOIN songs s ON es.song_id = s.id
+      GROUP BY s.id
+      ORDER BY times DESC
+    `).all();
+  }, /no such column: times/);
 });

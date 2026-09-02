@@ -32,3 +32,11 @@ export function repertoireEventDateKey(value: string | Date) {
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? '';
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
+
+export function repertoireEventMonthKey(value: string | Date) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) throw new Error('Fecha de actividad no válida.');
+  const parts = SANTIAGO_DATE_KEY_FORMATTER.formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}`;
+}

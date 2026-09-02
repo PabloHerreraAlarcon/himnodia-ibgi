@@ -30,6 +30,24 @@ export type SongUsageTimelineItem = {
   status: 'performed' | 'skipped' | 'planned' | 'pending';
 };
 
+export type RotationTier = 'frequent' | 'regular' | 'low' | 'unconfirmed';
+
+export function getRotationTier(performedCount: number): RotationTier {
+  if (performedCount >= 6) return 'frequent';
+  if (performedCount >= 2) return 'regular';
+  if (performedCount === 1) return 'low';
+  return 'unconfirmed';
+}
+
+export function rotationTierLabel(tier: RotationTier): string {
+  switch (tier) {
+    case 'frequent': return 'Frecuentes (≥ 6 veces)';
+    case 'regular': return 'Uso regular (2–5 veces)';
+    case 'low': return 'Uso bajo (1 vez)';
+    case 'unconfirmed': return 'Sin uso (0 veces)';
+  }
+}
+
 export function buildSongUsageCatalog(catalog: SongUsageCatalogSong[], entries: SongUsageEntry[]) {
   const usage = new Map(catalog.map(song => [song.songId, {
     ...song,
