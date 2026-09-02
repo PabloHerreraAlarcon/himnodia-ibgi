@@ -1,5 +1,7 @@
 # Himnodia IBGI — Sistema de diseño
 
+Última revisión técnica: 2026-09-02
+
 ## Visión
 
 Himnodia debe transmitir:
@@ -88,6 +90,13 @@ Evitar:
 - pesos tipográficos innecesarios
 - encabezados gigantes sin función
 
+### Escala vigente
+
+- Reservar los `10px` para microetiquetas compactas, principalmente en mayúsculas.
+- Mantener navegación, ayudas y controles funcionales normalmente entre `11px` y `13px`.
+- Mostrar las letras principales de las alabanzas a `15px`, con interlineado cercano a `1.6`.
+- No reducir texto para forzarlo dentro de una sola línea; preferir espacio, ajuste de línea o una composición responsiva.
+
 ---
 
 ## Espaciado
@@ -95,6 +104,13 @@ Evitar:
 Usar espaciado consistente.
 
 La interfaz debe tener aire, pero no desperdiciar espacio en teléfonos.
+
+### Ancho y alineación
+
+- En escritorio, los pasos del constructor de actividades usan un contenedor centrado de hasta `1200px`.
+- Programa, designaciones, distribución y vista para compartir deben conservar los mismos bordes laterales.
+- En tablet y móvil, el contenido utiliza el ancho disponible con relleno responsivo y sin desplazamiento horizontal accidental.
+- Las vistas de impresión pueden retirar este límite cuando el formato del documento lo requiera.
 
 ---
 

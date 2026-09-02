@@ -1,6 +1,6 @@
 # Himnodia IBGI — Arquitectura
 
-Última revisión técnica: 2026-08-29
+Última revisión técnica: 2026-09-02
 
 ## Principio
 
@@ -63,6 +63,7 @@ Este documento describe la arquitectura técnica real de la aplicación, comprob
 ## Planificación y exportación
 
 - El editor de actividades permanece en `app/repertorio/[id]/event-planner.tsx`.
+- Los cuatro pasos del constructor comparten en escritorio un ancho máximo centrado de `1200px`; el programa, las designaciones, la distribución y la vista para compartir mantienen así la misma alineación. En pantallas menores el contenedor usa el ancho disponible con relleno responsivo.
 - La confirmación posterior al culto está separada del editor en `app/repertorio/[id]/confirmar`. Reutiliza los componentes de asistencia y cierre, pero mantiene su propia ruta, autorización de coordinación y administración, y acceso directo desde el calendario. El cierre del repertorio depende exclusivamente del resultado de todas sus alabanzas; la asistencia no lo bloquea y permanece editable incluso después del cierre.
 - Las actividades usan una ruta canónica legible con fecha e identificador (`/repertorio/AAAA-MM-DD-ID`). Los enlaces numéricos anteriores continúan funcionando y redirigen a la ruta canónica; el identificador final evita colisiones cuando hay más de una actividad el mismo día.
 - En Designaciones, la edición de voces y la excepción de músicos por alabanza se presentan en paneles independientes, aunque conservan una única fuente de estado y persistencia.
@@ -77,6 +78,7 @@ Este documento describe la arquitectura técnica real de la aplicación, comprob
 - `/estadisticas` se consulta exclusivamente en servidor después de validar el rol de coordinación o administración.
 - El resumen y la participación utilizan únicamente actividades finalizadas y resultados confirmados; una actividad publicada no incrementa interpretaciones ni asistencia.
 - La vista de alabanzas cruza el catálogo activo con `event_songs`, `ministry_events` y `event_song_outcomes`. Conserva tres conceptos separados: aparición programada, interpretación confirmada y omisión confirmada.
+- `event_attendance` registra un estado por actividad e integrante musical; `event_song_outcomes` registra un resultado por alabanza programada. Ambos flujos se guardan de manera independiente para que la asistencia pendiente no impida cerrar el repertorio.
 - Las alabanzas sin resultados también permanecen visibles. La interfaz las presenta como “sin registro confirmado en Himnodia” para no convertir la ausencia de datos digitales en una afirmación histórica sobre la iglesia.
 
 ---

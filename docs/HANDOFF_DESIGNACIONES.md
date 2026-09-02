@@ -1,5 +1,11 @@
 # Himnodia IBGI — Continuidad del módulo de Designaciones
 
+Estado del documento: referencia histórica y operativa de las decisiones del
+módulo. El estado vigente completo se mantiene en `docs/PROJECT_STATE.md`,
+`docs/ARCHITECTURE.md`, `docs/DATABASE.md` y el código fuente.
+
+Última reconciliación con el código: 2026-09-02
+
 ## Propósito
 
 Este documento permite que otro agente de Codex continúe el módulo de
@@ -25,6 +31,21 @@ El mockup aprobado está en:
 El mockup representa comportamiento y diseño; no es código de producción y no
 debe copiarse literalmente sin adaptarlo a los patrones existentes.
 
+## Estado actual implementado
+
+- Designaciones funciona como el paso 2 del constructor, Distribución como el
+  paso 3 y Vista para compartir como el paso 4.
+- La asistencia del equipo y la confirmación de alabanzas se realizan en el
+  módulo independiente `/repertorio/[fecha-id]/confirmar`; no forman un quinto
+  paso del constructor.
+- El cierre del repertorio depende de confirmar el resultado de todas sus
+  alabanzas, no de completar la asistencia. La asistencia permanece editable
+  de manera independiente.
+- Las designaciones persisten en `event_assignments`,
+  `event_song_assignments` y `event_song_settings`. La asistencia y los
+  resultados posteriores utilizan `event_attendance` y
+  `event_song_outcomes`, respectivamente.
+
 ## Estado previo que debe conservarse
 
 Himnodia IBGI ya contiene un módulo funcional de Repertorio anual con:
@@ -43,7 +64,7 @@ Himnodia IBGI ya contiene un módulo funcional de Repertorio anual con:
 No reescribir ni duplicar estas funciones. Designaciones debe partir de la
 actividad y del programa ya existentes.
 
-## Objetivo
+## Objetivo original conservado
 
 Crear las Designaciones musicales de una actividad utilizando automáticamente
 el repertorio ya preparado en el calendario. No debe existir una segunda carga

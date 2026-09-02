@@ -1,6 +1,6 @@
 # Himnodia IBGI — Estado actual del proyecto
 
-Última revisión técnica: 2026-08-29
+Última revisión técnica: 2026-09-02
 
 ## Objetivo
 
@@ -55,6 +55,7 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 - `/repertorio/[fecha-id]/ver`: Visor de lectura de un repertorio publicado, preparado para impresión, PDF y descarga como imagen.
 - `/estadisticas`: Área privada para coordinación y administración con cuatro vistas: resumen, uso de alabanzas, participación del equipo y actividades finalizadas. La trazabilidad musical permite buscar y filtrar todo el catálogo activo, diferencia programas publicados de interpretaciones u omisiones confirmadas y enlaza cada registro con su actividad de origen. “Sin registro confirmado” se limita deliberadamente al historial contenido en Himnodia.
 - El constructor incorpora designación musical por alabanza, voces (con `Voz 1 · Dirige`) y distribución visual de instrumentistas en puestos escalables por familia instrumental.
+- En escritorio, los pasos principales del constructor comparten un contenedor centrado de hasta `1200px`; en pantallas menores aprovechan el ancho disponible con espaciado responsivo. La escala tipográfica funcional fue ajustada para mejorar la lectura sin perder la densidad visual de Himnodia.
 - `/admin`: Panel administrativo con secciones:
   - `Resumen`: Métricas generales del sistema.
   - `Usuarios y roles`: Invitación de integrantes, asignación de roles y estados, y envío de correos de acceso.
@@ -127,7 +128,7 @@ Las variables con prefijo `NEXT_PUBLIC_*` son expuestas al cliente (navegador) y
 ## Estado de despliegue
 
 - **Entorno productivo único**: Cloudflare Workers publicado oficialmente en `https://ibgi.himnodia.cl/` y disponible también en la URL técnica `https://himnodia-ibgi.phdigital.workers.dev/`, con D1 y R2 enlazados. La integración histórica de Sites fue retirada del repositorio.
-- **Datos verificados al 2026-08-26**: 181 alabanzas, 27 integrantes y 4 actividades; integridad referencial comprobada sin registros huérfanos.
+- **Instantánea histórica verificada al 2026-08-26**: 181 alabanzas, 27 integrantes y 4 actividades; en esa revisión no se detectaron registros huérfanos. Estas cifras no son un conteo en vivo y deben actualizarse mediante una consulta de solo lectura antes de utilizarlas en una operación de importación o conciliación.
 - **Pipeline de calidad**: lint, pruebas, TypeScript y build agrupados en `npm run check` y ejecutados también por GitHub Actions.
 
 ---

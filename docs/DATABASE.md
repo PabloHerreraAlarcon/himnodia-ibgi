@@ -1,6 +1,6 @@
 # Himnodia IBGI — Modelo de datos
 
-Última revisión técnica: 2026-08-29
+Última revisión técnica: 2026-09-02
 
 ## Motor y configuración
 
@@ -217,6 +217,8 @@ La planificación musical utiliza tablas aditivas que no modifican los registros
 - `event_assignments`: músicos convocados por rol. `electric_guitar` y `acoustic_guitar` son roles independientes.
 - `event_song_assignments`: puestos instrumentales y voces asignados a cada alabanza; las voces se limitan de 1 a 4 y la primera dirige.
 - `event_song_settings`: cantidad de voces y opción de instrumentistas diferentes por alabanza.
+- `event_attendance`: un registro por actividad e integrante musical, identificado por la clave compuesta `event_id + user_id`. El estado admite `pending`, `present`, `late`, `absent` o `excused`, y conserva quién realizó la última actualización.
+- `event_song_outcomes`: un resultado por fila de `event_songs`. El estado admite `pending`, `performed` o `skipped`, conserva quién lo registró y se elimina en cascada si se retira esa alabanza del programa.
 - La distribución visual reutiliza `event_assignments`: los roles de familia instrumental y su `position` representan cada puesto sin duplicar la convocatoria en otra tabla.
 - `rehearsal_targets`: cultos o conferencias futuras preparados por un ensayo.
 - `rehearsal_studies`: título, resumen, transcripción y enlace de Google Forms del estudio bíblico de un ensayo.
@@ -233,6 +235,7 @@ La planificación musical utiliza tablas aditivas que no modifican los registros
 - Guardar designaciones utiliza una operación atómica y una revisión de concurrencia. Si otra pestaña guardó cambios después de cargar el editor, el servidor responde con conflicto y exige recargar en vez de sobrescribir silenciosamente.
 - Duplicar una actividad conserva intacta la original y copia el programa; las designaciones no se copian automáticamente.
 - Aplicar un preset se permite únicamente sobre un programa completamente vacío. La operación crea todas sus secciones en un lote atómico y nunca reemplaza contenido existente.
+- Finalizar una actividad exige que todas sus alabanzas tengan un resultado distinto de `pending`; no exige cerrar la asistencia. Los estados de `event_attendance` pueden completarse o corregirse de forma independiente después del cierre del repertorio.
 
 ---
 
