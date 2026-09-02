@@ -14,7 +14,7 @@
 .copy b,.copy small{display:block}
 .copy b{font-family:var(--font-serif);font-size:17px;font-weight:550}
 .title{display:flex;align-items:center;gap:8px}
-.title strong{display:inline-grid;place-items:center;min-width:24px;height:21px;padding:0 7px;border-radius:999px;background:#e5e9df;color:var(--olive-dark);font-size:9px;font-weight:750}
-.copy small{margin-top:5px;color:#777d74;font-size:10px;line-height:1.45}
+.title strong{display:inline-grid;place-items:center;min-width:24px;height:21px;padding:0 7px;border-radius:999px;background:#e5e9df;color:var(--olive-dark);font-size:11px;font-weight:750}
+.copy small{margin-top:5px;color:#777d74;font-size:12px;line-height:1.45}
 .chevron{color:#a5aaa0}
-@media(max-width:720px){.header{padding:23px 20px 20px}.header h1{font-size:28px}.content{width:auto;padding:24px 16px}.intro{margin-bottom:18px}.intro h2{font-size:23px}.grid{grid-template-columns:1fr;gap:9px}.card{grid-template-columns:40px minmax(0,1fr) 16px;padding:15px 14px}.icon{width:40px;height:40px;border-radius:11px}.copy b{font-size:16px}.copy small{font-size:10px}}
+@media(max-width:720px){.header{padding:23px 20px 20px}.header h1{font-size:28px}.content{width:auto;padding:24px 16px}.intro{margin-bottom:18px}.intro h2{font-size:23px}.grid{grid-template-columns:1fr;gap:9px}.card{grid-template-columns:40px minmax(0,1fr) 16px;padding:15px 14px}.icon{width:40px;height:40px;border-radius:11px}.copy b{font-size:16px}.copy small{font-size:12px}}
