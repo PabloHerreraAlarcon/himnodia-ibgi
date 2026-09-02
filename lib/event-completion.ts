@@ -26,10 +26,7 @@ export function normalizeSongOutcomes(value: unknown, expectedIds: Set<number>) 
   return { records } as const;
 }
 
-export function canCompleteEvent(attendanceStatuses: string[], songStatuses: SongOutcomeStatus[]) {
-  if (attendanceStatuses.length === 0 || attendanceStatuses.some(status => status === 'pending')) {
-    return { ok: false, error: 'Confirma la asistencia de todo el equipo antes de finalizar.' } as const;
-  }
+export function canCompleteEvent(songStatuses: SongOutcomeStatus[]) {
   if (songStatuses.length === 0 || songStatuses.some(status => status === 'pending')) {
     return { ok: false, error: 'Confirma cuáles alabanzas se interpretaron antes de finalizar.' } as const;
   }

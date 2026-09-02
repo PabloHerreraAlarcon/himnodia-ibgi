@@ -36,7 +36,7 @@ export default function EventConfirmation({ event, initialView }: { event: Confi
         </div>
         <span className={`${styles.status} ${status === 'completed' ? styles.completed : ''}`}>
           <CheckCircle2 size={13}/>
-          {status === 'completed' ? 'Registro finalizado' : 'Pendiente de finalizar'}
+          {status === 'completed' ? 'Repertorio finalizado' : 'Repertorio pendiente'}
         </span>
       </div>
     </header>

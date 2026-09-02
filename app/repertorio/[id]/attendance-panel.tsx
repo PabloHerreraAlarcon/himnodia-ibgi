@@ -119,7 +119,7 @@ export function AttendancePanel({ eventId, eventStatus, initialView = 'attendanc
   if (loading) return <section className={styles.loading} aria-live="polite"><span/><p>Cargando equipo musical…</p></section>;
 
   const attendanceReady = recorded && !dirty && counts.pending === 0;
-  const locked = eventStatus === 'completed' || eventStatus === 'cancelled';
+  const locked = eventStatus === 'cancelled';
 
   return <><nav className={styles.views} aria-label="Confirmación de la actividad">
     <button type="button" className={view === 'attendance' ? styles.activeView : ''} onClick={() => setView('attendance')}><UsersRound size={15}/><span><b>Asistencia</b><small>Confirmar integrantes</small></span></button>
@@ -158,7 +158,7 @@ export function AttendancePanel({ eventId, eventStatus, initialView = 'attendanc
       {visibleMembers.length === 0 && <div className={styles.noResults}>No encontramos integrantes con ese nombre.</div>}
     </div>}
 
-    <footer className={styles.footer}><p>{locked ? 'Reabre la actividad para corregir este registro.' : counts.pending > 0 ? `${counts.pending} ${counts.pending === 1 ? 'integrante pendiente' : 'integrantes pendientes'} de confirmar.` : 'Todo el equipo tiene un estado registrado.'}</p><button className="primary" type="button" disabled={locked || saving || !dirty || members.length === 0} onClick={() => void save()}><Save size={15}/>{saving ? 'Guardando…' : 'Guardar asistencia'}</button></footer>
+    <footer className={styles.footer}><p>{locked ? 'No se registra asistencia en una actividad cancelada.' : counts.pending > 0 ? `${counts.pending} ${counts.pending === 1 ? 'integrante pendiente' : 'integrantes pendientes'} de confirmar.` : 'Todo el equipo tiene un estado registrado.'}</p><button className="primary" type="button" disabled={locked || saving || !dirty || members.length === 0} onClick={() => void save()}><Save size={15}/>{saving ? 'Guardando…' : 'Guardar asistencia'}</button></footer>
   </section> : <EventCompletionPanel eventId={eventId} attendanceReady={attendanceReady} onStatusChange={onStatusChange}/>}</>;
 }
 

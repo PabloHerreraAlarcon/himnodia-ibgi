@@ -3,9 +3,8 @@ import type { BatchItem } from 'drizzle-orm/batch';
 import { type NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../../../db';
 import { ensureCatalogSchema } from '../../../../../db/ensure-schema';
-import { auditLog, eventAttendance, eventSongOutcomes, eventSongs, ministryEvents, songs, users } from '../../../../../db/schema';
+import { auditLog, eventSongOutcomes, eventSongs, ministryEvents, songs } from '../../../../../db/schema';
 import { canCompleteEvent, normalizeSongOutcomes } from '../../../../../lib/event-completion';
-import { isMusicalMember, type ActiveMember } from '../../../../../lib/musical-members';
 import { sameOrigin } from '../../../../auth/server';
 import { getAccessContext } from '../../../../permissions';
 
@@ -113,27 +112,19 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   }
 
   if (event.status !== 'published') return NextResponse.json({ error: 'Solo una actividad publicada puede finalizarse.' }, { status: 409 });
-  const [attendanceRows, activeUsers, songRows, outcomeRows] = await Promise.all([
-    db.select().from(eventAttendance).where(eq(eventAttendance.eventId, id)).all(),
-    db.select({ id: users.id, role: users.role, musicalCode: users.musicalCode, instruments: users.instruments, status: users.status })
-      .from(users).where(eq(users.status, 'active')).all(),
+  const [songRows, outcomeRows] = await Promise.all([
     db.select({ id: eventSongs.id }).from(eventSongs).where(eq(eventSongs.eventId, id)).all(),
     db.select().from(eventSongOutcomes).innerJoin(eventSongs, eq(eventSongOutcomes.eventSongId, eventSongs.id))
       .where(eq(eventSongs.eventId, id)).all(),
   ]);
-  const requiredMemberIds = new Set(activeUsers.filter(user => isMusicalMember(user as ActiveMember)).map(user => user.id));
-  const attendanceByMember = new Map(attendanceRows.map(row => [row.userId, row.status]));
   const songOutcomeByEntry = new Map(outcomeRows.map(row => [row.event_song_outcomes.eventSongId, row.event_song_outcomes.status]));
-  const readiness = canCompleteEvent(
-    [...requiredMemberIds].map(userId => attendanceByMember.get(userId) ?? 'pending'),
-    songRows.map(song => songOutcomeByEntry.get(song.id) ?? 'pending'),
-  );
+  const readiness = canCompleteEvent(songRows.map(song => songOutcomeByEntry.get(song.id) ?? 'pending'));
   if (!readiness.ok) return NextResponse.json({ error: readiness.error }, { status: 409 });
   await db.batch([
     db.update(ministryEvents).set({ status: 'completed', updatedBy: access.member.id, updatedAt: now }).where(eq(ministryEvents.id, id)),
-    db.insert(auditLog).values({ actorId: access.member.id, action: 'ministry_event.completed', entityType: 'ministry_event', entityId: String(id), details: JSON.stringify({ title: event.title, attendanceCount: attendanceRows.length, songsCount: songRows.length }), createdAt: now }),
+    db.insert(auditLog).values({ actorId: access.member.id, action: 'ministry_event.completed', entityType: 'ministry_event', entityId: String(id), details: JSON.stringify({ title: event.title, songsCount: songRows.length }), createdAt: now }),
   ]);
-  return NextResponse.json({ message: 'Actividad finalizada y disponible para estadísticas.', status: 'completed' });
+  return NextResponse.json({ message: 'Repertorio finalizado y disponible para estadísticas.', status: 'completed' });
 }
 
 function parseId(value: string) { const id = Number(value); return Number.isInteger(id) && id > 0 ? id : null; }

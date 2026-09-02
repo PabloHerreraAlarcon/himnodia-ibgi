@@ -23,9 +23,8 @@ test('el cierre rechaza duplicados, estados inválidos y alabanzas externas', ()
   assert.match(normalizeSongOutcomes([{ eventSongId: 99, status: 'performed' }], new Set([11])).error, /no pertenece/i);
 });
 
-test('una actividad solo finaliza con asistencia y alabanzas confirmadas', () => {
-  assert.deepEqual(canCompleteEvent(['present', 'late', 'absent', 'excused'], ['performed', 'skipped']), { ok: true });
-  assert.match(canCompleteEvent(['present', 'pending'], ['performed']).error, /asistencia/i);
-  assert.match(canCompleteEvent(['present'], ['pending']).error, /alabanzas/i);
-  assert.match(canCompleteEvent([], ['performed']).error, /asistencia/i);
+test('el repertorio finaliza con las alabanzas confirmadas, sin depender de la asistencia', () => {
+  assert.deepEqual(canCompleteEvent(['performed', 'skipped']), { ok: true });
+  assert.match(canCompleteEvent(['pending']).error, /alabanzas/i);
+  assert.match(canCompleteEvent([]).error, /alabanzas/i);
 });

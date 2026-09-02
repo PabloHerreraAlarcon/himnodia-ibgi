@@ -57,7 +57,7 @@ export function EventCompletionPanel({ eventId, attendanceReady, onStatusChange 
 
   const completed = payload.event.status === 'completed';
   const editable = payload.event.status === 'published';
-  const ready = attendanceReady && pendingSongs === 0 && payload.songs.length > 0 && !dirty;
+  const ready = pendingSongs === 0 && payload.songs.length > 0 && !dirty;
 
   function setOutcome(eventSongId: number, status: SongOutcomeStatus) {
     if (!editable) return;
@@ -124,7 +124,7 @@ export function EventCompletionPanel({ eventId, attendanceReady, onStatusChange 
   return <><section className={styles.page} aria-labelledby="completion-title">
     <header className={styles.heading}>
       <div><p className="eyebrow">REGISTRO DEL EVENTO</p><h2 id="completion-title">Alabanzas interpretadas</h2><p>Confirma lo que realmente ocurrió. Solo las alabanzas marcadas como interpretadas alimentarán las estadísticas.</p></div>
-      <span className={`${styles.state} ${completed ? styles.completed : ''}`}>{completed ? <CheckCircle2 size={16}/> : <History size={16}/>} {completed ? 'Actividad finalizada' : `${performedSongs}/${payload.songs.length} interpretadas`}</span>
+      <span className={`${styles.state} ${completed ? styles.completed : ''}`}>{completed ? <CheckCircle2 size={16}/> : <History size={16}/>} {completed ? 'Repertorio finalizado' : `${performedSongs}/${payload.songs.length} interpretadas`}</span>
     </header>
 
     {error && <div className={styles.error} role="alert">{error}<button type="button" onClick={() => setError('')}>Cerrar</button></div>}
@@ -144,13 +144,13 @@ export function EventCompletionPanel({ eventId, attendanceReady, onStatusChange 
 
     {editable ? <footer className={styles.footer}>
       <div className={styles.readiness}>
-        <span className={attendanceReady ? styles.ready : ''}><CheckCircle2 size={14}/> Asistencia guardada</span>
+        <span className={attendanceReady ? styles.ready : ''}><CheckCircle2 size={14}/> {attendanceReady ? 'Asistencia guardada' : 'Asistencia pendiente · puede completarse después'}</span>
         <span className={pendingSongs === 0 && !dirty ? styles.ready : ''}><CheckCircle2 size={14}/> Alabanzas confirmadas</span>
       </div>
       <div className={styles.actions}>
         <button className="secondary" type="button" disabled={busy || !dirty} onClick={() => void saveOutcomes()}><Save size={14}/>{busy ? 'Guardando…' : 'Guardar registro'}</button>
-        <button className="primary" type="button" disabled={!ready || busy} onClick={() => setConfirmOpen(true)}><CheckCircle2 size={15}/> Finalizar actividad</button>
+        <button className="primary" type="button" disabled={!ready || busy} onClick={() => setConfirmOpen(true)}><CheckCircle2 size={15}/> Finalizar repertorio</button>
       </div>
     </footer> : completed ? <footer className={styles.completedFooter}><p>Este registro ya puede utilizarse en los indicadores de Himnodia.</p><button className="secondary" type="button" disabled={busy} onClick={() => void changeCompletion('reopen')}><RotateCcw size={14}/> Reabrir para corregir</button></footer> : <div className={styles.blocked}>Publica la actividad para registrar su resultado final.</div>}
-  </section><ConfirmationDialog open={confirmOpen} title="Finalizar actividad" description="La asistencia y las alabanzas interpretadas quedarán disponibles para los indicadores. Podrás reabrir la actividad más adelante si necesitas corregirla." confirmLabel="Finalizar actividad" busy={busy} onCancel={() => setConfirmOpen(false)} onConfirm={() => void changeCompletion('complete')}/></>;
+  </section><ConfirmationDialog open={confirmOpen} title="Finalizar repertorio" description="Las alabanzas interpretadas quedarán disponibles para los indicadores. La asistencia puede completarse o corregirse de manera independiente después." confirmLabel="Finalizar repertorio" busy={busy} onCancel={() => setConfirmOpen(false)} onConfirm={() => void changeCompletion('complete')}/></>;
 }

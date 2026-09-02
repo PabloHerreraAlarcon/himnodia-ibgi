@@ -63,7 +63,7 @@ Este documento describe la arquitectura técnica real de la aplicación, comprob
 ## Planificación y exportación
 
 - El editor de actividades permanece en `app/repertorio/[id]/event-planner.tsx`.
-- La confirmación posterior al culto está separada del editor en `app/repertorio/[id]/confirmar`. Reutiliza los componentes de asistencia y cierre, pero mantiene su propia ruta, autorización de coordinación y administración, y acceso directo desde el calendario.
+- La confirmación posterior al culto está separada del editor en `app/repertorio/[id]/confirmar`. Reutiliza los componentes de asistencia y cierre, pero mantiene su propia ruta, autorización de coordinación y administración, y acceso directo desde el calendario. El cierre del repertorio depende exclusivamente del resultado de todas sus alabanzas; la asistencia no lo bloquea y permanece editable incluso después del cierre.
 - Las actividades usan una ruta canónica legible con fecha e identificador (`/repertorio/AAAA-MM-DD-ID`). Los enlaces numéricos anteriores continúan funcionando y redirigen a la ruta canónica; el identificador final evita colisiones cuando hay más de una actividad el mismo día.
 - En Designaciones, la edición de voces y la excepción de músicos por alabanza se presentan en paneles independientes, aunque conservan una única fuente de estado y persistencia.
 - La renderización descargable de repertorios está aislada en `lib/repertoire-canvas.ts`; la vista React y el lienzo descargable comparten datos, pero no mezclan sus responsabilidades.

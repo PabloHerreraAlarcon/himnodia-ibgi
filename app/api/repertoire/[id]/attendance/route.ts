@@ -86,7 +86,6 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
   ]);
   if (!event) return NextResponse.json({ error: 'La actividad no existe.' }, { status: 404 });
   if (event.status === 'cancelled') return NextResponse.json({ error: 'No se registra asistencia en una actividad cancelada.' }, { status: 409 });
-  if (event.status === 'completed') return NextResponse.json({ error: 'Reabre la actividad antes de modificar la asistencia.' }, { status: 409 });
 
   const activeMusicalIds = new Set(userRows
     .filter(user => user.status === 'active' && isMusicalMember(user as ActiveMember))
