@@ -186,9 +186,17 @@ function dateValue(value: string | null) {
   return value ? new Date(value).getTime() : 0;
 }
 
+const SANTIAGO_DATE_FORMATTER = new Intl.DateTimeFormat('es-CL', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'America/Santiago',
+});
+
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Santiago' }).format(new Date(value));
+  return SANTIAGO_DATE_FORMATTER.format(new Date(value));
 }
+
 
 function relativeDays(days: number) {
   if (days === 0) return 'hoy';

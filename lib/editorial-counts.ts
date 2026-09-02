@@ -1,4 +1,5 @@
-import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+
 import { getDb } from '../db';
 import { ensureCatalogSchema } from '../db/ensure-schema';
 import { songs } from '../db/schema';
@@ -18,22 +19,23 @@ export async function getEditorialCounts(access: { canEdit: boolean; canViewDire
   await ensureCatalogSchema();
   const db = getDb();
   const active = and(eq(songs.published, true), isNull(songs.archivedAt), isNull(songs.deletedAt));
-  const [withNotes, requiresAttention, drafts, archived, trash] = await Promise.all([
-    access.canViewDirectorNotes
-      ? db.select({ count: sql<number>`count(*)` }).from(songs).where(and(active, sql`length(trim(coalesce(${songs.directorNotes}, ''))) > 0`)).get()
-      : Promise.resolve({ count: 0 }),
-    access.canViewDirectorNotes
-      ? db.select({ count: sql<number>`count(*)` }).from(songs).where(and(active, eq(songs.requiresAttention, true))).get()
-      : Promise.resolve({ count: 0 }),
-    db.select({ count: sql<number>`count(*)` }).from(songs).where(and(eq(songs.published, false), isNull(songs.archivedAt), isNull(songs.deletedAt))).get(),
-    db.select({ count: sql<number>`count(*)` }).from(songs).where(and(isNotNull(songs.archivedAt), isNull(songs.deletedAt))).get(),
-    db.select({ count: sql<number>`count(*)` }).from(songs).where(isNotNull(songs.deletedAt)).get(),
-  ]);
+  const row = await db.select({
+    withNotes: access.canViewDirectorNotes
+      ? sql<number>`count(case when ${active} and length(trim(coalesce(${songs.directorNotes}, ''))) > 0 then 1 else null end)`
+      : sql<number>`0`,
+    requiresAttention: access.canViewDirectorNotes
+      ? sql<number>`count(case when ${active} and ${songs.requiresAttention} = 1 then 1 else null end)`
+      : sql<number>`0`,
+    drafts: sql<number>`count(case when ${songs.published} = 0 and ${songs.archivedAt} is null and ${songs.deletedAt} is null then 1 else null end)`,
+    archived: sql<number>`count(case when ${songs.archivedAt} is not null and ${songs.deletedAt} is null then 1 else null end)`,
+    trash: sql<number>`count(case when ${songs.deletedAt} is not null then 1 else null end)`,
+  }).from(songs).get();
+
   return {
-    withNotes: Number(withNotes?.count ?? 0),
-    requiresAttention: Number(requiresAttention?.count ?? 0),
-    drafts: Number(drafts?.count ?? 0),
-    archived: Number(archived?.count ?? 0),
-    trash: Number(trash?.count ?? 0),
+    withNotes: Number(row?.withNotes ?? 0),
+    requiresAttention: Number(row?.requiresAttention ?? 0),
+    drafts: Number(row?.drafts ?? 0),
+    archived: Number(row?.archived ?? 0),
+    trash: Number(row?.trash ?? 0),
   };
 }

@@ -17,6 +17,13 @@ export const dynamic = 'force-dynamic';
 
 type StatisticsView = 'summary' | 'songs' | 'team' | 'events';
 
+const SANTIAGO_DATE_FORMATTER = new Intl.DateTimeFormat('es-CL', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'America/Santiago',
+});
+
 export default async function StatisticsPage({ searchParams }: { searchParams: Promise<{ vista?: string }> }) {
   const access = await getAccessContext();
   if (!access.user) redirect('/login?next=%2Festadisticas');
@@ -24,61 +31,104 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
   const requestedView = (await searchParams).vista;
   const view: StatisticsView = requestedView === 'songs' || requestedView === 'team' || requestedView === 'events' ? requestedView : 'summary';
   const db = getDb();
-  const [eventRows, counts, catalogRows, usageRows] = await Promise.all([
+  const countsPromise = getEditorialCounts(access);
+
+  if (view === 'songs') {
+    const [counts, catalogRows, usageRows] = await Promise.all([
+      countsPromise,
+      db.select({ songId: songs.id, title: songs.title, author: songs.author, category: songs.category, theme: songs.theme })
+        .from(songs)
+        .where(and(eq(songs.published, true), isNull(songs.archivedAt), isNull(songs.deletedAt)))
+        .orderBy(asc(songs.title)).all(),
+      db.select({
+        eventSongId: eventSongs.id,
+        eventId: ministryEvents.id,
+        eventTitle: ministryEvents.title,
+        eventKind: ministryEvents.kind,
+        eventStartsAt: ministryEvents.startsAt,
+        eventStatus: ministryEvents.status,
+        songId: eventSongs.songId,
+        outcome: eventSongOutcomes.status,
+      }).from(eventSongs)
+        .innerJoin(ministryEvents, eq(eventSongs.eventId, ministryEvents.id))
+        .leftJoin(eventSongOutcomes, eq(eventSongOutcomes.eventSongId, eventSongs.id))
+        .where(and(ne(ministryEvents.kind, 'rehearsal'), inArray(ministryEvents.status, ['published', 'completed'])))
+        .orderBy(desc(ministryEvents.startsAt)).all(),
+    ]);
+
+    const usage = buildSongUsageCatalog(catalogRows, usageRows.flatMap(row => {
+      if (row.eventKind === 'rehearsal' || row.eventStatus === 'draft' || row.eventStatus === 'cancelled') return [];
+      return [{ ...row, eventKind: row.eventKind, eventStatus: row.eventStatus }];
+    }));
+
+    const usagePayload: SongUsageItem[] = usage.map(song => ({
+      ...song,
+      firstPerformedAt: song.firstPerformedAt?.toISOString() ?? null,
+      lastPerformedAt: song.lastPerformedAt?.toISOString() ?? null,
+      timeline: song.timeline.map(item => ({
+        ...item,
+        startsAt: item.startsAt.toISOString(),
+        eventPath: repertoireEventPath({ id: item.eventId, startsAt: item.startsAt }),
+      })),
+    }));
+
+    return (
+      <main className="app-shell">
+        <ResponsiveSidebar active="editorial" signedIn canEdit isAdmin={access.isAdmin} displayName={access.user.displayName} role={access.role} returnTo="/estadisticas" photoUrl="/api/profile/avatar" drafts={counts.drafts} archived={counts.archived} withNotes={counts.withNotes} requiresAttention={counts.requiresAttention} trash={counts.trash}/>
+        <section className={`workspace ${styles.page}`}>
+          <header className={styles.header}><div><p className="eyebrow">MINISTERIO DE ALABANZA</p><h1>Indicadores</h1><p>Una lectura pastoral y operativa basada únicamente en actividades finalizadas.</p></div><Link href="/repertorio">Ver repertorio anual</Link></header>
+          <nav className={styles.tabs} aria-label="Secciones de indicadores">
+            <Link href="/estadisticas">Resumen</Link>
+            <Link className={styles.activeTab} href="/estadisticas?vista=songs">Alabanzas</Link>
+            <Link href="/estadisticas?vista=team">Equipo</Link>
+            <Link href="/estadisticas?vista=events">Actividades</Link>
+          </nav>
+          <div className={styles.content}>
+            <SongUsageExplorer songs={usagePayload} asOf={new Date().toISOString()}/>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  // Vistas no-songs (summary, team, events): solo cargan actividades finalizadas
+  const [counts, eventRows] = await Promise.all([
+    countsPromise,
     db.select({ id: ministryEvents.id, title: ministryEvents.title, startsAt: ministryEvents.startsAt })
       .from(ministryEvents)
       .where(and(eq(ministryEvents.status, 'completed'), ne(ministryEvents.kind, 'rehearsal')))
       .orderBy(desc(ministryEvents.startsAt)).all(),
-    getEditorialCounts(access),
-    db.select({ songId: songs.id, title: songs.title, author: songs.author, category: songs.category, theme: songs.theme })
-      .from(songs)
-      .where(and(eq(songs.published, true), isNull(songs.archivedAt), isNull(songs.deletedAt)))
-      .orderBy(asc(songs.title)).all(),
-    db.select({
-      eventSongId: eventSongs.id,
-      eventId: ministryEvents.id,
-      eventTitle: ministryEvents.title,
-      eventKind: ministryEvents.kind,
-      eventStartsAt: ministryEvents.startsAt,
-      eventStatus: ministryEvents.status,
-      songId: eventSongs.songId,
-      outcome: eventSongOutcomes.status,
-    }).from(eventSongs)
-      .innerJoin(ministryEvents, eq(eventSongs.eventId, ministryEvents.id))
-      .leftJoin(eventSongOutcomes, eq(eventSongOutcomes.eventSongId, eventSongs.id))
-      .where(and(ne(ministryEvents.kind, 'rehearsal'), inArray(ministryEvents.status, ['published', 'completed'])))
-      .orderBy(desc(ministryEvents.startsAt)).all(),
   ]);
+
   const eventIds = eventRows.map(event => event.id);
-  const [attendanceRows, songRows] = eventIds.length > 0 ? await Promise.all([
-    db.select({ eventId: eventAttendance.eventId, userId: users.id, firstName: users.firstName, lastName: users.lastName, status: eventAttendance.status })
-      .from(eventAttendance).innerJoin(users, eq(eventAttendance.userId, users.id))
-      .where(inArray(eventAttendance.eventId, eventIds)).all(),
-    db.select({ eventId: eventSongs.eventId, songId: songs.id, title: songs.title, status: eventSongOutcomes.status })
-      .from(eventSongOutcomes)
-      .innerJoin(eventSongs, eq(eventSongOutcomes.eventSongId, eventSongs.id))
-      .innerJoin(songs, eq(eventSongs.songId, songs.id))
-      .where(inArray(eventSongs.eventId, eventIds)).all(),
-  ]) : [[], []];
+
+  let attendanceRows: { eventId: number; userId: string; firstName: string; lastName: string; status: 'pending' | 'present' | 'late' | 'absent' | 'excused' }[] = [];
+  let songRows: { eventId: number; songId: number; title: string; status: 'pending' | 'performed' | 'skipped' }[] = [];
+
+  if (eventIds.length > 0) {
+    if (view === 'team') {
+      attendanceRows = await db.select({ eventId: eventAttendance.eventId, userId: users.id, firstName: users.firstName, lastName: users.lastName, status: eventAttendance.status })
+        .from(eventAttendance).innerJoin(users, eq(eventAttendance.userId, users.id))
+        .where(inArray(eventAttendance.eventId, eventIds)).all();
+    } else {
+      [attendanceRows, songRows] = await Promise.all([
+        db.select({ eventId: eventAttendance.eventId, userId: users.id, firstName: users.firstName, lastName: users.lastName, status: eventAttendance.status })
+          .from(eventAttendance).innerJoin(users, eq(eventAttendance.userId, users.id))
+          .where(inArray(eventAttendance.eventId, eventIds)).all(),
+        db.select({ eventId: eventSongs.eventId, songId: songs.id, title: songs.title, status: eventSongOutcomes.status })
+          .from(eventSongOutcomes)
+          .innerJoin(eventSongs, eq(eventSongOutcomes.eventSongId, eventSongs.id))
+          .innerJoin(songs, eq(eventSongs.songId, songs.id))
+          .where(inArray(eventSongs.eventId, eventIds)).all(),
+      ]);
+    }
+  }
+
   const statistics = buildMinistryStatistics(
     eventRows,
     attendanceRows.map(row => ({ eventId: row.eventId, userId: row.userId, name: `${row.firstName} ${row.lastName}`, status: row.status })),
     songRows,
   );
-  const usage = buildSongUsageCatalog(catalogRows, usageRows.flatMap(row => {
-    if (row.eventKind === 'rehearsal' || row.eventStatus === 'draft' || row.eventStatus === 'cancelled') return [];
-    return [{ ...row, eventKind: row.eventKind, eventStatus: row.eventStatus }];
-  }));
-  const usagePayload: SongUsageItem[] = usage.map(song => ({
-    ...song,
-    firstPerformedAt: song.firstPerformedAt?.toISOString() ?? null,
-    lastPerformedAt: song.lastPerformedAt?.toISOString() ?? null,
-    timeline: song.timeline.map(item => ({
-      ...item,
-      startsAt: item.startsAt.toISOString(),
-      eventPath: repertoireEventPath({ id: item.eventId, startsAt: item.startsAt }),
-    })),
-  }));
 
   return <main className="app-shell">
     <ResponsiveSidebar active="editorial" signedIn canEdit isAdmin={access.isAdmin} displayName={access.user.displayName} role={access.role} returnTo="/estadisticas" photoUrl="/api/profile/avatar" drafts={counts.drafts} archived={counts.archived} withNotes={counts.withNotes} requiresAttention={counts.requiresAttention} trash={counts.trash}/>
@@ -86,13 +136,12 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
       <header className={styles.header}><div><p className="eyebrow">MINISTERIO DE ALABANZA</p><h1>Indicadores</h1><p>Una lectura pastoral y operativa basada únicamente en actividades finalizadas.</p></div><Link href="/repertorio">Ver repertorio anual</Link></header>
       <nav className={styles.tabs} aria-label="Secciones de indicadores">
         <Link className={view === 'summary' ? styles.activeTab : undefined} href="/estadisticas">Resumen</Link>
-        <Link className={view === 'songs' ? styles.activeTab : undefined} href="/estadisticas?vista=songs">Alabanzas</Link>
+        <Link href="/estadisticas?vista=songs">Alabanzas</Link>
         <Link className={view === 'team' ? styles.activeTab : undefined} href="/estadisticas?vista=team">Equipo</Link>
         <Link className={view === 'events' ? styles.activeTab : undefined} href="/estadisticas?vista=events">Actividades</Link>
       </nav>
       <div className={styles.content}>
         {view === 'summary' && <SummaryView statistics={statistics}/>}
-        {view === 'songs' && <SongUsageExplorer songs={usagePayload} asOf={new Date().toISOString()}/>}
         {view === 'team' && <TeamView statistics={statistics}/>}
         {view === 'events' && <EventsView statistics={statistics}/>}
       </div>
@@ -137,5 +186,5 @@ function SectionEmpty({ icon, title, copy }: { icon: ReactNode; title: string; c
 }
 
 function formatDate(date: Date) {
-  return new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Santiago' }).format(date);
+  return SANTIAGO_DATE_FORMATTER.format(date);
 }
