@@ -155,3 +155,62 @@ export function buildMinistryStatistics(events: StatisticsEvent[], attendance: S
     recentEvents,
   };
 }
+
+export type CoverageAndRotationSummary = {
+  total_active: number;
+  active_used: number;
+  active_unused: number;
+  frequent_count: number;
+  regular_count: number;
+  low_count: number;
+  unused_count: number;
+  unique_songs_performed: number;
+};
+
+export function computeCoverageAndRotation(
+  activeSongIds: number[],
+  performedSongCounts: { songId: number; times: number }[],
+): CoverageAndRotationSummary {
+  const total_active = activeSongIds.length;
+  const unique_songs_performed = performedSongCounts.length;
+
+  const countBySong = new Map<number, number>();
+  for (const row of performedSongCounts) {
+    countBySong.set(row.songId, Number(row.times));
+  }
+
+  let active_used = 0;
+  let frequent_count = 0;
+  let regular_count = 0;
+  let low_count = 0;
+  let unused_count = 0;
+
+  for (const id of activeSongIds) {
+    const times = countBySong.get(id) ?? 0;
+    if (times >= 6) {
+      frequent_count++;
+      active_used++;
+    } else if (times >= 2) {
+      regular_count++;
+      active_used++;
+    } else if (times === 1) {
+      low_count++;
+      active_used++;
+    } else {
+      unused_count++;
+    }
+  }
+
+  const active_unused = total_active - active_used;
+
+  return {
+    total_active,
+    active_used,
+    active_unused,
+    frequent_count,
+    regular_count,
+    low_count,
+    unused_count,
+    unique_songs_performed,
+  };
+}

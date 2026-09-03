@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { buildMinistryStatistics, buildSongUsageCatalog, getRotationTier, rotationTierLabel } from '../lib/ministry-statistics.ts';
+import { buildMinistryStatistics, buildSongUsageCatalog, computeCoverageAndRotation, getRotationTier, rotationTierLabel } from '../lib/ministry-statistics.ts';
 import { repertoireEventDateKey, repertoireEventMonthKey, repertoireEventPath, repertoireEventSlug } from '../lib/repertoire-paths.ts';
 
 // Datos de prueba representativos
@@ -335,4 +335,59 @@ test('25. la query de topSongs no ordena por aliases SQL inexistentes (regresió
       ORDER BY times DESC
     `).all();
   }, /no such column: times/);
+});
+
+test('26. paridad matemática e invariantes de computeCoverageAndRotation con datos reales', () => {
+  // Verificación de invariantes y valores canónicos de producción:
+  // 179 activas, 151 en uso, 28 sin uso, 0 frecuentes, 71 regulares, 80 bajas, 152 históricas
+  const activeIds = Array.from({ length: 179 }, (_, i) => i + 1);
+
+  // 152 canciones históricas interpretadas:
+  // - 71 con 2 a 5 interpretaciones (regulares)
+  // - 80 con 1 interpretación (bajas)
+  // - 0 con 6 o más (frecuentes)
+  // - 1 canción interpretada histórica pero hoy inactiva/archivada (id 999)
+  // - 28 canciones activas sin interpretaciones (id 152 a 179)
+  const mockPerformed = [];
+  for (let i = 1; i <= 71; i++) {
+    mockPerformed.push({ songId: i, times: 3 }); // 71 regulares
+  }
+  for (let i = 72; i <= 151; i++) {
+    mockPerformed.push({ songId: i, times: 1 }); // 80 bajas
+  }
+  mockPerformed.push({ songId: 999, times: 2 }); // 1 histórica inactiva
+
+  const summary = computeCoverageAndRotation(activeIds, mockPerformed);
+
+  // Valores esperados exactos
+  assert.equal(summary.total_active, 179, 'total_active debe ser exactamente 179');
+  assert.equal(summary.active_used, 151, 'active_used debe ser exactamente 151');
+  assert.equal(summary.active_unused, 28, 'active_unused debe ser exactamente 28');
+  assert.equal(summary.frequent_count, 0, 'frequent_count debe ser exactamente 0');
+  assert.equal(summary.regular_count, 71, 'regular_count debe ser exactamente 71');
+  assert.equal(summary.low_count, 80, 'low_count debe ser exactamente 80');
+  assert.equal(summary.unused_count, 28, 'unused_count debe ser exactamente 28');
+  assert.equal(summary.unique_songs_performed, 152, 'unique_songs_performed debe ser exactamente 152');
+
+  // Invariantes matemáticas obligatorias
+  assert.equal(
+    summary.regular_count + summary.low_count + summary.unused_count + summary.frequent_count,
+    summary.total_active,
+    'Invariante: regular + low + unused + frequent === totalActive',
+  );
+  assert.equal(
+    summary.active_used + summary.active_unused,
+    summary.total_active,
+    'Invariante: activeUsed + activeUnused === totalActive',
+  );
+  assert.equal(
+    summary.frequent_count + summary.regular_count + summary.low_count,
+    summary.active_used,
+    'Invariante: frequent + regular + low === activeUsed',
+  );
+  assert.equal(
+    summary.unused_count,
+    summary.active_unused,
+    'Invariante: unused === activeUnused',
+  );
 });

@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { getDb } from '../../db';
 import { eventAttendance, eventSongOutcomes, eventSongs, ministryEvents, songs, users } from '../../db/schema';
 import { getEditorialCounts } from '../../lib/editorial-counts';
-import { buildMinistryStatistics, buildSongUsageCatalog } from '../../lib/ministry-statistics';
+import { buildMinistryStatistics, buildSongUsageCatalog, computeCoverageAndRotation } from '../../lib/ministry-statistics';
 import { repertoireEventMonthKey, repertoireEventPath } from '../../lib/repertoire-paths';
 import { getAccessContext } from '../permissions';
 import { ResponsiveSidebar } from '../ui/responsive-sidebar';
@@ -82,6 +82,33 @@ type ConsolidatedCoverageAndRotation = {
   unused_count: number;
   unique_songs_performed: number;
 };
+
+async function loadCoverageAndRotation(db: ReturnType<typeof getDb>): Promise<ConsolidatedCoverageAndRotation> {
+  const [activeCatalogRows, performedSongRows] = await Promise.all([
+    db.select({ id: songs.id })
+      .from(songs)
+      .where(and(eq(songs.published, true), isNull(songs.archivedAt), isNull(songs.deletedAt)))
+      .all(),
+    db.all<{ songId?: number; song_id?: number; times: number }>(sql`
+      SELECT es.song_id AS songId, count(*) AS times
+      FROM ministry_events me
+      CROSS JOIN event_songs es ON me.id = es.event_id
+      CROSS JOIN event_song_outcomes eso ON es.id = eso.event_song_id
+      WHERE me.status = 'completed'
+        AND me.kind != 'rehearsal'
+        AND eso.status = 'performed'
+      GROUP BY es.song_id
+    `),
+  ]);
+
+  return computeCoverageAndRotation(
+    activeCatalogRows.map(row => row.id),
+    performedSongRows.map(row => ({
+      songId: Number(row.songId ?? row.song_id),
+      times: Number(row.times),
+    })),
+  );
+}
 
 export default async function StatisticsPage({ searchParams }: { searchParams: Promise<{ vista?: string }> }) {
   const access = await getAccessContext();
@@ -185,41 +212,7 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
       recentEventsRows,
     ] = await Promise.all([
       countsPromise,
-      db.get<ConsolidatedCoverageAndRotation>(sql`
-        WITH active_catalog AS (
-          SELECT id FROM songs
-          WHERE published = 1 AND archived_at IS NULL AND deleted_at IS NULL
-        ),
-        performed_counts AS (
-          SELECT es.song_id, count(*) AS times
-          FROM event_song_outcomes eso
-          JOIN event_songs es ON eso.event_song_id = es.id
-          JOIN ministry_events me ON es.event_id = me.id
-          WHERE eso.status = 'performed'
-            AND me.status = 'completed'
-            AND me.kind != 'rehearsal'
-            AND es.song_id IN (SELECT id FROM active_catalog)
-          GROUP BY es.song_id
-        )
-        SELECT
-          (SELECT count(*) FROM active_catalog) AS total_active,
-          (SELECT count(*) FROM performed_counts) AS active_used,
-          (SELECT count(*) FROM active_catalog) - (SELECT count(*) FROM performed_counts) AS active_unused,
-          sum(CASE WHEN coalesce(pc.times, 0) >= 6 THEN 1 ELSE 0 END) AS frequent_count,
-          sum(CASE WHEN coalesce(pc.times, 0) BETWEEN 2 AND 5 THEN 1 ELSE 0 END) AS regular_count,
-          sum(CASE WHEN coalesce(pc.times, 0) = 1 THEN 1 ELSE 0 END) AS low_count,
-          sum(CASE WHEN coalesce(pc.times, 0) = 0 THEN 1 ELSE 0 END) AS unused_count,
-          (SELECT count(DISTINCT es_all.song_id)
-           FROM event_song_outcomes eso_all
-           JOIN event_songs es_all ON eso_all.event_song_id = es_all.id
-           JOIN ministry_events me_all ON es_all.event_id = me_all.id
-           WHERE eso_all.status = 'performed'
-             AND me_all.status = 'completed'
-             AND me_all.kind != 'rehearsal'
-          ) AS unique_songs_performed
-        FROM active_catalog ac
-        LEFT JOIN performed_counts pc ON ac.id = pc.song_id;
-      `),
+      loadCoverageAndRotation(db),
       db.select({
         eventId: ministryEvents.id,
         startsAt: ministryEvents.startsAt,
