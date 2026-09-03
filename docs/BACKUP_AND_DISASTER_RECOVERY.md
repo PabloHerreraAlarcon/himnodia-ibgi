@@ -501,22 +501,28 @@ En caso de contingencia mayor, corrupción de datos o desastre operativo, se eje
 
 ---
 
-## 23. Definición de la Siguiente Etapa: HAL-BDR-01C
+## 23. Decisión Arquitectónica de Automatización (HAL-BDR-01C.1)
 
-En lugar de prescribir anticipadamente una solución rígida de implementación, la siguiente etapa se define como:
+La evaluación técnica comparativa formal fue consolidada en el documento arquitectónico complementario:
+**[`docs/BACKUP_AUTOMATION_ARCHITECTURE.md`](file:///c:/Users/pablo/Documents/Codex/2026-08-21/referenced-chatgpt-conversation-this-is-an/Himnodia-IBGI/docs/BACKUP_AUTOMATION_ARCHITECTURE.md)**
 
-### HAL-BDR-01C: AUTOMATION ARCHITECTURE & STORAGE SELECTION
+### Resumen de la Decisión por Etapas:
+1. **Himnodia Actual (IBGI - Etapa A):**
+   - **Scheduler:** **GitHub Actions** (Workflow cron diario programado a las 03:00 UTC).
+   - **Herramienta:** `npx wrangler d1 export himnodia-ibgi-production --remote` ejecutado en runner virtualizado limpio.
+   - **Almacenamiento Primario:** **Cloudflare R2** (Bucket privado `himnodia-backups`).
+   - **Restore Testing Multinivel:** *Quick Restore Test* semanal automatizado en el runner de GitHub Actions con motor nativo `node:sqlite`.
+   - **Costo Operacional:** Mantenido dentro de las cuotas gratuitas de pequeña escala vigentes para repositorios privados y almacenamiento R2.
+   - **Aislamiento de Dominio de Falla:** Desacoplado de la infraestructura de cómputo del Worker de producción.
+2. **Early SaaS / Primeros Clientes Comerciales (Etapa B):**
+   - Mismo pipeline central con reglas nativas de ciclo de vida en R2 y notificaciones webhook a canales privados de incidentes.
+   - **Introducción de Copia Off-site:** Replicación periódica automatizada de snapshots consolidados hacia un proveedor/cuenta cloud independiente (ej. Backblaze B2 o AWS S3) para neutralizar contingencias de cuenta única.
+3. **SaaS Maduro (100 a 1.000+ Iglesias - Etapa C):**
+   - Primary Storage en Cloudflare R2 multirregional + replicación off-site continua con políticas WORM (*Object Lock*) + pruebas combinadas (*Quick Restore* semanal y *Full D1 Restore Test* programado en base D1 efímera) + subsistema de *Tenant Data Export* bajo demanda.
 
-Su objetivo exclusivo será **diseñar, comparar y decidir** formalmente la arquitectura técnica de automatización antes de escribir código:
-
-1. **Mecanismo de Ejecución y Orquestación:** Comparar Cloudflare-native (Worker Scheduled Cron / Workflows) vs GitHub Actions programado vs ejecución en servidor externo.
-2. **Selección de Almacenamiento:** Evaluar Cloudflare R2 vs proveedores S3 independientes vs modelo híbrido.
-3. **Gestión Segura de Credenciales y Secretos:** Mecanismo de autenticación con mínimo privilegio para exportar y subir backups sin exponer credenciales en repositorios.
-4. **Automatización de Restore Testing:** Determinar cómo y dónde se instanciará el entorno temporal aislado para las pruebas semanales desatendidas.
-5. **Mitigación de Dominios de Falla:** Definir la viabilidad técnica y económica de la copia off-site.
-6. **Estructura de Costos:** Proyección comparada de costos de cómputo, almacenamiento y operaciones API.
-
-La implementación técnica efectiva (código, buckets y crons) se abordará únicamente tras la aprobación formal del diseño de HAL-BDR-01C.
+### Siguiente Fase Definida: HAL-BDR-01D
+- **Objetivo:** **`HAL-BDR-01D: IMPLEMENTATION PLAN FOR BACKUP AUTOMATION`**
+  Diseño detallado del plan técnico paso a paso previo a la implementación (especificación del workflow `.github/workflows/backup-d1.yml`, scripts de Node.js, `backupId` determinista vs `jobAttemptId`, estados, layout de prefijos en R2, configuración de secretos IAM de mínimo privilegio, criterios de restore multinivel, pruebas de staging y plan de rollback del sistema BDR). *Nota: HAL-BDR-01D constituye exclusivamente un documento de diseño y planificación técnica; la implementación efectiva se ejecutará tras su aprobación formal.*
 
 ---
 
@@ -531,8 +537,9 @@ La implementación técnica efectiva (código, buckets y crons) se abordará ún
 | **Comprobación de Invariantes y Huérfanos**| **IMPLEMENTED** | 0 huérfanos, `integrity_check` ok |
 | **Exclusión Estricta en Git** | **IMPLEMENTED** | `/backups/` en `.gitignore` |
 | **Política Normativa y Gobernanza** | **POLICY DEFINED** | `docs/BACKUP_AND_DISASTER_RECOVERY.md` (HAL-BDR-01B.1) |
-| **Arquitectura de Automatización** | **PENDING DESIGN** | Objeto de la fase HAL-BDR-01C |
-| **Cron / Automatización de Tareas** | **NOT AUTOMATED** | Posterior a HAL-BDR-01C |
-| **Almacenamiento Cloudflare R2** | **NOT AUTOMATED** | Posterior a HAL-BDR-01C |
-| **Alertas y Notificaciones de Fallo** | **NOT AUTOMATED** | Posterior a HAL-BDR-01C |
+| **Arquitectura de Automatización** | **DECISION APPROVED** | `docs/BACKUP_AUTOMATION_ARCHITECTURE.md` (HAL-BDR-01C) |
+| **Plan de Implementación** | **NEXT PHASE** | Objeto de HAL-BDR-01D |
+| **Cron / Automatización de Tareas** | **NOT AUTOMATED** | Posterior a HAL-BDR-01D |
+| **Almacenamiento Cloudflare R2** | **NOT AUTOMATED** | Posterior a HAL-BDR-01D |
+| **Alertas y Notificaciones de Fallo** | **NOT AUTOMATED** | Posterior a HAL-BDR-01D |
 | **Tenant Export para Múltiples Iglesias** | **NOT AUTOMATED** | Previsto para fase SaaS Multitenant |
