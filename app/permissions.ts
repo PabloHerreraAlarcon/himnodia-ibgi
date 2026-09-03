@@ -4,6 +4,7 @@ import { ensureCatalogSchema } from '../db/ensure-schema';
 import { users } from '../db/schema';
 import { type NextRequest, type NextResponse } from 'next/server';
 import { getAuthUser } from './auth/server';
+import { buildAuthenticatedUserIdentity, userDisplayName, type AuthenticatedUserIdentity } from '../lib/user-profile';
 
 export type AppRole = 'admin' | 'coordinator' | 'musician';
 
@@ -15,6 +16,7 @@ export type AccessContext = {
   canViewDirectorNotes: boolean;
   canEdit: boolean;
   isAdmin: boolean;
+  identity: AuthenticatedUserIdentity | null;
 };
 
 export async function getAccessContext({ claimInvite = true, request, response }: { claimInvite?: boolean; request?: NextRequest; response?: NextResponse } = {}): Promise<AccessContext> {
@@ -42,6 +44,23 @@ export async function getAccessContext({ claimInvite = true, request, response }
     await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, member.id)).run();
   }
   const role = member?.status === 'active' ? normalizeRole(member.role) : null;
+
+  if (member?.status === 'active') {
+    const canonicalDisplayName = userDisplayName(member.firstName, member.lastName);
+    user.displayName = canonicalDisplayName;
+    user.fullName = canonicalDisplayName;
+  }
+
+  const identity = buildAuthenticatedUserIdentity({
+    id: member?.id ?? user.userId,
+    firstName: member?.firstName,
+    lastName: member?.lastName,
+    displayName: user.displayName,
+    email: member?.email ?? user.email,
+    role,
+    photoUrl: member ? '/api/profile/avatar' : null,
+  });
+
   return {
     user,
     member,
@@ -50,6 +69,7 @@ export async function getAccessContext({ claimInvite = true, request, response }
     canViewDirectorNotes: role === 'admin' || role === 'coordinator',
     canEdit: role === 'admin' || role === 'coordinator',
     isAdmin: role === 'admin',
+    identity,
   };
 }
 
@@ -61,5 +81,5 @@ export function normalizeRole(value: string): AppRole | null {
 }
 
 function emptyAccess(user: AccessContext['user']): AccessContext {
-  return { user, member: null, role: null, canViewPrivate: false, canViewDirectorNotes: false, canEdit: false, isAdmin: false };
+  return { user, member: null, role: null, canViewPrivate: false, canViewDirectorNotes: false, canEdit: false, isAdmin: false, identity: null };
 }

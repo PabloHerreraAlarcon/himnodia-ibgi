@@ -1,7 +1,7 @@
 'use client';
 
 import { LogIn, LogOut } from 'lucide-react';
-import { roleLabel, userInitials } from '../../lib/user-profile';
+import { getUserInitials, roleLabel } from '../../lib/user-profile';
 import { AppLink } from './app-link';
 
 type SidebarProfileProps = {
@@ -15,8 +15,7 @@ type SidebarProfileProps = {
 export function SidebarProfile({ signedIn, displayName, role, returnTo, photoUrl }: SidebarProfileProps) {
   const name = signedIn ? displayName?.trim() || 'Integrante IBGI' : 'Visita pública';
   const subtitle = signedIn ? roleLabel(role) : 'Biblioteca congregacional';
-  const nameParts = name.split(/\s+/).filter(Boolean);
-  const initials = userInitials(nameParts[0] ?? '', nameParts.at(-1) ?? '');
+  const initials = getUserInitials(name);
   const avatarUrl = signedIn ? photoUrl ?? '/api/profile/avatar' : null;
 
   const identity = <>

@@ -87,7 +87,7 @@ export default function RepertoireCalendar({ canEdit, displayName, role, initial
   const confirmPastEdit=async()=>{if(!pastEditEvent)return;setActionBusy(true);setError('');try{if(pastEditEvent.status==='completed'){const response=await fetch(`/api/repertoire/${pastEditEvent.id}/completion`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'reopen'})});const body=await readJsonRecord(response);if(!response.ok)throw new Error(jsonString(body.error)||'No pudimos reabrir la actividad.');}const destination=repertoireEventPath(pastEditEvent);setPastEditEvent(null);router.push(destination);}catch(reason){setError(reason instanceof Error?reason.message:'No pudimos abrir la actividad.');setPastEditEvent(null);}finally{setActionBusy(false);}};
 
   return <main className="repertoire-shell">
-    <ResponsiveSidebar className="repertoire-rail" active="repertoire" signedIn canEdit={canEdit} isAdmin={role==='admin'} displayName={displayName} role={role} returnTo="/repertorio"/>
+    <ResponsiveSidebar className="repertoire-rail" active="repertoire" signedIn canEdit={canEdit} isAdmin={role==='admin'} displayName={displayName} role={role} returnTo="/repertorio" photoUrl="/api/profile/avatar"/>
 
     <section className="repertoire-main">
       <header className="repertoire-header">

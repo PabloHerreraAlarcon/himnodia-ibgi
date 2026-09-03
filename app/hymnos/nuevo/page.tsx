@@ -9,5 +9,5 @@ export default async function NewHymnPage() {
   const user = await requireAuthUser('/hymnos/nuevo');
   const access = await getAccessContext();
   if (!access.canEdit) redirect('/?acceso=sin-permiso');
-  return <HymnForm userName={user.displayName}/>;
+  return <HymnForm userName={access.identity?.displayName ?? user.displayName}/>;
 }

@@ -109,7 +109,7 @@ export async function loadCatalogPayload(request?: NextRequest, response?: NextR
   const workflow=options.detailId
     ? {withNotes:0,requiresAttention:0,drafts:0,archived:0,trash:0}
     : await getEditorialCounts(access);
-  return {songs:result,totalSongs:Number(totalRow?.count??0),viewer:{signedIn:Boolean(access.user),member:access.canViewPrivate,role:access.role,displayName:access.user?.displayName??null,canViewDirectorNotes:access.canViewDirectorNotes,canEdit:access.canEdit,isAdmin:access.isAdmin},catalogs:{
+  return {songs:result,totalSongs:Number(totalRow?.count??0),viewer:{signedIn:Boolean(access.user),member:access.canViewPrivate,role:access.role,displayName:access.identity?.displayName??access.user?.displayName??null,canViewDirectorNotes:access.canViewDirectorNotes,canEdit:access.canEdit,isAdmin:access.isAdmin},catalogs:{
     titles:uniqueCaseInsensitive([...seedTitles,...titleRows.map(hymn=>hymn.title)]),
     contributors:uniqueCaseInsensitive([...seedContributors,...contributorRows.map(row=>row.name)]),
     themes:uniqueCaseInsensitive([...seedThemes,...themeRows.map(row=>row.name)]),

@@ -6,6 +6,7 @@ import type { AttendanceStatus } from '../../../lib/attendance';
 import { jsonString, readJsonRecord } from '../../../lib/http-json';
 import styles from './attendance-panel.module.css';
 import { EventCompletionPanel } from './event-completion-panel';
+import { getUserInitials } from '../../../lib/user-profile';
 
 type AttendanceMember = {
   id: string;
@@ -163,5 +164,5 @@ export function AttendancePanel({ eventId, eventStatus, initialView = 'attendanc
 }
 
 function initials(member: AttendanceMember) {
-  return `${member.firstName.charAt(0)}${member.lastName.charAt(0)}`.toUpperCase() || '—';
+  return getUserInitials(member.firstName, member.lastName);
 }

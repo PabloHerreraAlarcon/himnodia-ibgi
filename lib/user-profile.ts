@@ -3,16 +3,94 @@ export const PROFILE_IMAGE_MAX_OUTPUT_BYTES = 450 * 1024;
 export const PROFILE_IMAGE_MAX_EDGE = 512;
 export const PROFILE_IMAGE_QUALITY = 0.82;
 
+export type AuthenticatedUserIdentity = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  displayName: string;
+  email: string;
+  role: 'admin' | 'coordinator' | 'musician' | null;
+  avatarUrl: string;
+  initials: string;
+};
+
 export function userDisplayName(firstName: string, lastName: string) {
   return [firstName.trim(), lastName.trim()].filter(Boolean).join(' ') || 'Integrante IBGI';
 }
 
-export function userInitials(firstName: string, lastName: string) {
-  const initials = [firstName, lastName]
-    .map(value => value.trim()[0]?.toLocaleUpperCase('es-CL'))
-    .filter(Boolean)
-    .join('');
-  return initials || 'IB';
+/**
+ * Obtiene las iniciales canónicas de un usuario o integrante.
+ * Soporta firstName y lastName separados, o un único nombre completo / cadena identificadora.
+ *
+ * Reglas:
+ * - Si existen nombre y apellido: primera letra de firstName + primera letra de lastName (ej. 'David', 'Navarro' -> 'DN').
+ * - Si solo existe nombre (o una sola palabra): primera letra (ej. 'David' -> 'D', nunca 'DD').
+ * - Si es nombre completo en un solo string: primera letra de la primera palabra + primera letra de la última (ej. 'David Navarro' -> 'DN').
+ * - Si es correo: primera letra del usuario antes de @ (ej. 'equipodealabanza.ibgi@gmail.com' -> 'E', nunca 'EE').
+ * - Normaliza mayúsculas en español de Chile, espacios múltiples y acentos.
+ * - Fallback: 'IB'.
+ */
+export function getUserInitials(firstNameOrFullName: string, lastName?: string): string {
+  const cleanFirst = (firstNameOrFullName ?? '').trim().replace(/\s+/g, ' ');
+  const cleanLast = (lastName ?? '').trim().replace(/\s+/g, ' ');
+
+  if (cleanFirst && cleanLast) {
+    const f = cleanFirst[0]?.toLocaleUpperCase('es-CL') ?? '';
+    const l = cleanLast[0]?.toLocaleUpperCase('es-CL') ?? '';
+    return `${f}${l}` || 'IB';
+  }
+
+  const single = cleanFirst || cleanLast;
+  if (!single) return 'IB';
+
+  if (single.includes('@')) {
+    const localPart = single.split('@')[0]?.trim() ?? '';
+    const char = localPart[0]?.toLocaleUpperCase('es-CL');
+    return char || 'IB';
+  }
+
+  const parts = single.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    const f = parts[0][0]?.toLocaleUpperCase('es-CL') ?? '';
+    const l = parts[parts.length - 1][0]?.toLocaleUpperCase('es-CL') ?? '';
+    return `${f}${l}` || 'IB';
+  }
+
+  const char = parts[0]?.[0]?.toLocaleUpperCase('es-CL');
+  return char || 'IB';
+}
+
+export const userInitials = getUserInitials;
+
+export function buildAuthenticatedUserIdentity(params: {
+  id?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  displayName?: string | null;
+  email?: string | null;
+  role?: 'admin' | 'coordinator' | 'musician' | null;
+  photoUrl?: string | null;
+}): AuthenticatedUserIdentity {
+  const firstName = params.firstName?.trim() || '';
+  const lastName = params.lastName?.trim() || '';
+  const hasFirstOrLast = Boolean(firstName || lastName);
+  const canonicalDisplayName = hasFirstOrLast
+    ? userDisplayName(firstName, lastName)
+    : params.displayName?.trim() || params.email?.split('@')[0] || 'Integrante IBGI';
+  const initials = hasFirstOrLast
+    ? getUserInitials(firstName, lastName)
+    : getUserInitials(canonicalDisplayName);
+
+  return {
+    id: params.id || '',
+    firstName,
+    lastName,
+    displayName: canonicalDisplayName,
+    email: params.email || '',
+    role: params.role || null,
+    avatarUrl: params.photoUrl || '/api/profile/avatar',
+    initials,
+  };
 }
 
 export function roleLabel(role: 'admin' | 'coordinator' | 'musician' | null | undefined) {
