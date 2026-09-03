@@ -7,7 +7,7 @@ import { ensureCatalogSchema } from '../../../db/ensure-schema';
 import { auditLog, contributors, resources, songContributors, songResearchSources, songs, songThemes, themes } from '../../../db/schema';
 import { loadCatalogPayload, participationOptions } from '../../../lib/catalog';
 import { musicalKeyValues } from '../../../lib/musical-keys';
-import { timeSignatureValues } from '../../../lib/time-signatures';
+import { MAX_TIME_SIGNATURE_LENGTH, timeSignatureValues } from '../../../lib/time-signatures';
 import { sameOrigin } from '../../auth/server';
 import { fileMatchesDeclaredType } from '../../../lib/upload-validation';
 import { mutationAllowed } from '../../../lib/mutation-rate-limit';
@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
   const category = (CATEGORIES.has(requestedCategory) ? requestedCategory : 'hymn') as 'hymn' | 'worship' | 'exaltation';
   const instrumentation = field(form, 'instrumentation', 40, false);
   const musicalKey = field(form, 'musicalKey', 12, false);
-  const timeSignature = field(form, 'timeSignature', 8, false);
+  const timeSignature = field(form, 'timeSignature', MAX_TIME_SIGNATURE_LENGTH, false);
   const bpm = optionalNumberField(form, 'bpm', 30, 260);
   const publicationIntent = form.get('publicationIntent') === 'draft' ? 'draft' : 'publish';
   const scripture = field(form, 'scripture', 800, false);

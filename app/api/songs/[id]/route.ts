@@ -7,7 +7,7 @@ import { contributors, resources, songResearchSources, songs, themes } from '../
 import { getAccessContext } from '../../../permissions';
 import { musicalKeyValues } from '../../../../lib/musical-keys';
 import { participationOptions } from '../../../../lib/catalog';
-import { timeSignatureValues } from '../../../../lib/time-signatures';
+import { MAX_TIME_SIGNATURE_LENGTH, timeSignatureValues } from '../../../../lib/time-signatures';
 import { sameOrigin } from '../../../auth/server';
 import { fileMatchesDeclaredType } from '../../../../lib/upload-validation';
 import { mutationAllowed } from '../../../../lib/mutation-rate-limit';
@@ -45,7 +45,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   const authors=uniqueList(field(form,'authors',500)), themeNames=uniqueList(field(form,'themes',500));
   const year=yearField(form), bpm=numberField(form,'bpm',30,260);
   const requestedCategory=field(form,'category',20), category=(categories.has(requestedCategory)?requestedCategory:'hymn') as 'hymn'|'worship'|'exaltation';
-  const instrumentation=field(form,'instrumentation',40), musicalKey=field(form,'musicalKey',12), timeSignature=field(form,'timeSignature',8), scripture=field(form,'scripture',800);
+  const instrumentation=field(form,'instrumentation',40), musicalKey=field(form,'musicalKey',12), timeSignature=field(form,'timeSignature',MAX_TIME_SIGNATURE_LENGTH), scripture=field(form,'scripture',800);
   const publicationIntent=field(form,'publicationIntent',12);
   const lyrics=field(form,'lyrics',20000), history=field(form,'history',12000), directorNotes=field(form,'directorNotes',8000);
   const requiresAttention=form.get('requiresAttention')==='on'||form.get('requiresAttention')==='true'?1:0;
