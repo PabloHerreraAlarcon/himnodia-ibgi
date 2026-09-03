@@ -267,19 +267,584 @@ Para evitar la pérdida accidental de datos por scripts de rotación:
 
 ## 14. Definición de la Siguiente Fase: HAL-BDR-01D
 
-La siguiente fase se define formalmente como:
+La fase HAL-BDR-01D se define formalmente como:
 
 ### HAL-BDR-01D: IMPLEMENTATION PLAN FOR BACKUP AUTOMATION
 
 > [!IMPORTANT]
-> **HAL-BDR-01D ES EXCLUSIVAMENTE UN PLAN DE IMPLEMENTACIÓN TÉCNICO (NO IMPLEMENTACIÓN REAL).**  
-> La implementación efectiva en código e infraestructura se llevará a cabo en una fase posterior una vez aprobado el plan.
+> **HAL-BDR-01D ES EXCLUSIVAMENTE UN PLAN DE IMPLEMENTACIÓN TÉCNICO (NO IMPLEMENTACIÓN REAL).**
+> Este documento establece todos los contratos, esquemas, layouts y protocolos de prueba necesarios para que la fase posterior de implementación se ejecute sin requerir nuevas definiciones arquitectónicas en caliente.
 
-Su alcance técnico consistirá en detallar:
-1. **Especificación del Workflow:** Estructura declarativa completa de `.github/workflows/backup-d1.yml` (triggers, steps, runner setup).
-2. **Diseño de Scripts Ejecutores:** Especificación del script de Node.js que orquestará la exportación, validación física, hashing SHA-256, generación de manifest, subida a R2 y *Quick Restore Test*.
-3. **Identidades e Idempotencia:** Implementación de `backupId` determinista y `jobAttemptId` en los manifests.
-4. **Layout de Storage en R2:** Estructura de prefijos en bucket (`backups/daily/`, `backups/weekly/`, `manifests/`).
-5. **Matriz de Secretos y Permisos IAM:** Configuración mínima requerida en GitHub Secrets (`CF_ACCOUNT_ID`, `CF_DATABASE_ID`, `CF_D1_BACKUP_TOKEN`, credenciales R2).
-6. **Diseño de Restore Tests:** Implementación del *Quick Restore Test* y criterios de activación del *Full D1 Restore Test*.
-7. **Estrategia de Rollback y Plan de Pruebas Pre-Producción:** Protocolo para probar el pipeline en un entorno de staging antes de habilitar el cron sobre la base de producción.
+## 15. HAL-BDR-01D.1 — Plan de Implementación Técnica Consolidado
+
+### 15.1. Contrato de Arquitectura General
+El flujo de automatización se implementará desacoplando estrictamente el cómputo de producción de la orquestación de respaldo:
+```text
+[GITHUB ACTIONS SCHEDULER (03:00 UTC)]
+                 │
+                 ▼
+     [1] EXPORTACIÓN D1 VIA CLI
+                 │
+                 ▼
+     [2] VALIDACIÓN FÍSICA Y HASHING SHA-256
+                 │
+                 ▼
+     [3] GENERACIÓN DE CAPTURE MANIFEST INMUTABLE
+                 │
+                 ▼
+     [4] CARGA ATÓMICA A CLOUDFLARE R2 (SQL ──► VERIFICACIÓN ──► MANIFEST)
+                 │
+                 ▼
+     [5] REGISTRO DE CICLO DE VIDA (LIFECYCLE RECORD) Y CLASIFICACIÓN GFS
+                 │
+                 ▼
+     [6] QUICK RESTORE TEST (SEMANAL EN RUNNER AISLADO) ──► VERIFICATION RECORD
+                 │
+                 ▼
+     [7] EVALUACIÓN DE ESTADO DE SALUD (HEALTH REGISTRY)
+```
+
+### 15.2. Layout Lógico de Almacenamiento en Cloudflare R2
+Para garantizar orden determinista, búsquedas eficientes y compatibilidad nativa con la evolución hacia multitenancy sin requerir migraciones de prefijos en el futuro, el bucket `himnodia-backups` adoptará la siguiente estructura jerárquica:
+
+```text
+r2://himnodia-backups/
+└── v1/environments/production/databases/himnodia-ibgi/
+    ├── snapshots/
+    │   ├── 2026/09/himnodia-production-daily-2026-09-04T03-00-00Z.sql
+    │   └── pre-change/himnodia-production-pre-change-migration-0019-2026-09-10T14-00-00Z.sql
+    ├── manifests/                               <-- [CAPTURE MANIFESTS — INMUTABLES]
+    │   ├── 2026/09/himnodia-production-daily-2026-09-04T03-00-00Z.manifest.json
+    │   └── pre-change/himnodia-production-pre-change-migration-0019-2026-09-10T14-00-00Z.manifest.json
+    ├── lifecycle/                               <-- [LIFECYCLE RECORDS — RECALCULABLES]
+    │   ├── himnodia-production-daily-2026-09-04.lifecycle.json
+    │   └── himnodia-production-pre-change-migration-0019.lifecycle.json
+    ├── verifications/                           <-- [VERIFICATION RECORDS — POR AUDITORÍA]
+    │   └── himnodia-production-daily-2026-09-04/
+    │       ├── 2026-09-06T23-05-00Z-quick.verify.json
+    │       └── 2026-10-01T02-00-00Z-full-d1.verify.json
+    ├── orphans/                                 <-- [CUARENTENA DE SNAPSHOTS SIN MANIFEST]
+    ├── tombstones/                              <-- [REGISTRO DE TENANTS DADOS DE BAJA]
+    └── health/
+        └── latest-status.json                   <-- [ESTADO OPERACIONAL CONSOLIDADO]
+```
+
+### 15.3. Contrato de Identidades: `backupType` vs `retentionClasses`
+
+> [!IMPORTANT]
+> **REGLA DE CONSERVACIÓN: UN SNAPSHOT FÍSICO ÚNICO**
+> `DAILY`, `WEEKLY`, `MONTHLY` y `YEARLY` **NO representan snapshots físicos independientes**.
+> Se produce un único snapshot físico diario (`backupType = "DAILY"`). Dicho snapshot es clasificado y promovido lógicamente a las clases de retención correspondientes (`retentionClasses = ["DAILY", "WEEKLY", "MONTHLY"]`) por el Evaluador de Retención.
+
+#### A. Tipos de Backup Físico (`backupType`)
+Identifica el evento operacional que originó el snapshot físico:
+1. `DAILY`: Snapshot rutinario diario de la plataforma.
+2. `PRE_CHANGE`: Snapshot preventivo obligatorio previo a migraciones o cambios estructurales.
+3. `MANUAL_EMERGENCY`: Snapshot ad-hoc solicitado por un operador autorizado ante contingencias.
+
+#### B. Clases de Retención Lógica (`retentionClasses`)
+Determinan las reglas temporales de conservación aplicadas al snapshot:
+1. `DAILY`: Retención estándar de 7 días.
+2. `WEEKLY`: Retención consolidada dominical de 28 días (4 semanas).
+3. `MONTHLY`: Retención de día 1 de mes de 365 días (12 meses).
+4. `YEARLY`: Retención histórica de largo plazo (31 de diciembre).
+5. `PRE_CHANGE`: Retención vinculada al ciclo de la versión/migración ($\ge 90\text{ días}$).
+6. `MANUAL_PROTECTED`: Retención extendida protegida contra poda rutinaria ($\ge 60\text{ días}$).
+
+#### C. Identificador Lógico Determinista (`backupId`)
+Identifica de forma única el punto de recuperación lógico. Múltiples reintentos de una tarea programada convergen exactamente al mismo `backupId`:
+- **Formato:** `himnodia:<environment>:<database>:<backupType>:<windowIdentifier>`
+- **Ejemplos:**
+  - *DAILY:* `himnodia:production:ibgi:daily:2026-09-04`
+  - *PRE_CHANGE:* `himnodia:production:ibgi:pre-change:migration-0019:2026-09-10T14-00-00Z`
+  - *MANUAL_EMERGENCY:* `himnodia:production:ibgi:manual-emergency:audit-investigation:2026-09-05T12-30-00Z`
+
+#### D. Identificador de Intento Físico (`jobAttemptId`)
+Identifica la ejecución física del runner en CI (UUID v4 o run attempt number):
+- *Ejemplo:* `jobAttemptId = "att-550e8400-e29b-41d4-a716-446655440000"`
+
+### 15.4. Contrato de Nomenclatura de Archivos
+- **Snapshot SQL:** `<prefix>/snapshots/<YYYY>/<MM>/himnodia-<environment>-<backupType>-<timestamp_utc>.sql`
+- **Capture Manifest:** `<prefix>/manifests/<YYYY>/<MM>/himnodia-<environment>-<backupType>-<timestamp_utc>.manifest.json`
+- **Lifecycle Record:** `<prefix>/lifecycle/<backupId_slug>.lifecycle.json`
+- **Verification Record:** `<prefix>/verifications/<backupId_slug>/<timestamp_utc>-<type>.verify.json`
+
+### 15.5. Arquitectura de Metadatos: Separación de Documentos
+
+Para preservar de forma inmutable la evidencia del snapshot capturado y permitir a la vez la evolución del ciclo de vida y auditoría, se dividen formalmente tres documentos:
+
+#### A. Capture Manifest (Inmutable) — `*.manifest.json`
+Se genera y publica una única vez. Tras su publicación, queda permanentemente congelado:
+
+> [!NOTE]
+> The following payload is illustrative and MUST NOT be interpreted as a production snapshot or canonical production counts.
+> The example uses an illustrative subset of real canonical schema table names and does not represent the complete production inventory. En runtime real, `databaseSnapshot.tableInventory` SIEMPRE será el inventario COMPLETO descubierto dinámicamente durante la captura, y `databaseSnapshot.tableCounts` contendrá exactamente las mismas claves.
+
+```json
+{
+  "manifestType": "himnodia-bdr-capture-manifest",
+  "schemaVersion": "1.0.0",
+  "identity": {
+    "backupId": "himnodia:production:ibgi:daily:2026-09-04",
+    "jobAttemptId": "att-00000000-0000-0000-0000-000000000000",
+    "attemptNumber": 1
+  },
+  "context": {
+    "environment": "production",
+    "databaseName": "himnodia-ibgi-production",
+    "databaseId": "00000000-0000-0000-0000-000000000000",
+    "tenantId": "ibgi",
+    "sourceCommit": "0123456789abcdef0123456789abcdef01234567",
+    "workerVersion": null,
+    "databaseSchema": {
+      "latestMigration": "0018_add_is_historical_record",
+      "migrationCount": 18
+    }
+  },
+  "databaseSnapshot": {
+    "tableInventory": [
+      "audit_log",
+      "contributors",
+      "event_attendance",
+      "event_songs",
+      "ministry_events",
+      "resources",
+      "song_contributors",
+      "song_themes",
+      "songs",
+      "themes",
+      "users"
+    ],
+    "tableCounts": {
+      "audit_log": 42,
+      "contributors": 15,
+      "event_attendance": 28,
+      "event_songs": 35,
+      "ministry_events": 10,
+      "resources": 20,
+      "song_contributors": 30,
+      "song_themes": 25,
+      "songs": 50,
+      "themes": 12,
+      "users": 8
+    }
+  },
+  "artifact": {
+    "filename": "himnodia-production-daily-2026-09-04T03-00-00Z.sql",
+    "r2Key": "v1/environments/production/databases/himnodia-ibgi/snapshots/2026/09/himnodia-production-daily-2026-09-04T03-00-00Z.sql",
+    "sizeBytes": 123456,
+    "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "mimeType": "application/sql"
+  },
+  "capture": {
+    "backupType": "DAILY",
+    "scheduledAt": "2026-09-04T03:00:00.000Z",
+    "startedAt": "2026-09-04T03:00:15.000Z",
+    "completedAt": "2026-09-04T03:00:30.000Z"
+  },
+  "audit": {
+    "createdBy": "github-actions:backup-d1",
+    "triggerType": "scheduled_cron"
+  }
+}
+```
+
+#### B. Lifecycle Record (Gobernanza de Retención) — `*.lifecycle.json`
+Registra la gobernanza operativa de retención.
+
+> [!IMPORTANT]
+> **SEMÁNTICA DE RECONSTRUCCIÓN: ESTADO ACTUAL DERIVADO vs HISTORIAL OPERATIVO**
+> - **Estado Actual Derivado (Derived Current State):** Si el Lifecycle Record se perdiera o corrompiera, el sistema puede recalcular un estado de retención seguro y conservador a partir del Capture Manifest inmutable, los Verification Records, la política GFS normativa vigente y los timestamps.
+> - **Historial Operativo (Historical Operating Record):** El registro original puede contener metadatos que **NO son completamente reconstruibles** (ej. timestamp exacto de `markedExpiredAt`, motivos manuales de protección, identidades de operadores, overrides autorizados o bitácoras de auditoría de decisiones).
+> - **Principio de Retención Conservadora (Fail-Safe):** Ante cualquier pérdida o discrepancia en el Lifecycle Record, el reconciliador opera en modo **FAIL-SAFE / CONSERVATIVE RETENTION**: asume la retención más protectora y **jamás ejecuta una eliminación física basada en información reconstruida ambigua**.
+
+```json
+{
+  "recordType": "himnodia-bdr-lifecycle-record",
+  "schemaVersion": "1.0.0",
+  "backupId": "himnodia:production:ibgi:daily:2026-09-04",
+  "lifecycleState": "ACTIVE",
+  "retentionClasses": ["DAILY", "WEEKLY", "MONTHLY"],
+  "createdAt": "2026-09-04T03:00:32.450Z",
+  "expiresAt": "2027-09-04T23:59:59.000Z",
+  "markedExpiredAt": null,
+  "deletedAt": null,
+  "protection": {
+    "deletionProtected": true,
+    "protectionReason": "Class MONTHLY active until 2027-09-04"
+  },
+  "lastEvaluatedAt": "2026-09-06T23:30:00.000Z"
+}
+```
+
+#### C. Verification Record (Registro de Auditoría) — `*.verify.json`
+Registra de forma histórica cada auditoría de restauración ejecutada sobre el snapshot:
+```json
+{
+  "recordType": "himnodia-bdr-verification-record",
+  "schemaVersion": "1.0.0",
+  "verificationId": "ver-00000000-0000-0000-0000-000000000001",
+  "backupId": "himnodia:production:ibgi:daily:2026-09-04",
+  "verifiedAt": "2026-09-06T23:05:00.000Z",
+  "verificationType": "QUICK_RESTORE_SQLITE",
+  "environment": "github-actions-runner",
+  "checks": {
+    "sha256Match": true,
+    "integrityCheck": "ok",
+    "foreignKeyViolations": 0,
+    "tablesDiscovered": 11,
+    "dynamicTablesMatched": true,
+    "invariantsPassed": true,
+    "orphanRecordsDetected": 0
+  },
+  "outcome": "PASSED",
+  "durationMs": 2450
+}
+```
+
+#### D. Especificación de Metadatos, Campos Obligatorios e Invariantes
+
+##### 1. Identificación del Contrato y Desambiguación de Versiones
+- **`manifestType` (Raíz):** Identificador explícito del tipo de documento (`"himnodia-bdr-capture-manifest"`). Es **obligatorio** y previene colisiones con otros artefactos o registros de ciclo de vida.
+- **`schemaVersion` (Raíz):** Versión del contrato de la aplicación (`"1.0.0"`). Es **obligatorio**.
+- **Tratamiento de JSON Schema (`$schema` / `$id`):** En el estándar JSON Schema, `$schema` identifica el dialecto o metaschema oficial (ej. `https://json-schema.org/draft/2020-12/schema`), mientras que `$id` identifica la URI del esquema formal. Por tanto, las instancias de manifiesto **no incluyen `$schema` inventando URLs públicas inexistentes**. Cuando en HAL-BDR-01E se implemente un archivo de validación JSON Schema formal (o validador Zod), dicho archivo de definición podrá contener su `$schema` canónico estándar y su `$id`, pero las instancias en runtime se identifican exclusivamente mediante `manifestType` y `schemaVersion`.
+- **`context.databaseSchema` (Metadatos de D1):** Estructura subordinada que registra el estado del motor de migraciones (`latestMigration`, `migrationCount`). Es metadato informativo complementario y **nunca** la autoridad del inventario físico para Quick Restore.
+
+##### 2. Clasificación: Campos Obligatorios vs Metadatos Opcionales
+- **Requeridos para Validez del Backup (`VALID`):**
+  - `manifestType` (`"himnodia-bdr-capture-manifest"`)
+  - `schemaVersion` (`"1.0.0"`)
+  - `identity.backupId`, `identity.jobAttemptId`, `identity.attemptNumber`
+  - `context.environment`, `context.databaseName`, `context.databaseId`, `context.tenantId`
+  - `databaseSnapshot.tableInventory`, `databaseSnapshot.tableCounts`
+  - `artifact.filename`, `artifact.r2Key`, `artifact.sizeBytes` ($> 0$), `artifact.sha256` ($64\text{ caracteres hex}$), `artifact.mimeType`
+  - `capture.backupType`, `capture.scheduledAt`, `capture.startedAt`, `capture.completedAt`
+  - `audit.createdBy`, `audit.triggerType`
+- **Metadatos de Contexto Opcionales:**
+  - `context.sourceCommit` (`string | null`): Commit Git originario cuando esté disponible en el runner.
+  - `context.workerVersion` (`string | null`): Versión del Worker de Cloudflare. **Regla de Resiliencia:** El respaldo de D1 **nunca** fallará ni quedará en estado `INVALID` por la imposibilidad de resolver la versión del Worker.
+  - `context.databaseSchema.latestMigration` (`string | null`)
+  - `context.databaseSchema.migrationCount` (`number | null`)
+
+##### 3. Invariantes Contractuales de `databaseSnapshot`
+1. **`tableInventory`:** Array no vacío de cadenas de texto únicas (`Set(tableInventory).size === tableInventory.length`), ordenadas determinísticamente de forma lexicográfica, obtenidas dinámicamente durante la exportación.
+2. **`tableCounts`:** Mapa `Record<string, number>` donde cada valor es un entero no negativo ($\ge 0$).
+3. **Paridad Estricta de Claves:**
+   $$\operatorname{sort}(\operatorname{keys}(\text{tableCounts})) \equiv \operatorname{sort}(\text{tableInventory})$$
+   No se permite ninguna tabla en `tableInventory` sin su conteo correspondiente en `tableCounts`, ni conteos para tablas no inventariadas.
+
+---
+
+### 15.6. Modelo de Estados Desacoplado (Separated Dimensions)
+
+Para prevenir transiciones inconsistentes (ej. mezclar el estado físico de un archivo con el estado de salud de la plataforma o su retención), se establecen cuatro dimensiones de estado totalmente ortogonales:
+
+```text
+┌─────────────────────────┬─────────────────────────┬─────────────────────────┬─────────────────────────┐
+│     ARTIFACT STATE      │   VERIFICATION STATE    │     LIFECYCLE STATE     │      HEALTH STATE       │
+├─────────────────────────┼─────────────────────────┼─────────────────────────┼─────────────────────────┤
+│ • REQUESTED             │ • UNVERIFIED            │ • ACTIVE                │ • HEALTHY               │
+│ • EXPORTING             │ • VERIFYING             │ • EXPIRED (Grace 72h)   │ • WARNING / DEGRADED    │
+│ • EXPORTED              │ • VERIFIED              │ • DELETED               │ • CRITICAL              │
+│ • VALIDATED             │ • VERIFICATION_FAILED   │                         │                         │
+│ • UPLOADING             │                         │                         │                         │
+│ • STORED                │                         │                         │                         │
+│ • VALID                 │                         │                         │                         │
+│ • FAILED                │                         │                         │                         │
+└─────────────────────────┴─────────────────────────┴─────────────────────────┴─────────────────────────┘
+```
+- **Independencia Operativa:** Un snapshot puede tener `Artifact State = VALID`, `Verification State = VERIFIED`, encontrarse en `Lifecycle State = ACTIVE` y el subsistema operar en `Health State = HEALTHY`.
+- Al vencer su período de retención, su Lifecycle State transiciona a `EXPIRED` sin alterar el hecho histórico de que el artefacto físico continúa siendo `VALID` y fue `VERIFIED`.
+
+---
+
+### 15.7. Protocolo de Idempotencia y Revalidación Estricta
+
+Cuando un runner de GitHub Actions inicia la ejecución de un `backupId` planificado:
+
+1. **Consulta de Existencia Previa:** Comprueba si ya existe el Capture Manifest correspondiente a ese `backupId`.
+2. **Validación Exhaustiva (Anti-Falsos Positivos):**
+   > [!CAUTION]
+   > **PROHIBICIÓN:** Jamás se aceptará la validez de un snapshot existente basándose únicamente en el `Content-Length` o coincidencia de tamaño.
+
+   Para aceptar un snapshot previo como válido y saltar la regeneración, se deben satisfacer **todos** los siguientes criterios:
+   - El `backupId` dentro del manifest coincide exactamente.
+   - El esquema del manifest es formalmente válido y parseable.
+   - El objeto binario `.sql` existe en R2 en la ruta exacta registrada.
+   - El tamaño `sizeBytes` del objeto en R2 coincide con el manifest.
+   - El hash SHA-256 está registrado y no es nulo ni vacío.
+   - El estado del artefacto registrado es `VALID`.
+3. **Verificación Fuerte (Strong Revalidation):** Si el job fue lanzado por un reintento manual o existen indicios de fallo previo, el runner descarga el binario, recalcula su hash SHA-256 en memoria y valida la coincidencia criptográfica.
+4. **Recuperación ante Subida Incompleta:** Si el intento previo falló en `UPLOADING`, el nuevo runner genera un nuevo `jobAttemptId`, sobrescribe limpiamente el binario temporal y publica el Capture Manifest solo tras certificar el hash.
+
+---
+
+### 15.8. Estrategia de Exportación (`export-runner.mjs`)
+- Invocación estándar de la CLI: `npx wrangler d1 export himnodia-ibgi-production --remote --output=<tempPath>`.
+- Captura de `exitCode`, `stdout`, `stderr`. Timeout de proceso de 5 minutos.
+- Limpieza incondicional de temporales en bloque `finally`.
+
+---
+
+### 15.9. Pipeline de Validación de Artefacto (`validate-snapshot.mjs`)
+Para declarar un artefacto como `VALID`:
+1. `exitCode === 0` en el comando de exportación.
+2. Archivo físico generado con `sizeBytes > 0`.
+3. Contiene sentencias SQL estándar (`CREATE TABLE`, `INSERT INTO`) y cabeceras reconocibles de SQLite.
+4. Cálculo en streaming del hash SHA-256 completado.
+5. Carga binaria exitosa a R2 y confirmación de tamaño.
+6. Publicación atómica del Capture Manifest.
+
+---
+
+### 15.10. Quick Restore Test con Descubrimiento Dinámico de Tablas
+
+Se descarta la validación rígida de un número fijo de tablas. El procedimiento descubre dinámicamente el esquema a partir del propio Capture Manifest inmutable:
+
+```text
+[DESCARGA SQL Y MANIFEST] ──► [RE-VERIFICACIÓN SHA-256] ──► [INSTANCIA TEMP node:sqlite]
+                                                                      │
+                                                                      ▼
+                                                      [IMPORT CON FK OFF/ON]
+                                                                      │
+                                                                      ▼
+                                                  [PRAGMA integrity_check == 'ok']
+                                                                      │
+                                                                      ▼
+                                                  [PRAGMA foreign_key_check == 0]
+                                                                      │
+                                                                      ▼
+                                                  [DESCUBRIMIENTO DINÁMICO DE TABLAS]
+                                                  expected: databaseSnapshot.tableInventory
+                                                  restored: sqlite_master
+                                                                      │
+                                                                      ▼
+                                                  [COMPARACIÓN DE CONTEOS POR TABLA]
+                                                  restored counts vs databaseSnapshot.tableCounts
+                                                                      │
+                                                                      ▼
+                                                  [INVARIANTES CRÍTICAS DEL ESQUEMA CANÓNICO]
+                                                  • resources referencian a songs válidas
+                                                  • song_contributors sin referencias huérfanas
+                                                  • song_themes sin referencias huérfanas
+                                                  • event_songs referencian events y songs válidos
+                                                  • event_song_assignments con usuarios válidos
+                                                  • Tabla users no vacía
+                                                                      │
+                                                                      ▼
+                                                  [REGISTRO VERIFICATION RECORD]
+```
+
+- **Comparación Contra Sí Mismo:** `expectedTableInventory` se toma directamente de `databaseSnapshot.tableInventory` en el Capture Manifest. La base restaurada se compara contra el estado capturado durante esa misma exportación, garantizando compatibilidad absoluta cuando se agreguen las tablas 25, 26 o sucesivas.
+- **Detección de Tablas Faltantes o Inesperadas:** El script detecta cualquier discrepancia entre las tablas registradas y las creadas en SQLite. El censo en `d1_migrations` se audita como una invariante complementaria, pero **no** como la autoridad única del inventario físico.
+
+---
+
+### 15.11. Full D1 Restore Test: Política de Seguridad por Lista Blanca Positiva
+
+> [!WARNING]
+> **SEGURIDAD POR LISTA BLANCA POSITIVA (POSITIVE ALLOWLIST):**
+> Se descarta la seguridad basada en heurísticas negativas (ej. "el nombre no contiene la palabra production"). La protección contra escrituras o borrados accidentales en producción se implementa mediante una **Positive Allowlist estricta** que opera en modo cerrado (*Fail-Closed*).
+
+1. **Entorno Explícito Requerido:** El runner debe tener configurada obligatoriamente la variable de entorno `TARGET_ENVIRONMENT = "disaster-recovery-test"`.
+2. **Creación Efímera y Captura de ID:** El job invoca la API de D1 para crear una base temporal con nombre prefijado `himnodia-dr-test-<jobAttemptId>`. La API retorna un `temporaryDatabaseId` único asignado por Cloudflare.
+3. **Bloqueo Operacional:** Toda operación posterior de importación, consulta de validación y borrado final **únicamente puede ejecutarse apuntando al `temporaryDatabaseId` capturado en memoria**.
+4. **Fallo Cerrado (*Fail-Closed*):** Si el script no puede certificar criptográfica y programáticamente que el target es exactamente el `temporaryDatabaseId` efímero generado para esta ejecución, el pipeline aborta de inmediato con excepción fatal.
+
+---
+
+### 15.12. Protocolo de Carga Atómica a R2 (Commit de Backup)
+1. Subida del binario `.sql` a `snapshots/`.
+2. Verificación de transporte (`HeadObject`).
+3. Subida del Capture Manifest a `manifests/`.
+4. Creación/actualización del Lifecycle Record inicial (`lifecycleState = "ACTIVE"`).
+
+---
+
+### 15.13. Registro Canónico y Descubrimiento (Registry)
+- **Autoridad Primaria:** Listado de objetos bajo `manifests/` en R2 (`s3:ListObjectsV2`).
+- **Resiliencia ante Desastre Total:** Si D1 es destruida por completo, el bucket de R2 contiene la totalidad de los datos y metadatos necesarios para reconstruir el catálogo y restaurar la base sin consultar D1.
+
+---
+
+### 15.14. Evaluador de Retención y Regla sobre Cloudflare R2
+- **Ejecución:** Semanal (domingos a las 23:30 UTC).
+- **Lógica GFS en UTC:** Evalúa expiración de clases (`DAILY`: 7d, `WEEKLY`: 28d, `MONTHLY`: 365d).
+- **Reclasificación Lógica:** Actualiza las `retentionClasses` en el Lifecycle Record sin duplicar archivos binarios.
+- **Regla Inviolable:** **Las Lifecycle Rules de Cloudflare R2 NUNCA decidirán el borrado de backups.** La autoridad de retención reside exclusivamente en el Evaluador de Retención.
+- **Transición:** Al expirar todas las clases, el Lifecycle Record transiciona a `lifecycleState = "EXPIRED"` y estampa `markedExpiredAt = now()`.
+
+---
+
+### 15.15. Salvaguardas de Poda y Manejo de Huérfanos
+
+#### A. Salvaguardas Pre-Borrado Físico
+Antes de ejecutar la eliminación física de un objeto:
+1. Verifica que existe al menos otro backup con `Verification State = VERIFIED`.
+2. Inmunidad absoluta del último `VERIFIED`, del único `MONTHLY` de un mes activo y de los `PRE_CHANGE` vigentes.
+3. Requiere que el candidato haya permanecido $\ge 72\text{ horas}$ en estado `EXPIRED` (Período de Gracia).
+4. Revalidación en caliente de políticas inmediatamente antes de invocar `DeleteObject`.
+
+#### B. Protocolo de Cuarentena Lógica de Huérfanos (`UNINDEXED_ORPHAN`)
+Si el Evaluador de Retención detecta un archivo `.sql` en storage que carece de Capture Manifest asociado:
+- **No se mueve físicamente el archivo SQL:** Mover objetos en storage introduce mutaciones innecesarias antes del diagnóstico. El snapshot SQL **permanece intacto en su `objectKey` original**.
+- **Registro de Cuarentena Lógica:** Se crea un documento independiente:
+  `orphans/<orphanId>.json`
+  con los campos:
+  ```json
+  {
+    "orphanId": "orph-990e8400-e29b-41d4-a716-446655440099",
+    "objectKey": "v1/environments/production/databases/himnodia-ibgi/snapshots/2026/09/himnodia-production-daily-2026-09-04T03-00-00Z.sql",
+    "firstSeenAt": "2026-09-04T03:45:00.000Z",
+    "lastSeenAt": "2026-09-04T03:45:00.000Z",
+    "sizeBytes": 1120870,
+    "sha256": null,
+    "candidateBackupId": "himnodia:production:ibgi:daily:2026-09-04",
+    "reason": "SNAPSHOT_WITHOUT_MANIFEST",
+    "status": "DETECTED"
+  }
+  ```
+- **Máquina de Estados del Huérfano:** `DETECTED` $\rightarrow$ `INVESTIGATING` $\rightarrow$ `RECONCILED` (o `AUTHORIZED_FOR_EXPIRATION`).
+- **Ventana de Reconciliación:** Durante la ventana de 7 días se comprueba si corresponde a un job en curso o fallido a mitad de subida, se busca el manifest pendiente y se intenta reconciliar.
+- **Poda Segura:** Solo si un operador autorizado emite una decisión formal y el huérfano pasa a `AUTHORIZED_FOR_EXPIRATION`, podrá transicionar a `EXPIRED`, cumplir las 72h de gracia y ser eliminado. **Jamás se ejecutan borrados por comodín (*).**
+
+---
+
+### 15.16. Modelo de Salud Operacional (Health Status)
+Registrado en `health/latest-status.json`:
+- `HEALTHY`: Último backup válido $< 26\text{ h}$ Y última verificación exitosa $\le 7\text{ días}$.
+- `WARNING / DEGRADED`: Antigüedad entre 26 y 48 h, o verificación entre 7 y 10 días.
+- `CRITICAL`: Antigüedad $> 48\text{ h}$, fallo en restore o fallos consecutivos $> 1$.
+
+---
+
+### 15.17. Observabilidad y Logs Estructurados
+Logs estructurados a `stdout` en formato JSON sin incluir tokens, credenciales, URLs firmadas ni datos personales.
+
+---
+
+### 15.18. Estrategia de Alertas
+- `INFO`: Resumen semanal de retención y estado operacional.
+- `WARNING`: Tarea diaria demorada ($> 26\text{ h}$), primer reintento recuperado.
+- `CRITICAL`: Fallo persistente de exportación, mismatch SHA-256, fallo en Quick Restore o detección de estado `CRITICAL`. Notificación inmediata por correo.
+
+---
+
+### 15.19. Matriz de Secretos y Permisos IAM
+- `CF_ACCOUNT_ID`: ID de cuenta de Cloudflare.
+- `CF_DATABASE_ID`: ID de producción (`89c13625-8de3-4c58-8d0b-cb59e4fceb1d`).
+- `CF_D1_BACKUP_TOKEN`: Permiso estricto de mínimo privilegio `D1:Read` sobre la base de producción.
+- `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`: Claves S3 limitadas al bucket `himnodia-backups` y prefijo `v1/environments/production/`.
+
+---
+
+### 15.20. Workflow de GitHub Actions (`backup-d1.yml`)
+- Trigger programado: cron `0 3 * * *`.
+- Trigger manual: `workflow_dispatch` (`backup_type`, `reason`, `run_restore_test`).
+- Concurrencia: `group: bdr-production-backup, cancel-in-progress: false`.
+- Timeout: 15 minutos en runner `ubuntu-latest`.
+
+---
+
+### 15.21. Protocolo Pre-Change
+Invocado vía `workflow_dispatch: backup_type = PRE_CHANGE`. Genera `backupId` determinista con timestamp en segundos, exige validación estricta (`VALID`) y *Quick Restore Test* obligatorio si la operación es calificada como `HIGH RISK` antes de autorizar el cambio (**Regla NO-GO**).
+
+---
+
+### 15.22. Protocolo Manual Emergency
+Invocado vía `workflow_dispatch: backup_type = MANUAL_EMERGENCY`. Genera un snapshot ad-hoc con retención mínima protegida de 60 días.
+
+---
+
+### 15.23. Plan de Pruebas con Inyección de Fallos (10 Escenarios)
+Pruebas controladas en staging: fallo de token D1, SQL vacío, alteración de hash SHA-256, corte de red en upload, subida sin manifest, fallo forzado de clave foránea en restore, cancelación abrupta de runner, veto de borrado sobre backup verificado, omisión de secrets y reintento idempotente con manifest preexistente.
+
+---
+
+### 15.24. Ventana de Observación en Sombra y Activación de Borrado Físico
+
+> [!IMPORTANT]
+> **VENTANA DE OBSERVACIÓN EN PRODUCCIÓN (SHADOW OBSERVATION WINDOW):**
+> Se establece una ventana inicial recomendada de **14 a 30 días** en modo sombra (`DRY_RUN_RETENTION = true`).
+> **La activación del borrado físico NO ocurrirá automáticamente al cumplirse el plazo.**
+
+Para autorizar la activación del borrado físico definitivo, se requerirá certificar formalmente:
+1. Salud estable ininterrumpida (`HEALTHY`) durante la ventana de observación.
+2. Verificación de Quick Restore periódica y vigente.
+3. Suite de inyección de fallos superada al 100%.
+4. Reportes de auditoría de retención revisados con **cero candidatos a borrado no explicados**.
+5. Autorización explícita del propietario designado del sistema o del operador autorizado (*explicit authorization by the designated system owner or authorized operator*).
+6. Una fase de activación formal independiente.
+
+---
+
+### 15.25. Plan de Rollback del Sistema BDR
+Desactivación instantánea del workflow comentando `schedule` en GitHub Actions. Preservación absoluta e inmutable de todos los snapshots previos en R2 y retorno al procedimiento manual verificado en HAL-BDR-01A.
+
+---
+
+### 15.26. Compatibilidad Futura Multitenant (SaaS Ready)
+Prefijo de almacenamiento particionado por base de datos (`databases/<database-identifier>/`) y campo `tenantId` en los manifests. Compatible de forma nativa tanto con el Modelo A (D1 compartida) como con el Modelo B (base D1 por iglesia).
+
+---
+
+### 15.27. Secuencia de Implementación por Pull Requests (PRs)
+- **PR-1:** Pure Core & Contracts (`backupId`, SHA-256, parsers, esquemas de manifest/lifecycle/verification, tests unitarios).
+- **PR-2:** Local Validation & Quick Restore Engine (`node:sqlite` con descubrimiento dinámico de tablas).
+- **PR-3:** Storage Adapter (Cliente R2 desacoplado para carga y comprobación de integridad).
+- **PR-4:** Workflow Declarativo & Runner Orchestrator (Modo dry-run / staging).
+- **PR-5:** Retention Evaluator Engine (GFS, Lifecycle Records y 72h de gracia).
+- **PR-6:** Failure Injection Suite & Staging Verification.
+- **PR-7:** Production Shadow Activation (Schedule diario activo con `DRY_RUN_RETENTION = true`).
+
+---
+
+### 15.28. Checklist Obligatorio de Aprobación (GO / NO-GO)
+- [ ] Tests unitarios aprobados al 100%.
+- [ ] Bucket R2 privado y credenciales IAM de mínimo privilegio configuradas en GitHub Secrets.
+- [ ] Token de Cloudflare verificado exclusivamente con permisos `D1:Read`.
+- [ ] Prueba manual en staging exitosa de extremo a extremo.
+- [ ] Quick Restore completado con `integrity_check = ok`, 0 violaciones FK y descubrimiento dinámico validado.
+- [ ] Suite de inyección de fallos superada (10/10 escenarios).
+- [ ] Alertas por correo probadas ante fallos simulados.
+- [ ] Poda física configurada estrictamente en modo sombra (`DRY_RUN_RETENTION = true`).
+- [ ] Procedimiento de fallback manual documentado y accesible.
+- [ ] Autorización explícita del propietario designado del sistema o del operador autorizado (*explicit authorization by the designated system owner or authorized operator*).
+
+---
+
+## 16. Definición de la Siguiente Fase: HAL-BDR-01E
+
+La siguiente fase se define formalmente como:
+
+### HAL-BDR-01E: PURE CORE IMPLEMENTATION & LOCAL CONTRACT TESTS
+
+> [!NOTE]
+> **ALCANCE TÉCNICO ESTRICTO DE HAL-BDR-01E:**
+> Esta fase constituirá una **implementación de código local exclusivamente en Node.js/TypeScript**, pero con **CERO interacción externa**:
+> - **NO** se interactuará con Cloudflare D1 en producción.
+> - **NO** se creará el bucket de Cloudflare R2 en producción.
+> - **NO** se activará ningún workflow programado en GitHub Actions.
+> - **NO** se registrarán secretos reales de producción.
+> - **NO** se realizará deploy ni migraciones.
+
+Su objetivo exclusivo será implementar los contratos y funciones puras del **PR-1**:
+1. Generación determinista de `backupId`, `jobAttemptId` y nombres de archivo canónicos.
+2. Contratos y tipados Zod/TypeScript para `tableInventory` y `tableCounts` en Capture Manifest.
+3. Validadores de esquema para Capture Manifest, Lifecycle Record, Verification Record y Orphan Quarantine Record.
+4. Definición de la suite de invariantes críticas del esquema canónico (`song_contributors`, `song_themes`, `resources`, `event_songs`, `event_song_assignments`).
+5. Funciones utilitarias para cálculo en streaming de hash SHA-256 sobre archivos SQL.
+6. Lógica pura del Evaluador de Retención GFS (clasificación, promociones y cálculo de `expiresAt` en UTC) con soporte para reconstrucción segura y conservadora de estado de ciclo de vida (*safe conservative lifecycle reconstruction*).
+7. Suite exhaustiva de tests unitarios locales automatizados para certificar al 100% el comportamiento de estos contratos antes de conectar cualquier servicio externo, incluyendo específicamente:
+   - Validación de `manifestType` exacto (`"himnodia-bdr-capture-manifest"`).
+   - Validación de `schemaVersion` soportado (`"1.0.0"`).
+   - Rechazo estricto ante `manifestType` desconocido, ausente o no coincidente.
+   - Rechazo estricto ante `schemaVersion` no soportado.
+   - Separación semántica estricta entre el contrato del manifest y los metadatos de `context.databaseSchema`.
+   - Ausencia total de dependencia de una URL `$schema` ficticia en las instancias del Capture Manifest.
+   - Validación de `tableInventory` como inventario completo descubierto dinámicamente en runtime (no hardcodeado).
+   - Validación de unicidad y ordenamiento lexicográfico determinista de `tableInventory`.
+   - Validación de que todos los valores en `tableCounts` son enteros $\ge 0$.
+   - Verificación de paridad estricta de claves: $\operatorname{sort}(\operatorname{keys}(\text{tableCounts})) \equiv \operatorname{sort}(\text{tableInventory})$.
+   - Comportamiento resiliente ante campos opcionales nulos o presentes (`workerVersion`, `sourceCommit`).
+   - Rechazo estricto de manifests malformados (mismatch de claves de inventario, conteos negativos, tablas duplicadas o campos requeridos omitidos).

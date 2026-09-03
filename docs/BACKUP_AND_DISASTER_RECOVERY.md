@@ -538,8 +538,8 @@ La evaluación técnica comparativa formal fue consolidada en el documento arqui
 | **Exclusión Estricta en Git** | **IMPLEMENTED** | `/backups/` en `.gitignore` |
 | **Política Normativa y Gobernanza** | **POLICY DEFINED** | `docs/BACKUP_AND_DISASTER_RECOVERY.md` (HAL-BDR-01B.1) |
 | **Arquitectura de Automatización** | **DECISION APPROVED** | `docs/BACKUP_AUTOMATION_ARCHITECTURE.md` (HAL-BDR-01C) |
-| **Plan de Implementación** | **NEXT PHASE** | Objeto de HAL-BDR-01D |
-| **Cron / Automatización de Tareas** | **NOT AUTOMATED** | Posterior a HAL-BDR-01D |
+| **Plan de Implementación** | **PLAN DEFINED** | Sección 15 de `docs/BACKUP_AUTOMATION_ARCHITECTURE.md` (HAL-BDR-01D) |
+| **Cron / Automatización de Tareas** | **NOT AUTOMATED** | Posterior a aprobación de HAL-BDR-01D |
 | **Almacenamiento Cloudflare R2** | **NOT AUTOMATED** | Posterior a HAL-BDR-01D |
 | **Alertas y Notificaciones de Fallo** | **NOT AUTOMATED** | Posterior a HAL-BDR-01D |
 | **Tenant Export para Múltiples Iglesias** | **NOT AUTOMATED** | Previsto para fase SaaS Multitenant |
