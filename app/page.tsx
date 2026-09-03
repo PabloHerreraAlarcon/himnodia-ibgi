@@ -2,14 +2,12 @@ import LibraryClient from './library-client';
 import { loadCatalogPayload } from '../lib/catalog';
 
 export const dynamic='force-dynamic';
-const initialCatalogSize=20;
 
 export default async function Home({searchParams}:{searchParams:Promise<{song?:string;leadership?:string}>}){
   const params=await searchParams;
   const requestedId=Number(params.song?.replace(/^db-/,''));
   const payload=await loadCatalogPayload(undefined,undefined,{
     summary:true,
-    limit:initialCatalogSize,
     includeSelectedDetail:true,
     selectedId:Number.isInteger(requestedId)&&requestedId>0?requestedId:undefined,
   });

@@ -77,8 +77,8 @@ export async function loadCatalogPayload(request?: NextRequest, response?: NextR
     db.select().from(songResearchSources).where(detailIds.size?inArray(songResearchSources.songId,[...detailIds]):sql`0=1`).orderBy(asc(songResearchSources.songId),asc(songResearchSources.id)).all(),
     options.detailId?Promise.resolve([]):db.select({name:contributors.name}).from(contributors).orderBy(asc(contributors.name)).all(),
     options.detailId?Promise.resolve([]):db.select({name:themes.name}).from(themes).orderBy(asc(themes.name)).all(),
-    options.detailId?Promise.resolve([]):db.select({title:songs.title}).from(songs).where(active).orderBy(asc(songs.title)).all(),
-    options.detailId?Promise.resolve({count:hymnRows.length}):db.select({count:sql<number>`count(*)`}).from(songs).where(active).get(),
+    options.detailId?Promise.resolve([]):unboundedSummary?Promise.resolve(hymnRows.map(h=>({title:h.title}))):db.select({title:songs.title}).from(songs).where(active).orderBy(asc(songs.title)).all(),
+    options.detailId?Promise.resolve({count:hymnRows.length}):unboundedSummary?Promise.resolve({count:hymnRows.length}):db.select({count:sql<number>`count(*)`}).from(songs).where(active).get(),
   ]);
   const peopleBySong=groupBy(peopleRows,row=>row.songId);
   const themesBySong=groupBy(themeLinkRows,row=>row.songId);
