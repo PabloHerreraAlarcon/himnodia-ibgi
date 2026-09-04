@@ -10,3 +10,4 @@ export * from './lifecycle.ts';
 export * from './verification.ts';
 export * from './orphans.ts';
 export * from './invariants.ts';
+export * from './local/index.ts';

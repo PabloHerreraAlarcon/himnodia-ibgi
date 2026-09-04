@@ -27,6 +27,14 @@ export function sanitizePathComponent(component: string): string {
   return trimmed;
 }
 
+/**
+ * Canonical deterministic string comparator for BDR contracts.
+ * Performs code point ordering (< and >) independent of host OS locale or collation rules.
+ */
+export function compareCanonicalStrings(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 export function formatTimestampSlug(isoString: string): string {
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) {

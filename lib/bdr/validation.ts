@@ -20,6 +20,7 @@ import {
 } from './constants.ts';
 import { isValidSha256 } from './hashing.ts';
 import { isValidBackupId } from './ids.ts';
+import { compareCanonicalStrings } from './naming.ts';
 
 export interface ValidationResult<T> {
   valid: boolean;
@@ -43,7 +44,7 @@ export function normalizeTableInventory(tables: string[]): string[] {
     throw new Error('tables must be an array');
   }
   const unique = Array.from(new Set(tables.map((t) => t.trim()))).filter(Boolean);
-  return unique.sort((a, b) => a.localeCompare(b, 'en'));
+  return unique.sort(compareCanonicalStrings);
 }
 
 export function validateTableInventory(tables: unknown): {
@@ -77,7 +78,7 @@ export function validateTableInventory(tables: unknown): {
 
     if (i > 0 && typeof tables[i - 1] === 'string') {
       const prev = tables[i - 1].trim();
-      if (prev.localeCompare(trimmed, 'en') > 0) {
+      if (compareCanonicalStrings(prev, trimmed) > 0) {
         isSorted = false;
       }
     }
@@ -121,7 +122,7 @@ export function validateTableCountParity(
   }
 
   // Validate exact key parity
-  const sortedInventory = [...inventory].sort((a, b) => a.localeCompare(b, 'en'));
+  const sortedInventory = [...inventory].sort(compareCanonicalStrings);
 
   const missingInCounts = sortedInventory.filter((t) => !countKeys.includes(t));
   const extraInCounts = countKeys.filter((t) => !inventory.includes(t));
