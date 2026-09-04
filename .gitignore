@@ -38,9 +38,6 @@ next-env.d.ts
 /outputs/
 /work/
 
-# Lockfile local no oficial
-package-lock.json
-
 # Datos y artefactos locales de desarrollo
 catalogo-produccion-backup.json
 seed-catalog-local.sql
