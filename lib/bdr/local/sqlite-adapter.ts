@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { compareCanonicalStrings } from '../naming.ts';
+import { isApplicationTableName } from '../validation.ts';
 
 export interface IsolatedDatabaseContext {
   tempDir: string;
@@ -120,10 +121,11 @@ export function discoverTableInventory(db: DatabaseSync): string[] {
     FROM sqlite_master
     WHERE type = 'table'
       AND name NOT LIKE 'sqlite_%'
+      AND name NOT LIKE '_cf_%'
     ORDER BY name;
   `;
   const rows = db.prepare(query).all() as Array<{ name: string }>;
-  const names = rows.map((r) => r.name);
+  const names = rows.map((r) => r.name).filter(isApplicationTableName);
   return names.sort(compareCanonicalStrings);
 }
 

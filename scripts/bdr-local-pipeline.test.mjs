@@ -20,6 +20,7 @@ import {
   compareCanonicalStrings,
   normalizeTableInventory,
   validateTableInventory,
+  isApplicationTableName,
 } from '../lib/bdr/index.ts';
 
 const VALID_FIXTURE_PATH = path.resolve('scripts/fixtures/bdr/himnodia-valid.sql');
@@ -674,4 +675,52 @@ test('BDR Local Pipeline: 22. CLI safety and local-only execution', () => {
   );
   assert.ok(stdout.includes('Estado:           VERIFIED'));
   assert.ok(stdout.includes('Quick Restore exitoso y verificado.'));
+});
+
+test('BDR Local Pipeline: 23. provider internal table filtering and classification', () => {
+  // Test acceptance of valid application tables
+  assert.equal(isApplicationTableName('users'), true);
+  assert.equal(isApplicationTableName('songs'), true);
+  assert.equal(isApplicationTableName('event_songs'), true);
+  assert.equal(isApplicationTableName('d1_migrations'), true);
+  assert.equal(isApplicationTableName('audit_log'), true);
+
+  // Test rejection of SQLite and Cloudflare internal tables
+  assert.equal(isApplicationTableName('sqlite_sequence'), false);
+  assert.equal(isApplicationTableName('sqlite_stat1'), false);
+  assert.equal(isApplicationTableName('sqlite_anything'), false);
+  assert.equal(isApplicationTableName('_cf_KV'), false);
+  assert.equal(isApplicationTableName('_cf_internal'), false);
+  assert.equal(isApplicationTableName(''), false);
+  assert.equal(isApplicationTableName('   '), false);
+  assert.equal(isApplicationTableName(null), false);
+  assert.equal(isApplicationTableName(undefined), false);
+
+  // Inventory normalization filters out internal tables and sorts canonically
+  const mixed = ['users', 'songs', '_cf_KV', 'sqlite_sequence'];
+  const normalized = normalizeTableInventory(mixed);
+  assert.deepEqual(normalized, ['songs', 'users']);
+
+  // Table inventory validation rejects internal tables
+  const validationWithInternal = validateTableInventory(['songs', 'users', '_cf_KV']);
+  assert.equal(validationWithInternal.valid, false);
+  assert.ok(
+    validationWithInternal.errors.some((e) =>
+      e.includes('internal engine/provider table: "_cf_KV"')
+    )
+  );
+
+  // DatabaseSync discovery excludes internal tables from sqlite_master
+  const isolated = createIsolatedDatabase();
+  try {
+    isolated.db.exec(`
+      CREATE TABLE users (id TEXT PRIMARY KEY);
+      CREATE TABLE songs (id INT PRIMARY KEY);
+      CREATE TABLE _cf_KV (k TEXT, v TEXT);
+    `);
+    const discovered = discoverTableInventory(isolated.db);
+    assert.deepEqual(discovered, ['songs', 'users']);
+  } finally {
+    isolated.destroy();
+  }
 });

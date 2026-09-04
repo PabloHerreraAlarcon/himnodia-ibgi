@@ -17,6 +17,7 @@ import {
   VERIFICATION_STATES,
   VERIFICATION_TYPES,
   ORPHAN_STATES,
+  INTERNAL_TABLE_PREFIXES,
 } from './constants.ts';
 import { isValidSha256 } from './hashing.ts';
 import { isValidBackupId } from './ids.ts';
@@ -39,11 +40,36 @@ export function isValidIsoUtcTimestamp(val: unknown): boolean {
   return !Number.isNaN(d.getTime());
 }
 
+/**
+ * Determines whether a table name represents an application or user table.
+ *
+ * Rejects engine and provider internal tables:
+ * - SQLite internal tables (prefixed with "sqlite_")
+ * - Cloudflare D1 internal tables (prefixed with "_cf_")
+ * - Empty strings or non-string values
+ *
+ * Performs deterministic, locale-independent ASCII lowercasing.
+ */
+export function isApplicationTableName(name: unknown): name is string {
+  if (typeof name !== 'string') return false;
+  const trimmed = name.trim();
+  if (!trimmed) return false;
+
+  const lower = trimmed.toLowerCase();
+  for (const prefix of INTERNAL_TABLE_PREFIXES) {
+    if (lower.startsWith(prefix)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 export function normalizeTableInventory(tables: string[]): string[] {
   if (!Array.isArray(tables)) {
     throw new Error('tables must be an array');
   }
-  const unique = Array.from(new Set(tables.map((t) => t.trim()))).filter(Boolean);
+  const unique = Array.from(new Set(tables.map((t) => t.trim()))).filter(isApplicationTableName);
   return unique.sort(compareCanonicalStrings);
 }
 
@@ -71,6 +97,11 @@ export function validateTableInventory(tables: unknown): {
       continue;
     }
     const trimmed = item.trim();
+
+    if (!isApplicationTableName(trimmed)) {
+      errors.push(`tableInventory contains internal engine/provider table: "${trimmed}"`);
+    }
+
     if (seen.has(trimmed)) {
       errors.push(`tableInventory contains duplicate table: "${trimmed}"`);
     }

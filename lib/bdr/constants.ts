@@ -81,3 +81,5 @@ export const DEFAULT_RETENTION_POLICY: RetentionPolicyDefaults = {
   manualProtectedDays: 60,
   gracePeriodHours: 72,
 };
+
+export const INTERNAL_TABLE_PREFIXES = ['sqlite_', '_cf_'] as const;
