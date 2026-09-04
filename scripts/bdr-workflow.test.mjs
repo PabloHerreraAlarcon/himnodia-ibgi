@@ -71,7 +71,7 @@ test('BDR Workflow: 5. all external GitHub Actions are pinned to full 40-charact
 
   // Explicitly check checkout and setup-node
   assert.match(content, /actions\/checkout@11bd71901bbe5b1630ceea73d27597364c9af683/, 'Checkout must match pinned SHA');
-  assert.match(content, /actions\/setup-node@39370e3970a6d050c480ffad4ff0ed5d70ddaa03/, 'Setup-node must match pinned SHA');
+  assert.match(content, /actions\/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a/, 'Setup-node must match pinned SHA');
 });
 
 test('BDR Workflow: 6. negative test — zero cloud access, zero credentials, zero uploads', () => {
