@@ -848,3 +848,143 @@ Su objetivo exclusivo será implementar los contratos y funciones puras del **PR
    - Verificación de paridad estricta de claves: $\operatorname{sort}(\operatorname{keys}(\text{tableCounts})) \equiv \operatorname{sort}(\text{tableInventory})$.
    - Comportamiento resiliente ante campos opcionales nulos o presentes (`workerVersion`, `sourceCommit`).
    - Rechazo estricto de manifests malformados (mismatch de claves de inventario, conteos negativos, tablas duplicadas o campos requeridos omitidos).
+
+---
+
+## 17. Estado de Implementación: De Sintético a Producción Manual (HAL-BDR-01I)
+
+### 17.1. Validación Sintética en GitHub Actions (Hito Completado)
+- **Workflow Sintético:** `.github/workflows/bdr-dry-run.yml`
+- **Evidencia en Runner Ubuntu Alojado por GitHub:**
+  - Run #1: FAILED previo a pipeline (pin de `actions/setup-node` inválido).
+  - Run #2: FAILED previo a pipeline (`package-lock.json` omitido en repo pnpm histórico).
+  - Run #3: **SUCCESS** (commit `44fa1723e06344a83b195ecfe9ef859ff87cbb12`).
+- **Resultados Run #3:**
+  - Source: `SYNTHETIC FIXTURE` (`scripts/fixtures/bdr/himnodia-valid.sql`)
+  - Environment: `synthetic`
+  - Cloud access: `NONE`
+  - Capture: `PASSED`
+  - Quick Restore: `VERIFIED`
+  - Checks: `9/9 PASSED` (100% de verificaciones estructurales y de dominio exitosas).
+
+### 17.2. Diseño de Captura Manual de Producción (HAL-BDR-01I.3A.1)
+- **Workflow:** `.github/workflows/bdr-production-manual.yml`
+- **Orquestador:** `scripts/bdr-production-capture.mjs`
+- **Triggers:** Exclusivamente `workflow_dispatch` (ejecución manual controlada). **Cero programación automática (sin schedule).**
+- **Permisos de GitHub:** Estrictamente `contents: read`.
+- **Aislamiento de Concurrencia:** Grupo `himnodia-bdr-production` con `cancel-in-progress: false` para impedir colisiones o ejecuciones paralelas.
+- **Límite de Tiempo:** `timeout-minutes: 15`.
+- **Estrategia de Secretos:** Utiliza **GitHub Repository Secrets** (`CLOUDFLARE_D1_TOKEN`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`) y Repository Variables (`CLOUDFLARE_ACCOUNT_ID`). La documentación oficial de GitHub estipula que en repositorios privados, *Environment Secrets* requieren planes de pago (GitHub Pro, Team o Enterprise); por tanto, no se asume compatibilidad de entornos en GitHub Free y se elimina el requisito `environment: bdr-production` del workflow base.
+- **Future Hardening:** Si la organización cuenta con GitHub Pro/Team/Enterprise, los secretos podrán aislarse en un GitHub Environment con reglas de protección adicionales (revisores obligatorios).
+
+### 17.3. Riesgo Operativo de Disponibilidad en D1 Remote Export
+- **Riesgo:** La documentación oficial de Cloudflare D1 advierte que durante un comando `wrangler d1 export --remote`, la base de datos de producción puede pausar o serializar transacciones concurrentes para garantizar un snapshot consistente, provocando demoras o timeouts en consultas de usuarios.
+- **Mitigación Normativa:**
+  - El primer respaldo en producción se ejecutará exclusivamente de forma manual y en una **ventana de baja actividad**.
+  - Se registrará la duración exacta de la exportación.
+  - Si el impacto empírico en producción resulta disruptivo, se detendrá la automatización programada y se reevaluará la estrategia de exportación.
+  - Distinción crítica: `D1 READ/EXPORT != D1 WRITE`. Aunque la operación de exportación no muta datos, impone contención transaccional temporal sobre el motor D1.
+
+### 17.4. Modelo de Doble Credencial y Prevención Atómica de Sobrescritura
+El pipeline no comparte secretos entre pasos:
+1. **Credencial de Captura (`CLOUDFLARE_D1_TOKEN`):**
+   - Ámbito: Exclusivamente el paso `Export Production D1 Database`.
+   - Permiso mínimo: `D1 Read` a nivel de cuenta (Cloudflare no soporta permisos a nivel de base individual en API tokens).
+   - Prohibido: `D1 Edit`, `Workers Edit`, `R2 Edit`, `Account Admin`, `Global API Key`.
+2. **Credenciales de Almacenamiento R2 (`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`):**
+   - Ámbito: Exclusivamente el paso `Verify Snapshot and Publish to R2`.
+   - Protocolo: API S3-compatible autenticada mediante AWS SigV4 pura en Node.js (`lib/bdr/r2-s3-client.ts`).
+   - Permiso: `Object Read & Write` restringido **únicamente al bucket `himnodia-bdr-backups`**.
+   - Prohibido: Permisos administrativos, acceso a todos los buckets o al bucket de archivos de la aplicación (`himnodia-ibgi-files`).
+   - Invariante: Ningún step de CI recibe simultáneamente el token de D1 y las credenciales de R2.
+3. **Prevención Atómica de Sobrescritura (`If-None-Match: *`):**
+   - Cada operación `PutObject` hacia R2 envía obligatoriamente la cabecera `If-None-Match: *`, firmada canónicamente mediante AWS SigV4.
+   - Si la clave ya existe en el bucket, Cloudflare R2 rechaza atómicamente la solicitud en el servidor devolviendo `HTTP 412 Precondition Failed` (o 409 Conflict).
+   - El cliente S3 captura dicho estado y aborta con un mensaje seguro: `Refusing to overwrite existing immutable backup object`. Se mantiene adicionalmente un `headObject` preventivo como diagnóstico previo, eliminando ventanas de condición de carrera (TOCTOU).
+
+### 17.5. Política Estricta Append-Only (Cero Borrado)
+- El cliente R2 y los scripts BDR tienen **cero métodos de borrado**.
+- No existe en el código ninguna llamada a `DeleteObject`, `deleteObject`, `delete_objects`, `wrangler r2 object delete` ni `r2 delete`.
+- En esta fase, todos los respaldos se acumulan de forma inmutable; la retención y poda física quedan explícitamente diferidas.
+- La suite de tests incluye pruebas negativas que auditan y garantizan la ausencia de operaciones de borrado.
+
+### 17.6. Máquina de Estados de Publicación y Modelado de Fallos Parciales
+
+#### 17.6.1. Secuencia Final de Publicación
+La publicación hacia Cloudflare R2 sigue un orden determinista y transiciona mediante una máquina de estados estricta:
+
+```text
+LOCAL QUICK RESTORE VERIFIED (9/9 checks PASSED)
+          ↓
+PUT SQL (If-None-Match: *)
+          ↓
+HEAD SQL (size verification)
+          ↓
+GET SQL + SHA-256 MATCH (streaming validation)
+          ↓
+PUT Verification Record (If-None-Match: *)
+          ↓
+HEAD Verification Record (size verification)
+          ↓
+GET Verification Record + HASH/BYTE MATCH
+          ↓
+PUT Capture Manifest (If-None-Match: *)
+          ↓
+HEAD Capture Manifest (size verification)
+          ↓
+GET Capture Manifest + HASH/BYTE MATCH
+          ↓
+REMOTE_COMPLETE
+```
+
+#### 17.6.2. Definición Formal de `REMOTE_COMPLETE`
+Un respaldo alcanza formalmente el estado **`REMOTE_COMPLETE`** si y sólo si:
+
+1. **SQL Snapshot (`*.sql`):**
+   - Existe en R2 en la clave canónica esperada.
+   - `remote size` coincide exactamente con `manifest.artifact.sizeBytes`.
+   - `remote SHA-256` (obtenido mediante GET streaming remoto) coincide exactamente con `manifest.artifact.sha256`.
+
+2. **Verification Record (`*.verify.json`):**
+   - Existe en R2 en la clave canónica esperada.
+   - `remote size` y contenido / SHA-256 coinciden exactamente con el registro serializado.
+   - Estado registrado es `VERIFIED` con los 9/9 checks aprobados.
+
+3. **Capture Manifest (`*.manifest.json`):**
+   - Existe en R2 en la clave canónica esperada.
+   - `remote size` y contenido / SHA-256 coinciden exactamente con el manifest serializado.
+
+4. **Consistencia Relacional de Contratos:**
+   - El Manifest referencia el `backupId` correcto e idéntico al de Verification Record.
+   - El Manifest referencia el hash SHA-256 exacto del artefacto binario (`manifest.artifact.sha256`).
+   - El Manifest referencia el tamaño exacto del artefacto binario (`manifest.artifact.sizeBytes`).
+   - La relación de verificación queda unívocamente vinculada (`verification.backupId === manifest.identity.backupId`).
+
+Solo cuando se han certificado todas las condiciones anteriores de extremo a extremo, el orquestador declara:
+$$\text{REMOTE\_COMPLETE} = \text{true}$$
+
+#### 17.6.3. Semántica de Commit Marker y Fallos Parciales
+El `Capture Manifest` continúa siendo el **commit marker lógico**.
+- **Modelado de Fallos Parciales (Orphan Candidates):**
+  - Si el fallo ocurre antes de iniciar la subida (en export D1 o Quick Restore local): **artefactos remotos = 0**.
+  - Si el SQL se sube (`SQL_PUBLISHED`), pero falla la subida o verificación de la Verification Record: el snapshot SQL queda en R2 como un **candidato huérfano** (*orphan candidate*).
+  - Si el SQL y la verificación se suben (`VERIFICATION_PUBLISHED`), pero falla la subida del manifest: ambos objetos quedan como **candidatos huérfanos**.
+  - **Invariante:** Los objetos sin manifest **NO** constituyen un respaldo válido y no pueden ser usados para recuperación automatizada.
+  - **Tratamiento de Huérfanos:** No se ejecuta borrado automático de candidatos huérfanos. Se preservan para auditoría y reconciliación administrativa futura.
+
+- **Comportamiento si PUT Manifest tiene éxito pero su GET/hash posterior falla:**
+  - **NO declarar `REMOTE_COMPLETE`.**
+  - El estado del respaldo se clasifica como **`UNKNOWN / WARNING / NEEDS_RECONCILIATION`**.
+  - **Justificación:** Puede existir un Manifest remoto en R2 cuya integridad de transporte o persistencia no fue demostrada fehacientemente tras la carga.
+  - **Cero Borrado Automático:** No se borra ningún objeto en R2. Se emite alarma operativa y se requiere inspección administrativa.
+
+### 17.7. Clasificación del Tipo de Respaldo (`backupType: 'DAILY'`)
+- El primer workflow manual genera un respaldo de tipo **`DAILY`** (según el contrato en `lib/bdr/constants.ts`).
+- **Justificación:** Se trata de un respaldo operativo rutinario que representa el estado del día. No es una contingencia ante corrupción de datos activa (`MANUAL_EMERGENCY`) ni una barrera previa a una migración DDL destructiva (`PRE_CHANGE`).
+- El carácter manual y su trazabilidad quedan registrados de forma canónica e inmutable en los metadatos de auditoría:
+  - `audit.createdBy: 'github-actions:bdr-production-manual'`
+  - `audit.triggerType: 'workflow_dispatch'`
+
+### 17.8. Estado del RTO
+- El objetivo de **RTO $\le 4\text{ horas}$** continúa siendo un **target operacional de diseño**.
+- Aún no ha sido demostrado empíricamente mediante un *Full D1 Restore Test* completo en motor D1 real. Dicha validación permanece programada para fases posteriores.

@@ -1,0 +1,86 @@
+name: Himnodia BDR — Production Manual Capture
+
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: 'Operational reason for manual production backup'
+        required: false
+        default: 'Routine manual verification'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: himnodia-bdr-production
+  cancel-in-progress: false
+
+jobs:
+  production-capture:
+    name: Production D1 Export, Verification, and R2 Durable Storage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate Production Configuration (Fail-Closed)
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CANONICAL_DATABASE: "himnodia-ibgi-production"
+          CANONICAL_BUCKET: "himnodia-bdr-backups"
+        run: |
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::CRITICAL CONFIGURATION ERROR: vars.CLOUDFLARE_ACCOUNT_ID is required and must not be empty. Fail-closed."
+            exit 1
+          fi
+          if [ "$CANONICAL_DATABASE" != "himnodia-ibgi-production" ]; then
+            echo "::error::CRITICAL CONFIGURATION ERROR: Invalid canonical database: '$CANONICAL_DATABASE'. Expected 'himnodia-ibgi-production'. Fail-closed."
+            exit 1
+          fi
+          if [ "$CANONICAL_BUCKET" != "himnodia-bdr-backups" ]; then
+            echo "::error::CRITICAL CONFIGURATION ERROR: Invalid canonical bucket: '$CANONICAL_BUCKET'. Expected 'himnodia-bdr-backups'. Fail-closed."
+            exit 1
+          fi
+          echo "Production configuration validated (Fail-Closed):"
+          echo "  - CLOUDFLARE_ACCOUNT_ID: [CONFIGURED]"
+          echo "  - Target Database: $CANONICAL_DATABASE"
+          echo "  - Target Bucket: $CANONICAL_BUCKET"
+
+      - name: Export Production D1 Database
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          EXPORT_DIR="${RUNNER_TEMP:-/tmp}/himnodia-bdr/${GITHUB_RUN_ID:-manual}-${GITHUB_RUN_ATTEMPT:-1}"
+          mkdir -p "$EXPORT_DIR"
+          npx wrangler d1 export himnodia-ibgi-production --remote --output="$EXPORT_DIR/production-export.sql" --skip-confirmation
+
+      - name: Verify Snapshot and Publish to R2
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GITHUB_SHA: ${{ github.sha }}
+          TRIGGER_REASON: ${{ inputs.reason || 'Manual dispatch' }}
+        run: |
+          EXPORT_SQL="${RUNNER_TEMP:-/tmp}/himnodia-bdr/${GITHUB_RUN_ID:-manual}-${GITHUB_RUN_ATTEMPT:-1}/production-export.sql"
+          node scripts/bdr-production-capture.mjs --sql-path="$EXPORT_SQL"
+
+      - name: Cleanup Temporary Artifacts
+        if: always()
+        run: |
+          rm -rf "${RUNNER_TEMP:-/tmp}/himnodia-bdr/${GITHUB_RUN_ID:-manual}-${GITHUB_RUN_ATTEMPT:-1}"

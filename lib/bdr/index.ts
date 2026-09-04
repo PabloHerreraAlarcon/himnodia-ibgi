@@ -11,3 +11,4 @@ export * from './verification.ts';
 export * from './orphans.ts';
 export * from './invariants.ts';
 export * from './local/index.ts';
+export * from './r2-s3-client.ts';
