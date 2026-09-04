@@ -1,0 +1,33 @@
+name: Himnodia BDR — Synthetic Dry Run
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: himnodia-bdr-synthetic-dry-run
+  cancel-in-progress: false
+
+jobs:
+  dry-run:
+    name: Synthetic BDR Pipeline Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed5d70ddaa03 # v4.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Execute BDR Synthetic Dry Run
+        run: node scripts/bdr-synthetic-dry-run.mjs
