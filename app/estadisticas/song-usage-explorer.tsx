@@ -1,5 +1,6 @@
 'use client';
 
+import { type RepertoireEventKind, eventKindLabel } from '../../lib/event-kinds';
 import { CalendarDays, CircleAlert, Music2, RotateCcw, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
@@ -10,7 +11,7 @@ type UsageTimelineItem = {
   eventSongId: number;
   eventId: number;
   eventTitle: string;
-  eventKind: 'service' | 'conference';
+  eventKind: RepertoireEventKind;
   startsAt: string;
   status: 'performed' | 'skipped' | 'planned' | 'pending';
   eventPath: string;
@@ -127,7 +128,7 @@ export function SongUsageExplorer({ songs, asOf }: { songs: SongUsageItem[]; asO
 
     <section className={styles.usageFilters} aria-label="Filtros de uso de alabanzas">
       <label className={styles.usageSearch}><Search size={14}/><span className="sr-only">Buscar alabanza</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar alabanza por título o autor…"/></label>
-      <select aria-label="Tipo de actividad" value={eventKind} onChange={event => setEventKind(event.target.value)}><option value="all">Cultos y conferencias</option><option value="service">Solo cultos</option><option value="conference">Solo conferencias</option></select>
+      <select aria-label="Tipo de actividad" value={eventKind} onChange={event => setEventKind(event.target.value)}><option value="all">Todas las actividades (sin ensayos)</option><option value="service">Solo cultos</option><option value="conference">Solo conferencias</option><option value="special">Solo actividades especiales</option></select>
       <select aria-label="Estado de rotación" value={rotation} onChange={event => setRotation(event.target.value as Rotation)}><option value="all">Todas las rotaciones</option><option value="frequent">Frecuentes (≥ 6 veces)</option><option value="regular">Uso regular (2–5 veces)</option><option value="low">Uso bajo (1 vez)</option><option value="stale">Sin uso en el período</option><option value="unconfirmed">Sin registro confirmado</option></select>
       <select aria-label="Categoría" value={category} onChange={event => setCategory(event.target.value)}><option value="all">Todas las categorías</option><option value="hymn">Himnos</option><option value="worship">Adoración</option><option value="exaltation">Exaltación</option><option value="praise">Alabanza</option></select>
       <select aria-label="Temática" value={theme} onChange={event => setTheme(event.target.value)}><option value="all">Todas las temáticas</option>{themes.map(item => <option key={item} value={item}>{item}</option>)}</select>
@@ -154,7 +155,7 @@ export function SongUsageExplorer({ songs, asOf }: { songs: SongUsageItem[]; asO
         <div className={styles.detailStats}><div><small>INTERPRETADA</small><strong>{selected.filteredPerformed}</strong></div><div><small>PROGRAMADA</small><strong>{selected.filteredScheduled}</strong></div><div><small>OMITIDA</small><strong>{selected.filteredSkipped}</strong></div></div>
         <div className={styles.firstLast}><span><small>PRIMER REGISTRO CONFIRMADO</small><b>{selected.firstPerformedAt ? formatDate(selected.firstPerformedAt) : 'Sin registro'}</b></span><span><small>ÚLTIMO REGISTRO CONFIRMADO</small><b>{selected.lastPerformedAt ? formatDate(selected.lastPerformedAt) : 'Sin registro'}</b></span></div>
         <h3>Historial en Himnodia</h3>
-        <div className={styles.usageTimeline}>{selected.filteredTimeline.map(item => <Link key={item.eventSongId} href={item.eventPath}><span className={`${styles.timelineDot} ${styles[`timeline_${item.status}`]}`}/><span><b>{item.eventTitle}</b><small>{timelineLabel(item.status)} · {item.eventKind === 'conference' ? 'Conferencia' : 'Culto'}</small></span><time>{formatDate(item.startsAt)}</time></Link>)}</div>
+        <div className={styles.usageTimeline}>{selected.filteredTimeline.map(item => <Link key={item.eventSongId} href={item.eventPath}><span className={`${styles.timelineDot} ${styles[`timeline_${item.status}`]}`}/><span><b>{item.eventTitle}</b><small>{timelineLabel(item.status)} · {eventKindLabel(item.eventKind)}</small></span><time>{formatDate(item.startsAt)}</time></Link>)}</div>
         {selected.filteredTimeline.length === 0 && <div className={styles.emptyTimeline}><p>No hay apariciones de esta alabanza en el período y tipo de actividad seleccionados.</p></div>}
         <p className={styles.usageCaution}><b>Importante:</b> “Sin registro” significa que todavía no existe una interpretación confirmada dentro de Himnodia.</p>
       </aside>}

@@ -1,11 +1,11 @@
 'use client';
 
 import { Check, Clock3, RotateCcw, Save, Search, ShieldCheck, UserMinus, UsersRound } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AttendanceStatus } from '../../../lib/attendance';
 import { jsonString, readJsonRecord } from '../../../lib/http-json';
 import styles from './attendance-panel.module.css';
-import { EventCompletionPanel } from './event-completion-panel';
+import { EventCompletionPanel, type CompletionHandle } from './event-completion-panel';
 import { getUserInitials } from '../../../lib/user-profile';
 
 type AttendanceMember = {
@@ -43,6 +43,18 @@ export function AttendancePanel({ eventId, eventStatus, initialView = 'attendanc
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [view, setView] = useState<ConfirmationView>(initialView);
+  const completionRef = useRef<CompletionHandle>(null);
+  const saveLock = useRef(false);
+  const [songsDirty, setSongsDirty] = useState(false);
+  const [songsLoading, setSongsLoading] = useState(true);
+  const [completionBusy, setCompletionBusy] = useState(false);
+
+  useEffect(() => {
+    if (!dirty && !songsDirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty, songsDirty]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -95,11 +107,15 @@ export function AttendancePanel({ eventId, eventStatus, initialView = 'attendanc
     setNotice('');
   }
 
-  async function save() {
+  async function saveAll() {
+    if (saveLock.current) return false;
+    saveLock.current = true;
     setSaving(true);
     setError('');
     setNotice('');
     try {
+      if (!completionRef.current || songsLoading) throw new Error('Espera a que termine de cargar el repertorio.');
+      if (dirty) {
       const response = await fetch(`/api/repertoire/${eventId}/attendance`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -109,10 +125,16 @@ export function AttendancePanel({ eventId, eventStatus, initialView = 'attendanc
       if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos guardar la asistencia.');
       setRecorded(true);
       setDirty(false);
-      setNotice(jsonString(body.message) || 'Asistencia guardada correctamente.');
+      }
+      try { await completionRef.current.save(); }
+      catch (reason) { throw new Error(`La asistencia no se ha perdido. No se pudo guardar el repertorio: ${reason instanceof Error ? reason.message : 'inténtalo nuevamente.'}`); }
+      setNotice('Cambios de asistencia y repertorio guardados.');
+      return true;
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'No pudimos guardar la asistencia.');
+      return false;
     } finally {
+      saveLock.current = false;
       setSaving(false);
     }
   }
@@ -120,15 +142,18 @@ export function AttendancePanel({ eventId, eventStatus, initialView = 'attendanc
   if (loading) return <section className={styles.loading} aria-live="polite"><span/><p>Cargando equipo musical…</p></section>;
 
   const attendanceReady = recorded && !dirty && counts.pending === 0;
-  const locked = eventStatus === 'cancelled';
+  const locked = eventStatus === 'cancelled' || saving || completionBusy;
 
   return <><nav className={styles.views} aria-label="Confirmación de la actividad">
     <button type="button" className={view === 'attendance' ? styles.activeView : ''} onClick={() => setView('attendance')}><UsersRound size={15}/><span><b>Asistencia</b><small>Confirmar integrantes</small></span></button>
     <button type="button" className={view === 'songs' ? styles.activeView : ''} onClick={() => setView('songs')}><Check size={15}/><span><b>Alabanzas del culto</b><small>Confirmar lo interpretado</small></span></button>
-  </nav>{view === 'attendance' ? <section className={styles.page} aria-labelledby="attendance-title">
+  </nav>
+  {error && <div className={styles.error} role="alert">{error}</div>}
+  {notice && <div className={styles.notice} role="status">{notice}</div>}
+  <div className={styles.panel} hidden={view !== 'attendance'}><section className={styles.page} aria-labelledby="attendance-title">
     <header className={styles.heading}>
       <div><p className="eyebrow">EQUIPO DE ALABANZA</p><h2 id="attendance-title">Asistencia</h2><p>Registra únicamente a los integrantes musicales de Himnodia.</p></div>
-      <div className={styles.headingStatus}><ShieldCheck size={17}/><span>{recorded ? 'Registro guardado' : 'Sin registrar'}</span></div>
+      <div className={styles.headingStatus}><ShieldCheck size={17}/><span>{dirty ? 'Cambios sin guardar' : recorded ? 'Registro guardado' : 'Sin registrar'}</span></div>
     </header>
 
     <div className={styles.summary} aria-label="Resumen de asistencia">
@@ -147,8 +172,6 @@ export function AttendancePanel({ eventId, eventStatus, initialView = 'attendanc
       </div>
     </div>
 
-    {error && <div className={styles.error} role="alert">{error}<button type="button" onClick={() => setError('')}>Cerrar</button></div>}
-    {notice && <div className={styles.notice} role="status">{notice}</div>}
 
     {members.length === 0 ? <div className={styles.empty}><UsersRound size={25}/><h3>No hay integrantes musicales activos</h3><p>Configura sus instrumentos o capacidades desde Usuarios y roles.</p></div> : <div className={styles.list}>
       {visibleMembers.map(member => <article key={member.id} className={styles.member}>
@@ -159,8 +182,10 @@ export function AttendancePanel({ eventId, eventStatus, initialView = 'attendanc
       {visibleMembers.length === 0 && <div className={styles.noResults}>No encontramos integrantes con ese nombre.</div>}
     </div>}
 
-    <footer className={styles.footer}><p>{locked ? 'No se registra asistencia en una actividad cancelada.' : counts.pending > 0 ? `${counts.pending} ${counts.pending === 1 ? 'integrante pendiente' : 'integrantes pendientes'} de confirmar.` : 'Todo el equipo tiene un estado registrado.'}</p><button className="primary" type="button" disabled={locked || saving || !dirty || members.length === 0} onClick={() => void save()}><Save size={15}/>{saving ? 'Guardando…' : 'Guardar asistencia'}</button></footer>
-  </section> : <EventCompletionPanel eventId={eventId} attendanceReady={attendanceReady} onStatusChange={onStatusChange}/>}</>;
+    <footer className={styles.footer}><p>{eventStatus === 'cancelled' ? 'No se registra asistencia en una actividad cancelada.' : counts.pending > 0 ? `${counts.pending} ${counts.pending === 1 ? 'integrante pendiente' : 'integrantes pendientes'} de confirmar.` : 'Todo el equipo tiene un estado seleccionado.'}</p></footer>
+  </section></div>
+  <div className={styles.panel} hidden={view !== 'songs'}><EventCompletionPanel ref={completionRef} eventId={eventId} attendanceReady={attendanceReady} onStatusChange={onStatusChange} onDirtyChange={setSongsDirty} onLoadingChange={setSongsLoading} onBusyChange={setCompletionBusy} savingAll={saving} onSaveAll={saveAll}/></div>
+  <section className={`${styles.page} ${styles.saveBar}`}><footer className={styles.footer}><p>{dirty || songsDirty ? 'Hay cambios sin guardar. Puedes cambiar de pestaña sin perderlos.' : 'No hay cambios pendientes de guardar.'}</p><button className="primary" type="button" disabled={locked || songsLoading || (!dirty && !songsDirty)} onClick={() => void saveAll()}><Save size={15}/>{saving ? 'Guardando…' : 'Guardar asistencia y repertorio'}</button></footer></section></>;
 }
 
 function initials(member: AttendanceMember) {

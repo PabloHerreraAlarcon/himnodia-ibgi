@@ -135,6 +135,18 @@ Las variables con prefijo `NEXT_PUBLIC_*` son expuestas al cliente (navegador) y
 
 ## Funcionalidades pendientes / Próximos pasos
 
+### Actividades especiales — implementación local 2026-09-07
+
+- Nueva opción «Actividad especial» con nombre libre obligatorio. Conserva calendario, programa, designaciones, asistencia, cierre, duplicación y exportación del flujo ordinario.
+- Categoría propia `special`, distinguida en filtros e historial de indicadores. Los ensayos siguen excluidos de las interpretaciones.
+- No se crean tablas, columnas ni migraciones SQL. Pendiente de publicación; no se alteraron actividades productivas.
+
+### Revisión UX local — 2026-09-07 (pendiente de despliegue)
+
+- El calendario incorpora «Editar fecha, horario y lugar», también para actividades realizadas, con confirmación para fechas pasadas. Conserva programa, designaciones, asistencia, resultados y estado; rechaza cambios concurrentes en los datos editables. Los enlaces anteriores siguen resolviéndose por ID y redirigen a la fecha canónica.
+- La confirmación mantiene montadas ambas pestañas y ofrece «Guardar asistencia y repertorio». Guarda solo los cambios pendientes, informa fallos sin descartar las selecciones y avisa antes de abandonar la página con cambios. Las dos escrituras siguen siendo independientes en servidor: si falla la segunda, se conserva la primera y se comunica el error; no se presenta como una transacción conjunta.
+- «Guardar y finalizar repertorio» guarda primero ambas pestañas y solo después cierra las alabanzas. No exige completar la asistencia pendiente y permite corregirla después.
+
 1. **Perfil de integrantes**: implementado en `/perfil`, con fecha de nacimiento opcional, edad calculada, edición de datos personales, fotografía privada optimizada a WebP y acceso al flujo seguro de contraseña.
 2. **Modularización del constructor**: dividir progresivamente el componente principal de repertorio en piezas probadas y reversibles.
 3. **Documentación de repertorio**: continuar en lotes pequeños siguiendo `docs/EDITORIAL_RESEARCH.md`, conservando los datos existentes y asociando cada aporte a sus fuentes.

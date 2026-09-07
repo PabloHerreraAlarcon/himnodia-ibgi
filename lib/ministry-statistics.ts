@@ -1,3 +1,4 @@
+import type { RepertoireEventKind } from './event-kinds.ts';
 export type StatisticsEvent = { id: number; title: string; startsAt: Date };
 export type StatisticsAttendance = { eventId: number; userId: string; name: string; status: 'pending' | 'present' | 'late' | 'absent' | 'excused' };
 export type StatisticsSong = { eventId: number; songId: number; title: string; status: 'pending' | 'performed' | 'skipped' };
@@ -14,7 +15,7 @@ export type SongUsageEntry = {
   eventSongId: number;
   eventId: number;
   eventTitle: string;
-  eventKind: 'service' | 'conference';
+  eventKind: RepertoireEventKind;
   eventStartsAt: Date;
   eventStatus: 'published' | 'completed';
   songId: number;
@@ -25,7 +26,7 @@ export type SongUsageTimelineItem = {
   eventSongId: number;
   eventId: number;
   eventTitle: string;
-  eventKind: 'service' | 'conference';
+  eventKind: RepertoireEventKind;
   startsAt: Date;
   status: 'performed' | 'skipped' | 'planned' | 'pending';
 };

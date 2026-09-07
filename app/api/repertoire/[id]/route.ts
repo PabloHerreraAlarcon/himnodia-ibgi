@@ -1,3 +1,4 @@
+import { REPERTOIRE_EVENT_KINDS, type RepertoireEventKind } from '../../../../lib/event-kinds';
 import { and, asc, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
 import { type NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../../db';
@@ -9,6 +10,7 @@ import { DESIGNATION_INSTRUMENT_ROLES } from '../../../../lib/designations-valid
 import { designationRevision } from '../../../../lib/designation-revision';
 import { sameOrigin } from '../../../auth/server';
 import { getAccessContext } from '../../../permissions';
+import { preservesEventDates, validateEventDetails } from '../../../../lib/event-details';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,7 +48,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       .from(eventSongs)
       .innerJoin(ministryEvents, eq(eventSongs.eventId, ministryEvents.id))
       .where(and(
-        inArray(ministryEvents.kind, ['service', 'conference']),
+        inArray(ministryEvents.kind, REPERTOIRE_EVENT_KINDS),
         inArray(ministryEvents.status, ['published', 'completed']),
         lt(ministryEvents.startsAt, event.startsAt),
       ))
@@ -121,7 +123,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     if (group) seatingAssignments.push({ userId: assignment.userId, group, position: assignment.position });
   }
 
-  const lastEventBySong = new Map<number, { kind:'service'|'conference'; startsAt:Date }>();
+  const lastEventBySong = new Map<number, { kind:RepertoireEventKind; startsAt:Date }>();
   for (const row of previousServiceRows) {
     if (row.kind === 'rehearsal') continue;
     if (!lastEventBySong.has(row.songId)) lastEventBySong.set(row.songId, { kind:row.kind, startsAt:row.startsAt });
@@ -194,7 +196,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'No pudimos leer la acción.' }, { status: 400 }); }
-  if (!isRecord(body) || !['publish', 'draft', 'update_historical_record'].includes(String(body.action))) {
+  if (!isRecord(body) || !['publish', 'draft', 'update_historical_record', 'update_details'].includes(String(body.action))) {
     return NextResponse.json({ error: 'Acción no válida.' }, { status: 422 });
   }
 
@@ -203,6 +205,26 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   if (!event) return NextResponse.json({ error: 'La actividad no existe.' }, { status: 404 });
   const action = String(body.action);
   const now = new Date();
+
+  if (action === 'update_details') {
+    const parsed = validateEventDetails(body);
+    if (parsed.error) return NextResponse.json({ error: parsed.error }, { status: 422 });
+    if (!preservesEventDates(event, parsed.value)) return NextResponse.json({ error: 'La fecha de la actividad no se puede cambiar. Solo puedes modificar las horas, el nombre, el lugar y la jornada completa.' }, { status: 422 });
+    const previous = { title: event.title, startsAt: event.startsAt.toISOString(), endsAt: event.endsAt?.toISOString() ?? null, location: event.location ?? '', allDay: event.allDay };
+    const original = body.previous;
+    if (!isRecord(original) || Object.entries(previous).some(([key, value]) => original[key] !== value)) return NextResponse.json({ error: 'Los datos cambiaron desde que abriste el formulario. Cierra y vuelve a abrir para revisarlos.' }, { status: 409 });
+    if (event.startsAt < now && body.confirmPast !== true) return NextResponse.json({ error: 'Confirma que deseas editar una actividad pasada.' }, { status: 422 });
+    if (event.status === 'completed' && parsed.value.startsAt > now) return NextResponse.json({ error: 'No puedes trasladar un repertorio finalizado al futuro. Reábrelo antes de cambiarlo.' }, { status: 409 });
+    const condition = and(eq(ministryEvents.id, id), eq(ministryEvents.title, event.title), eq(ministryEvents.startsAt, event.startsAt), sql`${ministryEvents.endsAt} IS ${event.endsAt ? Math.floor(event.endsAt.getTime()/1000) : null}`, sql`${ministryEvents.location} IS ${event.location}`, eq(ministryEvents.allDay, event.allDay), eq(ministryEvents.status, event.status));
+    const results = await db.batch([
+      db.update(ministryEvents).set({ ...parsed.value, updatedAt: now, updatedBy: access.member.id }).where(condition).returning({ id: ministryEvents.id }),
+      // Use a prepared insert in D1 batch; db.run(raw SQL) has no prepared
+      // statement for Drizzle's batch executor and fails before saving.
+      db.insert(auditLog).select(sql`SELECT NULL,${access.member.id},'ministry_event.details_updated','ministry_event',${String(id)},${JSON.stringify({ title: parsed.value.title, previous, current: parsed.value })},${Math.floor(now.getTime()/1000)} WHERE changes() > 0`),
+    ]);
+    if (!results[0].length) return NextResponse.json({ error: 'Otra persona actualizó la actividad. Vuelve a abrir el formulario.' }, { status: 409 });
+    return NextResponse.json({ message: 'Datos de la actividad actualizados. Se conservaron el programa, las designaciones y los registros.' });
+  }
 
   if (action === 'update_historical_record') {
     const isHistorical = body.isHistoricalRecord === true;

@@ -1240,7 +1240,7 @@ export default function EventPlanner({
                       <p>
                         {selectedSongData.lastEventAt
                           ? `Última vez en ${
-                              selectedSongData.lastEventKind === 'conference' ? 'una conferencia' : 'un culto'
+                              selectedSongData.lastEventKind === 'special' ? 'una actividad especial' : selectedSongData.lastEventKind === 'conference' ? 'una conferencia' : 'un culto'
                             }: ${formatHistoryDate(selectedSongData.lastEventAt)}.`
                           : 'Aún no registra apariciones anteriores en cultos o conferencias.'}
                       </p>

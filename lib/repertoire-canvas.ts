@@ -1,7 +1,8 @@
+import { type EventKind, eventKindLabel } from './event-kinds';
 import { musicalKeyName } from './musical-keys';
 
 export type RepertoireCanvasEvent = {
-  kind: 'service' | 'conference' | 'rehearsal';
+  kind: EventKind;
   title: string;
   startsAt: string;
   endsAt: string | null;
@@ -241,7 +242,7 @@ async function loadCanvasImage(source: string) {
 }
 
 function kindLabel(value: RepertoireCanvasEvent['kind']) {
-  return value === 'service' ? 'Culto' : value === 'conference' ? 'Conferencia' : 'Ensayo';
+  return eventKindLabel(value);
 }
 
 function formatDate(value: string) {

@@ -55,7 +55,7 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
     db.select({ id: eventSongs.id }).from(eventSongs).where(eq(eventSongs.eventId, id)).all(),
   ]);
   if (!event) return NextResponse.json({ error: 'La actividad no existe.' }, { status: 404 });
-  if (event.kind === 'rehearsal') return NextResponse.json({ error: 'El cierre de alabanzas se utiliza en cultos y conferencias.' }, { status: 409 });
+  if (event.kind === 'rehearsal') return NextResponse.json({ error: 'El cierre de alabanzas se utiliza en cultos, conferencias y actividades especiales.' }, { status: 409 });
   if (event.status === 'draft' || event.status === 'cancelled') return NextResponse.json({ error: 'Publica la actividad antes de registrar su resultado.' }, { status: 409 });
   if (event.status === 'completed') return NextResponse.json({ error: 'Reabre la actividad antes de modificar su registro.' }, { status: 409 });
   const normalized = normalizeSongOutcomes(body.outcomes, new Set(songRows.map(song => song.id)));
@@ -98,7 +98,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   const db = getDb();
   const event = await db.select().from(ministryEvents).where(eq(ministryEvents.id, id)).get();
   if (!event) return NextResponse.json({ error: 'La actividad no existe.' }, { status: 404 });
-  if (event.kind === 'rehearsal') return NextResponse.json({ error: 'Este cierre se utiliza en cultos y conferencias.' }, { status: 409 });
+  if (event.kind === 'rehearsal') return NextResponse.json({ error: 'Este cierre se utiliza en cultos, conferencias y actividades especiales.' }, { status: 409 });
   const action = String(body.action);
   const now = new Date();
 

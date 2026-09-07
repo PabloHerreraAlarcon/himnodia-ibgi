@@ -30,6 +30,7 @@ const definitions: Record<string, AuditDefinition> = {
   'ministry_event.created': define('repertoire', 'Creó una actividad', details => eventName(details, 'Se creó una actividad en el calendario.')),
   'ministry_event.duplicated': define('repertoire', 'Duplicó una actividad', details => eventName(details, 'Se creó una copia de la actividad.')),
   'ministry_event.published': define('repertoire', 'Publicó un repertorio', details => eventName(details, 'El repertorio quedó visible para el equipo.')),
+  'ministry_event.details_updated': define('repertoire', 'Actualizó los datos de una actividad', details => eventName(details, 'Editó nombre, fecha, horario o lugar; se conservaron el programa y sus registros.')),
   'ministry_event.returned_to_draft': define('repertoire', 'Devolvió un repertorio a borrador', details => eventName(details, 'El repertorio volvió a edición.')),
   'ministry_event.deleted': define('repertoire', 'Eliminó una actividad', details => eventName(details, 'La actividad y su programa fueron eliminados.')),
   'ministry_event.program_reordered': define('repertoire', 'Reordenó un programa', () => 'Cambió el orden de secciones o alabanzas.'),

@@ -1,3 +1,4 @@
+import { EVENT_KINDS } from '../../../lib/event-kinds';
 import { and, asc, gte, inArray, lt, sql } from 'drizzle-orm';
 import { type NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../db';
@@ -8,7 +9,7 @@ import { getAccessContext } from '../../permissions';
 
 export const dynamic = 'force-dynamic';
 
-const eventKinds = ['service', 'conference', 'rehearsal'] as const;
+const eventKinds = EVENT_KINDS;
 type EventKind = (typeof eventKinds)[number];
 
 export async function GET(request: NextRequest) {

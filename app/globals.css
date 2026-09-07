@@ -215,6 +215,15 @@
 .confirm-dialog-copy>p:last-child{margin:10px 0 0;color:var(--muted);font-size:13px;line-height:1.6}
 .confirm-dialog-content,.confirm-dialog>footer{grid-column:1/-1}
 .confirm-dialog-content{margin-top:2px}
+.event-details-fields{display:grid;gap:14px;min-width:0}
+.confirm-dialog:has(.event-details-fields){max-height:calc(100dvh - 40px);overflow-y:auto;width:min(540px,100%)}
+.event-details-fields input{min-width:0}
+.repertoire-details-link{white-space:normal;text-align:center;line-height:1.4;padding:10px 12px}
+.repertoire-details-link svg{flex-shrink:0}
+.repertoire-day small.event-special{border-color:#d0dadd;background:#edf2f3;color:#4c6268}
+.repertoire-event.event-special{border-left-color:#6b858b}
+.event-details-fields .repertoire-check{display:flex;align-items:flex-start;gap:10px;font-size:13px;line-height:1.5}
+.event-details-fields .repertoire-check input{margin-top:3px;flex:0 0 auto}
 .confirm-field{display:grid;gap:7px}
 .confirm-field>span{color:#666c62;font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
 .confirm-field textarea{width:100%;padding:11px;border:1px solid #d9ddd4;border-radius:9px;background:#fbfbf8;color:var(--ink);font:inherit;font-size:13px;line-height:1.5;resize:vertical;outline:0}

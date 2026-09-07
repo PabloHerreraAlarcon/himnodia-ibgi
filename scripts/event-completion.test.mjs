@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import './event-details.test.mjs';
 import { canCompleteEvent, normalizeSongOutcomes } from '../lib/event-completion.ts';
 
 test('el cierre exige exactamente las alabanzas del programa', () => {

@@ -49,3 +49,18 @@ test('la trazabilidad distingue programada, interpretada y omitida', () => {
   assert.equal(result[1].performed, 0);
   assert.equal(result[1].lastPerformedAt, null);
 });
+import { EVENT_KINDS, REPERTOIRE_EVENT_KINDS, eventKindLabel } from '../lib/event-kinds.ts';
+
+test('actividades especiales mantienen categoría propia e interpretaciones confirmadas', () => {
+  assert.deepEqual(EVENT_KINDS, ['service', 'conference', 'rehearsal', 'special']);
+  assert.equal(eventKindLabel('special'), 'Actividad especial');
+  assert.equal(REPERTOIRE_EVENT_KINDS.includes('special'), true);
+  assert.equal(REPERTOIRE_EVENT_KINDS.includes('rehearsal'), false);
+  const result = buildSongUsageCatalog([{songId:1,title:'Alabanza',author:'',category:'hymn',theme:null}], [
+    {eventSongId:1,eventId:1,eventTitle:'Aniversario IBGI',eventKind:'special',eventStartsAt:new Date('2026-09-01T14:00:00Z'),eventStatus:'completed',songId:1,outcome:'performed'},
+    {eventSongId:2,eventId:2,eventTitle:'Encuentro',eventKind:'special',eventStartsAt:new Date('2026-09-02T14:00:00Z'),eventStatus:'published',songId:1,outcome:'performed'},
+  ]);
+  assert.equal(result[0].scheduled, 2);
+  assert.equal(result[0].performed, 1);
+  assert(result[0].timeline.every(item => item.eventKind === 'special'));
+});

@@ -1,3 +1,4 @@
+import { type RepertoireEventKind } from '../../lib/event-kinds';
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { ArrowRight, BarChart3, BookOpen, CalendarCheck2, CheckCircle2, Disc3, Info, Music2, UsersRound } from 'lucide-react';
 import Link from 'next/link';
@@ -159,7 +160,7 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
         eventSongId: row.eventSongId,
         eventId: row.eventId,
         eventTitle: row.eventTitle,
-        eventKind: row.eventKind as 'service' | 'conference',
+        eventKind: row.eventKind as RepertoireEventKind,
         eventStartsAt: row.eventStartsAt,
         eventStatus: row.eventStatus as 'published' | 'completed',
         songId: row.songId,
@@ -531,7 +532,7 @@ function TeamView({ statistics }: { statistics: MinistryStatistics }) {
 }
 
 function EventsView({ statistics }: { statistics: MinistryStatistics }) {
-  if (statistics.recentEvents.length === 0) return <SectionEmpty icon={<CalendarCheck2 size={23}/>} title="Aún no hay actividades finalizadas" copy="Los cultos y conferencias aparecerán aquí cuando coordinación confirme sus resultados."/>;
+  if (statistics.recentEvents.length === 0) return <SectionEmpty icon={<CalendarCheck2 size={23}/>} title="Aún no hay actividades finalizadas" copy="Los cultos, conferencias y actividades especiales aparecerán aquí cuando coordinación confirme sus resultados."/>;
   return <div className={styles.eventsPage}><RecentEventsCard statistics={statistics}/></div>;
 }
 

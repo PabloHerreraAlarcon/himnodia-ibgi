@@ -1,3 +1,4 @@
+import { EVENT_KINDS } from '../lib/event-kinds';
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 export const users=sqliteTable('users',{
@@ -33,7 +34,7 @@ export const auditLog=sqliteTable('audit_log',{id:integer('id').primaryKey({auto
 
 export const ministryEvents=sqliteTable('ministry_events',{
   id:integer('id').primaryKey({autoIncrement:true}),
-  kind:text('kind',{enum:['service','conference','rehearsal']}).notNull(),
+  kind:text('kind',{enum:EVENT_KINDS}).notNull(),
   title:text('title').notNull(),
   startsAt:integer('starts_at',{mode:'timestamp'}).notNull(),
   endsAt:integer('ends_at',{mode:'timestamp'}),

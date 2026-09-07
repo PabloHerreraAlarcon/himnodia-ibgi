@@ -1,5 +1,6 @@
 'use client';
 
+import { type EventKind } from '../../../../lib/event-kinds';
 import { ArrowLeft, CalendarDays, CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
 import { AppLink } from '../../../ui/app-link';
@@ -8,7 +9,7 @@ import styles from './event-confirmation.module.css';
 
 type ConfirmationEvent = {
   id: number;
-  kind: 'service' | 'conference' | 'rehearsal';
+  kind: EventKind;
   title: string;
   startsAt: string;
   endsAt: string | null;

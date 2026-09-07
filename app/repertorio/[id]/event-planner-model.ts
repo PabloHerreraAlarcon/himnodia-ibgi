@@ -1,3 +1,4 @@
+import { type EventKind, type RepertoireEventKind, eventKindLabel } from '../../../lib/event-kinds';
 import type { DesignationProgramItem } from '../../../lib/designations-canvas';
 import type { SeatingAssignment } from '../../../lib/instrumentalist-seating';
 import { DEFAULT_VOICE_COUNT, type ActiveMember } from '../../../lib/musical-members';
@@ -5,7 +6,7 @@ import { musicalKeyName } from '../../../lib/musical-keys';
 
 export type EventDetail = {
   id: number;
-  kind: 'service' | 'conference' | 'rehearsal';
+  kind: EventKind;
   title: string;
   startsAt: string;
   endsAt: string | null;
@@ -40,7 +41,7 @@ export type AvailableSong = {
   authors: string[];
   musicalKey: string;
   lastEventAt: string | null;
-  lastEventKind: 'service' | 'conference' | null;
+  lastEventKind: RepertoireEventKind | null;
 };
 
 export type PlannerPayload = {
@@ -75,7 +76,7 @@ export const sectionTypePresets = [
 ] as const;
 
 export function kindLabel(value: EventDetail['kind']) {
-  return value === 'service' ? 'Culto' : value === 'conference' ? 'Conferencia' : 'Ensayo';
+  return eventKindLabel(value);
 }
 
 export function statusLabel(value: EventDetail['status']) {

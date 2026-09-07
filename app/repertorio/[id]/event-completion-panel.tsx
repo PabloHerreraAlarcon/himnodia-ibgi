@@ -1,7 +1,8 @@
 'use client';
 
-import { Check, CheckCircle2, History, Music2, RotateCcw, Save, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { type EventKind } from '../../../lib/event-kinds';
+import { Check, CheckCircle2, History, Music2, RotateCcw, X } from 'lucide-react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useState, type Ref } from 'react';
 import type { SongOutcomeStatus } from '../../../lib/event-completion';
 import { jsonString, readJsonRecord } from '../../../lib/http-json';
 import { ConfirmationDialog } from '../../ui/confirmation-dialog';
@@ -16,11 +17,12 @@ type CompletionSong = {
 };
 
 type CompletionPayload = {
-  event: { id: number; kind: 'service' | 'conference' | 'rehearsal'; status: 'draft' | 'published' | 'cancelled' | 'completed' };
+  event: { id: number; kind: EventKind; status: 'draft' | 'published' | 'cancelled' | 'completed' };
   songs: CompletionSong[];
 };
 
-export function EventCompletionPanel({ eventId, attendanceReady, onStatusChange }: { eventId: number; attendanceReady: boolean; onStatusChange?: (status: CompletionPayload['event']['status']) => void }) {
+export type CompletionHandle = { save: () => Promise<void> };
+export function EventCompletionPanel({ ref, eventId, attendanceReady, onStatusChange, onDirtyChange, onLoadingChange, onBusyChange, savingAll, onSaveAll }: { ref?: Ref<CompletionHandle>; eventId: number; attendanceReady: boolean; onStatusChange?: (status: CompletionPayload['event']['status']) => void; onDirtyChange: (dirty: boolean) => void; onLoadingChange: (loading: boolean) => void; onBusyChange: (busy: boolean) => void; savingAll: boolean; onSaveAll: () => Promise<boolean> }) {
   const [payload, setPayload] = useState<CompletionPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -28,6 +30,9 @@ export function EventCompletionPanel({ eventId, attendanceReady, onStatusChange 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
+  useEffect(() => onLoadingChange(loading), [loading, onLoadingChange]);
+  useEffect(() => onBusyChange(busy), [busy, onBusyChange]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -52,12 +57,9 @@ export function EventCompletionPanel({ eventId, attendanceReady, onStatusChange 
 
   const pendingSongs = useMemo(() => payload?.songs.filter(song => song.status === 'pending').length ?? 0, [payload]);
   const performedSongs = useMemo(() => payload?.songs.filter(song => song.status === 'performed').length ?? 0, [payload]);
-  if (loading) return <section className={styles.loading} aria-live="polite">Preparando cierre de la actividad…</section>;
-  if (!payload || payload.event.kind === 'rehearsal') return null;
-
-  const completed = payload.event.status === 'completed';
-  const editable = payload.event.status === 'published';
-  const ready = pendingSongs === 0 && payload.songs.length > 0 && !dirty;
+  const completed = payload?.event.status === 'completed';
+  const editable = payload?.event.status === 'published' && !busy && !savingAll;
+  const ready = pendingSongs === 0 && (payload?.songs.length ?? 0) > 0;
 
   function setOutcome(eventSongId: number, status: SongOutcomeStatus) {
     if (!editable) return;
@@ -76,7 +78,8 @@ export function EventCompletionPanel({ eventId, attendanceReady, onStatusChange 
   }
 
   async function saveOutcomes() {
-    if (!payload) return;
+    if (!payload || loading) throw new Error('El repertorio todavía no se ha cargado.');
+    if (!dirty) return;
     setBusy(true);
     setError('');
     setNotice('');
@@ -92,6 +95,7 @@ export function EventCompletionPanel({ eventId, attendanceReady, onStatusChange 
       setNotice(jsonString(body.message) || 'Resultado guardado.');
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'No pudimos guardar el resultado de las alabanzas.');
+      throw saveError;
     } finally {
       setBusy(false);
     }
@@ -102,6 +106,8 @@ export function EventCompletionPanel({ eventId, attendanceReady, onStatusChange 
     setError('');
     setNotice('');
     try {
+      if (action === 'complete' && !await onSaveAll()) return;
+      setBusy(true);
       const response = await fetch(`/api/repertoire/${eventId}/completion`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -120,6 +126,11 @@ export function EventCompletionPanel({ eventId, attendanceReady, onStatusChange 
       setBusy(false);
     }
   }
+
+  useImperativeHandle(ref, () => ({ save: saveOutcomes }));
+  if (loading) return <section className={styles.loading} aria-live="polite">Preparando cierre de la actividad…</section>;
+  if (!payload) return <section className={styles.page} role="alert">{error || 'No pudimos cargar el repertorio.'}<button type="button" onClick={() => void load()}>Reintentar</button></section>;
+  if (payload.event.kind === 'rehearsal') return null;
 
   return <><section className={styles.page} aria-labelledby="completion-title">
     <header className={styles.heading}>
@@ -142,15 +153,14 @@ export function EventCompletionPanel({ eventId, attendanceReady, onStatusChange 
       </article>)}
     </div>
 
-    {editable ? <footer className={styles.footer}>
+    {payload.event.status === 'published' ? <footer className={styles.footer}>
       <div className={styles.readiness}>
         <span className={attendanceReady ? styles.ready : ''}><CheckCircle2 size={14}/> {attendanceReady ? 'Asistencia guardada' : 'Asistencia pendiente · puede completarse después'}</span>
         <span className={pendingSongs === 0 && !dirty ? styles.ready : ''}><CheckCircle2 size={14}/> Alabanzas confirmadas</span>
       </div>
       <div className={styles.actions}>
-        <button className="secondary" type="button" disabled={busy || !dirty} onClick={() => void saveOutcomes()}><Save size={14}/>{busy ? 'Guardando…' : 'Guardar registro'}</button>
-        <button className="primary" type="button" disabled={!ready || busy} onClick={() => setConfirmOpen(true)}><CheckCircle2 size={15}/> Finalizar repertorio</button>
+        <button className="primary" type="button" disabled={!ready || busy || savingAll} onClick={() => setConfirmOpen(true)}><CheckCircle2 size={15}/> Guardar y finalizar repertorio</button>
       </div>
-    </footer> : completed ? <footer className={styles.completedFooter}><p>Este registro ya puede utilizarse en los indicadores de Himnodia.</p><button className="secondary" type="button" disabled={busy} onClick={() => void changeCompletion('reopen')}><RotateCcw size={14}/> Reabrir para corregir</button></footer> : <div className={styles.blocked}>Publica la actividad para registrar su resultado final.</div>}
-  </section><ConfirmationDialog open={confirmOpen} title="Finalizar repertorio" description="Las alabanzas interpretadas quedarán disponibles para los indicadores. La asistencia puede completarse o corregirse de manera independiente después." confirmLabel="Finalizar repertorio" busy={busy} onCancel={() => setConfirmOpen(false)} onConfirm={() => void changeCompletion('complete')}/></>;
+    </footer> : completed ? <footer className={styles.completedFooter}><p>Este registro ya puede utilizarse en los indicadores de Himnodia.</p><button className="secondary" type="button" disabled={busy || savingAll} onClick={() => void changeCompletion('reopen')}><RotateCcw size={14}/> Reabrir para corregir</button></footer> : <div className={styles.blocked}>Publica la actividad para registrar su resultado final.</div>}
+  </section><ConfirmationDialog open={confirmOpen} title="Finalizar repertorio" description="Se guardarán los cambios de ambas pestañas y se finalizará el repertorio. La asistencia que siga pendiente podrá completarse después." confirmLabel="Guardar y finalizar" busy={busy || savingAll} onCancel={() => setConfirmOpen(false)} onConfirm={() => void changeCompletion('complete')}/></>;
 }

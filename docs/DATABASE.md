@@ -210,6 +210,7 @@ Tabla clave-valor utilizada para registrar flags de semillas, backfills y otras 
 La planificación musical utiliza tablas aditivas que no modifican los registros existentes del catálogo:
 
 - `ministry_events`: actividad principal con tipo (`service`, `conference`, `rehearsal`), fecha, horario, lugar, estado y responsables.
+- El tipo adicional `special` identifica actividades especiales con nombre libre obligatorio (por ejemplo, un aniversario). Utiliza las mismas tablas y relaciones. La columna `kind` ya es TEXT sin restricción CHECK de tipos: esta ampliación no necesita migración SQL ni reescribir filas. Los tipos y etiquetas se centralizan en `lib/event-kinds.ts`.
 - `event_sections`: separadores visuales ordenados dentro del programa, como bienvenida, oración, locución, lectura bíblica, sermón u ofrenda. No contienen canciones.
 - `event_section_presets`: hasta cinco configuraciones globales, ordenadas por `slot` y disponibles para todo el equipo. El nombre normalizado es único y cada registro conserva quién lo creó o actualizó.
 - `event_section_preset_items`: tipo, nombre visible y posición de cada sección del preset. No guarda alabanzas, músicos, designaciones ni distribución; sus filas se eliminan en cascada al retirar el preset.

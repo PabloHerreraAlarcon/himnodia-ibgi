@@ -15,10 +15,12 @@ export type CatalogSong={id:string;title:string;originalTitle:string;authors:str
 export type CatalogPayload={songs:CatalogSong[];totalSongs:number;viewer:CatalogViewer;catalogs:{titles:string[];contributors:string[];themes:string[]};workflow:EditorialCounts};
 export type CatalogLoadOptions={summary?:boolean;limit?:number;selectedId?:number;detailId?:number;includeSelectedDetail?:boolean};
 
+import { canonicalThemesList } from './song-themes-mapping';
+
 export const seedTitles=['Santo, Santo, Santo','Castillo fuerte es nuestro Dios','Oh, criaturas del Señor','En Cristo solamente'];
 export { participationOptions, type ParticipationOption } from './participation';
 const seedContributors=['Reginald Heber','Juan Bautista Cabrera','Martín Lutero','Federico Fliedner','Francisco de Asís','William H. Draper','Vicente Mendoza','Keith Getty','Stuart Townend','Equipo Himnodia IBGI'];
-const seedThemes=['Santidad de Dios','Trinidad','Adoración','Confianza','Soberanía de Dios','Perseverancia','Creación','Alabanza','Providencia','Evangelio','Cristología','Gracia'];
+const seedThemes = canonicalThemesList.map(item => item.name);
 
 export async function loadCatalogPayload(request?: NextRequest, response?: NextResponse, options:CatalogLoadOptions={}):Promise<CatalogPayload>{
   const access=await getAccessContext({ request, response });
