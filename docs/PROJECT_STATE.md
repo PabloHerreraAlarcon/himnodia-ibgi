@@ -49,7 +49,7 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 - `/borradores`: Área privada para que administradores y coordinadores completen y publiquen futuros himnos sin mostrarlos en la biblioteca. Indica el estado y los datos esenciales aún pendientes.
 - `/archivo`: Área privada y reversible para conservar himnos fuera del repertorio activo, con estado visible, motivo opcional, restauración y opción de deshacer.
 - `/gestion`: Centro editorial responsivo para coordinación y administración, con accesos y conteos de himnos con notas, que requieren atención, borradores, archivo y papelera.
-- `/repertorio`: Calendario anual privado para músicos, coordinadores y administradores. Permite crear cultos, conferencias y ensayos; ordenar secciones e himnos; publicar, duplicar y eliminar actividades; consultar el historial de uso de himnos; y abrir un visor imprimible o descargable en formatos tradicional e Himnodia.
+- `/repertorio`: Calendario anual privado para músicos, coordinadores y administradores. Permite crear cultos, conferencias, ensayos y actividades especiales con nombre libre; ordenar secciones e himnos; publicar, duplicar y eliminar actividades; consultar el historial de uso de himnos; y abrir un visor imprimible o descargable en formatos tradicional e Himnodia.
 - `/repertorio/[fecha-id]`: Constructor protegido del programa de una actividad, con una URL canónica legible como `/repertorio/2026-08-30-1`, cuatro pasos de preparación (programa, designaciones, distribución y vista para compartir), ordenamiento por arrastre, edición de secciones e himnos y hasta cinco presets de secciones compartidos por todo el equipo. Para músicos funciona como visor de actividades publicadas. Los enlaces numéricos anteriores redirigen sin romper marcadores existentes.
 - `/repertorio/[fecha-id]/confirmar`: Módulo independiente para que coordinación y administración registren la asistencia del equipo musical y confirmen las alabanzas efectivamente interpretadas sin mezclar este trabajo posterior con el constructor del culto. El repertorio puede finalizarse cuando todas las alabanzas tienen resultado, aunque la asistencia siga pendiente; esta última puede completarse o corregirse después de manera independiente.
 - `/repertorio/[fecha-id]/ver`: Visor de lectura de un repertorio publicado, preparado para impresión, PDF y descarga como imagen.
@@ -85,7 +85,7 @@ La aplicación cuenta con sus funcionalidades principales implementadas y se enc
 - `PATCH /api/admin/users`: Cambio de rol o estado (`active`, `invited`, `suspended`).
 - `POST /api/admin/users/recovery`: Envío de correo administrativo de recuperación.
 - `GET /api/repertoire`: Consulta protegida de actividades del calendario dentro de un período acotado.
-- `POST /api/repertoire`: Creación protegida de cultos, conferencias y ensayos por administradores o coordinadores.
+- `POST /api/repertoire`: Creación protegida de cultos, conferencias, ensayos y actividades especiales por administradores o coordinadores.
 - `GET`, `PATCH` y `DELETE /api/repertoire/[id]`: Consulta, publicación o retorno a borrador y eliminación de una actividad según rol y estado.
 - `POST /api/repertoire/[id]/duplicate`: Duplicación protegida de una actividad y su programa en una nueva fecha.
 - `POST`, `PATCH` y `DELETE /api/repertoire/[id]/sections`: Creación, edición y retiro de secciones visuales del programa.
@@ -135,13 +135,13 @@ Las variables con prefijo `NEXT_PUBLIC_*` son expuestas al cliente (navegador) y
 
 ## Funcionalidades pendientes / Próximos pasos
 
-### Actividades especiales — implementación local 2026-09-07
+### Actividades especiales — publicada 2026-09-07
 
 - Nueva opción «Actividad especial» con nombre libre obligatorio. Conserva calendario, programa, designaciones, asistencia, cierre, duplicación y exportación del flujo ordinario.
 - Categoría propia `special`, distinguida en filtros e historial de indicadores. Los ensayos siguen excluidos de las interpretaciones.
-- No se crean tablas, columnas ni migraciones SQL. Pendiente de publicación; no se alteraron actividades productivas.
+- No se crean tablas, columnas ni migraciones SQL. Publicada en GitHub (`622f024`) y Cloudflare Workers (versión `72571a81-27d4-4914-bc5c-a91901a1cc44`); no se alteraron actividades productivas.
 
-### Revisión UX local — 2026-09-07 (pendiente de despliegue)
+### Revisión UX — publicada 2026-09-07
 
 - El calendario incorpora «Editar fecha, horario y lugar», también para actividades realizadas, con confirmación para fechas pasadas. Conserva programa, designaciones, asistencia, resultados y estado; rechaza cambios concurrentes en los datos editables. Los enlaces anteriores siguen resolviéndose por ID y redirigen a la fecha canónica.
 - La confirmación mantiene montadas ambas pestañas y ofrece «Guardar asistencia y repertorio». Guarda solo los cambios pendientes, informa fallos sin descartar las selecciones y avisa antes de abandonar la página con cambios. Las dos escrituras siguen siendo independientes en servidor: si falla la segunda, se conserva la primera y se comunica el error; no se presenta como una transacción conjunta.
