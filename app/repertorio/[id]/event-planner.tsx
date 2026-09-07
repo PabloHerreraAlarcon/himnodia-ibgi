@@ -1294,51 +1294,14 @@ export default function EventPlanner({
           <section className="hm-base-section" aria-label="Instrumentistas del culto">
             <div className="hm-base-head">
               <div>
-                <h3>1. ¿Cómo se asignarán los instrumentistas?</h3>
-                <p>Esta decisión puede cambiarse mientras la designación siga en borrador</p>
+                <h3>1. Equipo instrumental base</h3>
+                <p>Este equipo se aplica a todas las alabanzas, salvo las excepciones que marques individualmente.</p>
               </div>
             </div>
 
-            <div className="hm-team-mode" role="radiogroup" aria-label="Forma de asignar instrumentistas">
-              <label className={`hm-team-choice${assignmentMode === 'fixed' ? ' is-selected' : ''}`}>
-                <input
-                  type="radio"
-                  name="team-mode"
-                  value="fixed"
-                  checked={assignmentMode === 'fixed'}
-                  disabled={!canEdit}
-                  onChange={() => setAssignmentMode('fixed')}
-                />
-                <span>
-                  <strong>Mismos músicos en todo el servicio</strong>
-                  <span>La opción habitual. Se elige un equipo base y se aplica a todas las alabanzas.</span>
-                </span>
-              </label>
-              <label className={`hm-team-choice${assignmentMode === 'song' ? ' is-selected' : ''}`}>
-                <input
-                  type="radio"
-                  name="team-mode"
-                  value="song"
-                  checked={assignmentMode === 'song'}
-                  disabled={!canEdit}
-                  onChange={() => setAssignmentMode('song')}
-                />
-                <span>
-                  <strong>Designar músicos alabanza por alabanza</strong>
-                  <span>Para servicios especiales donde cambian uno o más instrumentistas.</span>
-                </span>
-              </label>
-            </div>
-
             <div className="hm-base-subhead">
-              <strong>
-                {assignmentMode === 'song' ? 'Equipo instrumental de referencia' : 'Equipo instrumental base'}
-              </strong>
-              <span>
-                {assignmentMode === 'song'
-                  ? 'Podrás cambiarlo al designar cada alabanza'
-                  : 'Se aplicará automáticamente a todas las alabanzas'}
-              </span>
+              <strong>Equipo instrumental base</strong>
+              <span>Se aplicará automáticamente a todas las alabanzas</span>
             </div>
 
             <div className="hm-base-grid">
@@ -1538,23 +1501,19 @@ export default function EventPlanner({
                       type="checkbox"
                       id="hm-change-instruments"
                       checked={currentSongDesignation.overrideInstruments || assignmentMode === 'song'}
-                      disabled={!canEdit || assignmentMode === 'song'}
+                      disabled={!canEdit}
                       onChange={e =>
                         handleToggleSongInstrumentOverride(selectedSongForDesignation.id, e.target.checked)
                       }
                     />
                     <span>
                       <strong>
-                        {assignmentMode === 'song'
-                          ? 'Músicos de esta alabanza'
-                          : 'Cambiar músicos solo en esta alabanza'}
+                        Cambiar músicos solo en esta alabanza
                       </strong>
                     </span>
                   </label>
                   <p id="hm-instrument-help">
-                    {assignmentMode === 'song'
-                      ? 'Asigna los músicos de esta alabanza; puedes repetir el equipo anterior.'
-                      : 'El equipo base seguirá igual en las demás alabanzas.'}
+                    El equipo base seguirá igual en las demás alabanzas.
                   </p>
 
                   {(currentSongDesignation.overrideInstruments || assignmentMode === 'song') && (
