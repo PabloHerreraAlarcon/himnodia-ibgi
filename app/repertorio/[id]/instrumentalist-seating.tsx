@@ -198,7 +198,7 @@ export function InstrumentalistSeatingBuilder({
             <div><p className="eyebrow">CONVOCATORIA</p><h3>Integrantes disponibles</h3></div>
             <div className="hm-seating-summary">
             <Users size={18} />
-            <div><strong>{assignments.length} convocados</strong><span>{resting.length} en descanso</span></div>
+            <div><strong>{assignments.length} convocados</strong><span>{resting.length} libres</span></div>
             </div>
           </header>
           {eligibleMembers.length === 0 ? (
@@ -219,9 +219,9 @@ export function InstrumentalistSeatingBuilder({
                     draggable
                     onDragStart={event => event.dataTransfer.setData('text/plain', member.id)}
                   >
-                    <span><GripVertical size={13} aria-hidden="true" /><strong>{member.firstName} {member.lastName}</strong><small>{assignment ? SEATING_GROUPS.find(item => item.id === assignment.group)?.label : 'Descanso'}</small></span>
+                    <span><GripVertical size={13} aria-hidden="true" /><strong>{member.firstName} {member.lastName}</strong><small>{assignment ? SEATING_GROUPS.find(item => item.id === assignment.group)?.label : 'Libre'}</small></span>
                     <select value={currentValue} onChange={event => setMemberStatus(member, event.target.value)} aria-label={`Estado de ${member.firstName} ${member.lastName}`}>
-                      <option value="rest">En descanso</option>
+                      <option value="rest">Libre</option>
                       {memberSeatingGroups(member).map(memberGroup => (
                         <option key={`${memberGroup}-placed`} value={`${memberGroup}:placed`}>Asignar a {SEATING_GROUPS.find(item => item.id === memberGroup)?.label}</option>
                       ))}
