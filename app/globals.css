@@ -896,6 +896,18 @@
   .catalog-splitter{display:none}
 }
 
+/* Clear share theme; existing green and traditional documents keep their styles. */
+.template-minimal .himnodia-share-brand,.template-minimal .hm-sheet-title,.hm-seating-share-card.template-minimal>header{background:#fff!important;color:var(--ink)!important;border-bottom:1px solid #a0a48f}
+.template-minimal .himnodia-share-brand span{color:var(--muted)}
+.template-minimal .himnodia-share-section,.template-minimal .hm-sheet-header,.template-minimal .hm-sheet-section{background:#f5f4f0!important;color:var(--ink)!important;border-color:var(--line)}
+.template-minimal footer{background:#f5f4f0!important;color:var(--muted)!important;border-top:1px solid var(--line)}
+.template-minimal .himnodia-share-song em{background:#fafaf8;border-color:var(--line);color:var(--ink)}
+.share-segmented-control{background:#f6f5f1}
+.share-segmented-control button.is-selected{background:#fff;color:var(--ink);border-color:#c9cbbf;box-shadow:0 2px 0 #70765f}
+.share-segmented-control button.is-selected svg{color:var(--olive-dark)}
+.share-actions-row button.primary{background:var(--olive-dark);border-color:var(--olive-dark)}
+.share-actions-row button.primary:hover{background:var(--olive);border-color:var(--olive)}
+
 /* Constructor UX overrides */
 .planner-event-heading h1{margin:4px 0 7px;font-size:31px}
 .planner-event-date{display:flex;align-items:center;gap:7px;color:var(--olive-dark);font-size:14px;line-height:1.35}

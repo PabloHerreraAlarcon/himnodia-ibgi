@@ -21,7 +21,7 @@ export interface DesignationProgramItem {
   songData?: DesignationSongItem;
 }
 
-export type DesignationShareTemplate = 'himnodia' | 'traditional';
+export type DesignationShareTemplate = 'minimal' | 'himnodia' | 'traditional';
 
 export function formatSongKey(value: string): string {
   if (!value) return '';
@@ -83,7 +83,7 @@ export async function downloadDesignationsImage(
   const canvas =
     template === 'traditional'
       ? renderDesignationsTraditionalCanvas(event, items, baseAssignments, membersMap, nameMode)
-      : renderDesignationsHimnodiaCanvas(event, items, baseAssignments, membersMap, nameMode);
+      : renderDesignationsHimnodiaCanvas(event, items, baseAssignments, membersMap, nameMode, template === 'minimal');
 
   if (!canvas) return;
 
@@ -109,6 +109,7 @@ export function renderDesignationsHimnodiaCanvas(
   baseAssignments: Record<string, string>,
   membersMap: Map<string, ActiveMember>,
   nameMode: 'short' | 'full',
+  minimal = false,
 ): HTMLCanvasElement | undefined {
   const scale = 2;
   const logicalWidth = 1160;
@@ -149,10 +150,10 @@ export function renderDesignationsHimnodiaCanvas(
   ctx.fillRect(cardX, cardY, tableWidth, cardH);
 
   // Barra de Título Superior
-  ctx.fillStyle = DESIGNATION_HIMNODIA_THEME.brandDark;
+  ctx.fillStyle = minimal ? '#f5f4f0' : DESIGNATION_HIMNODIA_THEME.brandDark;
   ctx.fillRect(cardX, cardY, tableWidth, titleHeight);
 
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = minimal ? '#252923' : '#ffffff';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.font = `700 18px ${DESIGNATION_HIMNODIA_THEME.fontSerif}`;
@@ -182,7 +183,7 @@ export function renderDesignationsHimnodiaCanvas(
   let currentY = cardY + titleHeight;
 
   // Fila de Encabezados
-  ctx.fillStyle = DESIGNATION_HIMNODIA_THEME.headerBg;
+  ctx.fillStyle = minimal ? '#f5f4f0' : DESIGNATION_HIMNODIA_THEME.headerBg;
   ctx.fillRect(cardX, currentY, tableWidth, headerHeight);
 
   ctx.strokeStyle = DESIGNATION_HIMNODIA_THEME.rowBorder;
@@ -327,10 +328,10 @@ export function renderDesignationsHimnodiaCanvas(
   }
 
   // Footer
-  ctx.fillStyle = DESIGNATION_HIMNODIA_THEME.brandDark;
+  ctx.fillStyle = minimal ? '#f5f4f0' : DESIGNATION_HIMNODIA_THEME.brandDark;
   ctx.fillRect(cardX, currentY, tableWidth, footerHeight);
 
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = minimal ? '#252923' : '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `700 11px ${DESIGNATION_HIMNODIA_THEME.fontSans}`;

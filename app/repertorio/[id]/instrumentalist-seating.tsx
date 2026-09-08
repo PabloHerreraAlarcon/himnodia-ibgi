@@ -250,11 +250,11 @@ export function InstrumentalistSeatingPreview({
   assignments: SeatingAssignment[];
   seatCounts: SeatingSeatCounts;
   nameMode: NameMode;
-  template: 'himnodia' | 'traditional';
+  template: 'minimal' | 'himnodia' | 'traditional';
 }) {
   const traditional = template === 'traditional';
   return (
-    <div className={`hm-seating-share-card${traditional ? ' template-traditional' : ''}`}>
+    <div className={`hm-seating-share-card${traditional ? ' template-traditional' : template === 'minimal' ? ' template-minimal' : ''}`}>
       {traditional ? (
         <header className="hm-seating-traditional-title"><strong>{shareDate(event.startsAt)} · {event.title.toUpperCase()}</strong></header>
       ) : (

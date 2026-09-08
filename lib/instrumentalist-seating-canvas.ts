@@ -13,7 +13,7 @@ export async function downloadInstrumentalistSeatingImage(
   seatCounts: SeatingSeatCounts,
   members: Map<string, ActiveMember>,
   nameMode: 'short' | 'full',
-  template: 'himnodia' | 'traditional',
+  template: 'minimal' | 'himnodia' | 'traditional',
 ) {
   const width = 1200;
   const activeGroups = SEATING_STAGE_GROUPS.filter(group => seatCounts[group.id] > 0);
@@ -26,6 +26,7 @@ export async function downloadInstrumentalistSeatingImage(
   if (!context) throw new Error('No pudimos preparar la imagen.');
 
   const traditional = template === 'traditional';
+  const minimal = template === 'minimal';
   context.fillStyle = traditional ? '#ffffff' : '#f7f5ef';
   context.fillRect(0, 0, width, height);
   roundedRect(context, 55, 42, 1090, 650, traditional ? 0 : 22, '#ffffff', traditional ? '#ffffff' : '#cfd3c8');
@@ -36,9 +37,9 @@ export async function downloadInstrumentalistSeatingImage(
     context.fillText(`${shortDate(event.startsAt)} · ${event.title.toUpperCase()}`, width / 2, 102);
     context.textAlign = 'left';
   } else {
-    context.fillStyle = '#34452f';
+    context.fillStyle = minimal ? '#f5f4f0' : '#34452f';
     context.fillRect(55, 42, 1090, 106);
-    context.fillStyle = '#ffffff';
+    context.fillStyle = minimal ? '#252923' : '#ffffff';
     context.font = '700 30px Georgia, serif';
     context.fillText('HIMNODIA IBGI', 92, 92);
     context.font = '700 14px Arial, sans-serif';

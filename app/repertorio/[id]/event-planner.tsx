@@ -129,7 +129,7 @@ export default function EventPlanner({
   // Tab state
   const [activeTab, setActiveTab] = useState<PlannerTab>('program');
   const [shareDoc, setShareDoc] = useState<'repertoire' | 'designations' | 'seating'>('repertoire');
-  const [shareTemplate, setShareTemplate] = useState<ShareTemplate>('himnodia');
+  const [shareTemplate, setShareTemplate] = useState<ShareTemplate>('minimal');
 
   // Program constructor state
   const [sectionKind, setSectionKind] = useState('welcome');
@@ -1677,6 +1677,7 @@ export default function EventPlanner({
               <div className="share-control-group">
                 <span className="share-control-label" id="share-design-label">DISEÑO</span>
                 <div className="share-segmented-control" role="radiogroup" aria-labelledby="share-design-label">
+                  <button type="button" role="radio" aria-checked={shareTemplate === 'minimal'} className={shareTemplate === 'minimal' ? 'is-selected' : ''} onClick={() => setShareTemplate('minimal')}>Himnodia claro</button>
                   <button
                     type="button"
                     role="radio"
@@ -1685,7 +1686,7 @@ export default function EventPlanner({
                     onClick={() => setShareTemplate('himnodia')}
                   >
                     <ShieldCheck size={15} />
-                    <span>Himnodia IBGI</span>
+                    <span>Himnodia verde</span>
                   </button>
                   <button
                     type="button"
@@ -1956,7 +1957,7 @@ function SongRow({
 
 function PublishedEventViewer({ data, items }: { data: PlannerPayload; items: ProgramItem[] }) {
   const [document, setDocument] = useState<'repertoire' | 'designations' | 'seating'>('repertoire');
-  const [template, setTemplate] = useState<ShareTemplate>('himnodia');
+  const [template, setTemplate] = useState<ShareTemplate>('minimal');
   const [nameMode, setNameMode] = useState<'short' | 'full'>('short');
   const members = useMemo(() => new Map((data.activeMembers || []).map(member => [member.id, member])), [data.activeMembers]);
   const designationItems = useMemo(() => buildDesignationItems(items, data), [items, data]);
@@ -2009,7 +2010,8 @@ function PublishedEventViewer({ data, items }: { data: PlannerPayload; items: Pr
             <div className="share-control-group">
               <span className="share-control-label">DISEÑO</span>
               <div className="share-segmented-control" role="radiogroup" aria-label="Diseño">
-                <button type="button" role="radio" aria-checked={template === 'himnodia'} className={template === 'himnodia' ? 'is-selected' : ''} onClick={() => setTemplate('himnodia')}>Himnodia IBGI</button>
+                <button type="button" role="radio" aria-checked={template === 'minimal'} className={template === 'minimal' ? 'is-selected' : ''} onClick={() => setTemplate('minimal')}>Himnodia claro</button>
+                <button type="button" role="radio" aria-checked={template === 'himnodia'} className={template === 'himnodia' ? 'is-selected' : ''} onClick={() => setTemplate('himnodia')}>Himnodia verde</button>
                 <button type="button" role="radio" aria-checked={template === 'traditional'} className={template === 'traditional' ? 'is-selected' : ''} onClick={() => setTemplate('traditional')}>Tradicional</button>
               </div>
             </div>
@@ -2080,7 +2082,7 @@ export function RepertoirePreviewCard({
 
   return (
     <div className="repertoire-preview-wrapper">
-      <HimnodiaShareCard event={event} items={items} />
+      <HimnodiaShareCard event={event} items={items} minimal={template === 'minimal'} />
     </div>
   );
 }
@@ -2105,7 +2107,7 @@ export function DesignationsPreviewCard({
 
   return (
     <div className="share-preview-scroll-wrapper">
-      <div className={`hm-sheet-wrapper${isTraditional ? ' template-traditional' : ''}`}>
+      <div className={`hm-sheet-wrapper${isTraditional ? ' template-traditional' : template === 'minimal' ? ' template-minimal' : ''}`}>
         <div className={`hm-sheet${isTraditional ? ' template-traditional' : ''}${nameMode === 'full' ? ' show-full-names' : ''}`}>
           <div className="hm-sheet-title">
             <strong>DESIGNACIÓN MUSICAL</strong>
@@ -2210,10 +2212,10 @@ export function DesignationsPreviewCard({
   );
 }
 
-export function HimnodiaShareCard({ event, items }: { event: EventDetail; items: ProgramItem[] }) {
+export function HimnodiaShareCard({ event, items, minimal = false }: { event: EventDetail; items: ProgramItem[]; minimal?: boolean }) {
   let hymnNumber = 0;
   return (
-    <div className="repertoire-share-card template-himnodia" aria-label={`Repertorio Himnodia IBGI de ${formatDate(event.startsAt)}`}>
+    <div className={`repertoire-share-card template-himnodia${minimal ? ' template-minimal' : ''}`} aria-label={`Repertorio Himnodia IBGI de ${formatDate(event.startsAt)}`}>
       <header className="himnodia-share-brand">
         <div className="brand-badge">
           <img src="/brand/ibgi.svg" alt="IBGI" />

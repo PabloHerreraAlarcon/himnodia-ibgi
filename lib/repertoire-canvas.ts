@@ -13,14 +13,14 @@ export type RepertoireCanvasItem =
   | { type: 'section'; value: { title: string } }
   | { type: 'song'; value: { title: string; instrumentation: string; musicalKey: string } };
 
-export type RepertoireCanvasTemplate = 'himnodia' | 'traditional';
+export type RepertoireCanvasTemplate = 'minimal' | 'himnodia' | 'traditional';
 
 export async function downloadRepertoireImage(
   event: RepertoireCanvasEvent,
   items: RepertoireCanvasItem[],
   template: RepertoireCanvasTemplate,
 ) {
-  const canvas = template === 'traditional' ? renderTraditionalImage(event, items) : await renderHimnodiaImage(event, items);
+  const canvas = template === 'traditional' ? renderTraditionalImage(event, items) : await renderHimnodiaImage(event, items, template === 'minimal');
   await saveCanvas(canvas, `repertorio-${template}-${eventDateKey(event.startsAt)}.png`);
 }
 
@@ -69,7 +69,7 @@ function renderTraditionalImage(event: RepertoireCanvasEvent, items: RepertoireC
   return canvas;
 }
 
-async function renderHimnodiaImage(event: RepertoireCanvasEvent, items: RepertoireCanvasItem[]) {
+async function renderHimnodiaImage(event: RepertoireCanvasEvent, items: RepertoireCanvasItem[], minimal = false) {
   const width = 1000;
   const margin = 40;
   const brandHeight = 74;
@@ -101,7 +101,7 @@ async function renderHimnodiaImage(event: RepertoireCanvasEvent, items: Repertoi
   context.beginPath();
   context.roundRect(margin, margin, width - margin * 2, height - margin * 2, 16);
   context.clip();
-  context.fillStyle = '#35442f';
+  context.fillStyle = minimal ? '#f7f6f2' : '#35442f';
   context.fillRect(margin, margin, width - margin * 2, brandHeight);
 
   const logo = await loadCanvasImage('/brand/ibgi.svg');
@@ -112,22 +112,22 @@ async function renderHimnodiaImage(event: RepertoireCanvasEvent, items: Repertoi
     context.fill();
     context.drawImage(logo, margin + 30, margin + 21, 88, 32);
   } else {
-    context.fillStyle = '#fff';
+    context.fillStyle = minimal ? '#252923' : '#fff';
     context.font = '700 24px Georgia, serif';
     context.textAlign = 'left';
     context.fillText('IBGI', margin + 25, margin + 46);
   }
 
-  context.fillStyle = '#ffffff';
+  context.fillStyle = minimal ? '#252923' : '#ffffff';
   context.textAlign = 'left';
   context.textBaseline = 'alphabetic';
   context.font = '700 18px Georgia, serif';
   context.fillText('HIMNODIA IBGI', margin + 142, margin + 36);
-  context.fillStyle = '#d0d8c8';
+  context.fillStyle = minimal ? '#70746c' : '#d0d8c8';
   context.font = '750 9px Arial, sans-serif';
   context.fillText('REPERTORIO CONGREGACIONAL', margin + 142, margin + 54);
   context.textAlign = 'right';
-  context.fillStyle = '#ffffff';
+  context.fillStyle = minimal ? '#252923' : '#ffffff';
   context.font = '750 14px Arial, sans-serif';
   context.fillText(shareDate(event.startsAt), width - margin - 26, margin + 44);
 
@@ -153,7 +153,7 @@ async function renderHimnodiaImage(event: RepertoireCanvasEvent, items: Repertoi
     let hymnNumber = 0;
     for (const item of items) {
       if (item.type === 'section') {
-        context.fillStyle = '#ecefe6';
+        context.fillStyle = minimal ? '#f5f4f0' : '#ecefe6';
         context.fillRect(margin, y, width - margin * 2, sectionHeight);
         context.strokeStyle = '#e1e6db';
         context.lineWidth = 1;
@@ -192,7 +192,7 @@ async function renderHimnodiaImage(event: RepertoireCanvasEvent, items: Repertoi
         const pillHeight = 26;
         const pillX = width - margin - 26 - pillWidth;
         const pillY = y + (songHeight - pillHeight) / 2;
-        context.fillStyle = '#e9ede4';
+        context.fillStyle = minimal ? '#fafaf8' : '#e9ede4';
         context.strokeStyle = '#dde3d7';
         context.lineWidth = 1;
         context.beginPath();
@@ -208,9 +208,9 @@ async function renderHimnodiaImage(event: RepertoireCanvasEvent, items: Repertoi
     }
   }
 
-  context.fillStyle = '#35442f';
+  context.fillStyle = minimal ? '#f7f6f2' : '#35442f';
   context.fillRect(margin, y, width - margin * 2, footerHeight);
-  context.fillStyle = '#ffffff';
+  context.fillStyle = minimal ? '#252923' : '#ffffff';
   context.textAlign = 'center';
   context.font = '750 11px Arial, sans-serif';
   context.fillText('HIMNODIA IBGI · PLANIFICACIÓN MUSICAL', width / 2, y + footerHeight / 2 + 4);

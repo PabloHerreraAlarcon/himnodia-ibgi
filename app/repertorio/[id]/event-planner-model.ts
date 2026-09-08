@@ -61,7 +61,7 @@ export type ProgramItem =
   | { type: 'song'; position: number; id: number; value: EventSong };
 
 export type PlannerTab = 'program' | 'designations' | 'seating' | 'share';
-export type ShareTemplate = 'himnodia' | 'traditional';
+export type ShareTemplate = 'minimal' | 'himnodia' | 'traditional';
 
 export const sectionTypePresets = [
   ['welcome', 'Bienvenida y oración'],
