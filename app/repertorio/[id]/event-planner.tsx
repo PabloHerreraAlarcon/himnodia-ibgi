@@ -13,6 +13,7 @@ import {
   GripVertical,
   Hash,
   LayoutGrid,
+  MoreHorizontal,
   MoveHorizontal,
   Music2,
   Pencil,
@@ -99,6 +100,7 @@ export default function EventPlanner({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
 
   // Tab state
   const [activeTab, setActiveTab] = useState<PlannerTab>('program');
@@ -830,47 +832,53 @@ export default function EventPlanner({
         <AppLink href="/repertorio" className="planner-back">
           <ArrowLeft size={16} /> Calendario
         </AppLink>
-        <div>
+        <div className="planner-event-heading">
           <p className="eyebrow">{kindLabel(data.event.kind).toUpperCase()}</p>
           <h1>{data.event.title}</h1>
-          <p>
-            <CalendarDays size={13} />
-            {formatDate(data.event.startsAt)} · {formatRange(data.event)}
-            {data.event.location ? ` · ${data.event.location}` : ''}
+          <div className="planner-event-date" aria-label={`Fecha de ${data.event.title}`}>
+            <CalendarDays size={15} />
+            <strong>{formatDate(data.event.startsAt)}</strong>
+          </div>
+          <p className="planner-event-details">
+            {formatRange(data.event)}{data.event.location ? ` · ${data.event.location}` : ''}
           </p>
         </div>
         <div className="planner-header-actions">
           <span className={`repertoire-status status-${data.event.status}`}>{statusLabel(data.event.status)}</span>
-          <span
-            className={`repertoire-badge-type ${data.event.isHistoricalRecord ? 'type-historical' : 'type-operational'}`}
-            title={data.event.isHistoricalRecord ? 'Registro histórico: reconstruye un culto anterior y habilita integrantes históricos' : 'Culto operativo: solo integrantes activos'}
-          >
-            {data.event.isHistoricalRecord ? 'Registro histórico' : 'Culto operativo'}
-          </span>
+          {data.event.isHistoricalRecord && <span className="repertoire-badge-type type-historical">Histórico</span>}
           {canEdit && (
             <>
-              <button
-                type="button"
-                className="secondary"
-                style={{ fontSize: '12px', padding: '0 10px' }}
-                disabled={busy}
-                onClick={() => setHistoricalModalOpen(true)}
-                title="Modificar si el culto es operativo o registro histórico"
-              >
-                {data.event.isHistoricalRecord ? 'Cambiar a operativo' : 'Marcar como histórico'}
-              </button>
+              <div className="planner-more-wrap">
+                <button
+                  type="button"
+                  className="planner-more-button"
+                  aria-label="Más acciones de la actividad"
+                  aria-expanded={actionsOpen}
+                  onClick={() => setActionsOpen(value => !value)}
+                >
+                  <MoreHorizontal size={18} />
+                </button>
+                {actionsOpen && (
+                  <div className="planner-more-menu" role="menu">
+                    <button type="button" role="menuitem" disabled={busy} onClick={() => { setActionsOpen(false); setHistoricalModalOpen(true); }}>
+                      {data.event.isHistoricalRecord ? 'Cambiar a operativo' : 'Marcar como histórico'}
+                    </button>
+                    {data.event.status === 'published' && (
+                      <button type="button" role="menuitem" disabled={busy} onClick={() => { setActionsOpen(false); void changeStatus('draft'); }}>
+                        Volver a borrador
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
               <button className="primary" disabled={busy} onClick={() => void saveAllAndExit()}>
-                <Save size={14} /> Guardar nuevos cambios
+                <Save size={14} /> Guardar cambios
               </button>
-              {data.event.status === 'draft' ? (
-                <button className="secondary" disabled={busy} onClick={() => void changeStatus('publish')}>
+              {data.event.status === 'draft' && (
+                <button className="primary planner-publish-action" disabled={busy} onClick={() => void changeStatus('publish')}>
                   <Send size={14} /> Publicar
                 </button>
-              ) : data.event.status === 'published' ? (
-                <button className="secondary" disabled={busy} onClick={() => void changeStatus('draft')}>
-                  Volver a borrador
-                </button>
-              ) : null}
+              )}
             </>
           )}
         </div>
