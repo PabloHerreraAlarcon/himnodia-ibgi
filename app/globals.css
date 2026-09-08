@@ -422,14 +422,17 @@
 
 /* NUEVA BARRA EDITORIAL DE CONFIGURACIÓN */
 .share-toolbar-panel{display:flex;flex-direction:column;gap:16px;max-width:1160px;margin:0 auto 32px;padding:20px 24px;background:#fff;border:1px solid #e2e6dc;border-radius:16px;box-shadow:0 4px 20px #20251f08}
-.share-controls-top{display:flex;flex-wrap:wrap;align-items:start;gap:20px 24px}
-.share-control-group{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1 1 260px}
+.share-controls-top{display:flex;flex-wrap:wrap;align-items:start;gap:18px 22px}
+.share-control-group{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1 1 270px}
+.share-controls-top>.share-control-group:first-child{flex:1.4 1 390px}
+.share-controls-top>.share-control-group:nth-child(2){flex:1 1 300px}
+.share-controls-top>.share-control-group:nth-child(3){flex:1 1 300px}
 .share-control-group.is-placeholder{display:none}
 .share-control-label{font-size:13px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:#7c8577}
 
-.share-segmented-control{display:inline-flex;gap:4px;padding:4px;background:#f8faf5;border:1px solid #e1e6db;border-radius:12px}
+.share-segmented-control{display:flex;gap:4px;padding:4px;background:#f8faf5;border:1px solid #e1e6db;border-radius:12px}
 .share-control-group .share-segmented-control{width:100%}
-.share-control-group .share-segmented-control button{min-width:max-content;flex:1}
+.share-control-group .share-segmented-control button{min-width:0;flex:1}
 .share-names-group .share-segmented-control{min-width:280px}
 .share-names-group .share-segmented-control button{padding-left:18px;padding-right:18px}
 .share-segmented-control button{min-height:36px;padding:0 14px;gap:7px;border:1px solid transparent;border-radius:8px;background:transparent;color:#35442f;font-size:12.5px;font-weight:650;cursor:pointer;transition:all .15s ease;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}

@@ -21,7 +21,6 @@ import {
   Printer,
   Save,
   Send,
-  ShieldCheck,
   Trash2,
   Type,
   Users,
@@ -1685,7 +1684,6 @@ export default function EventPlanner({
                     className={shareTemplate === 'himnodia' ? 'is-selected' : ''}
                     onClick={() => setShareTemplate('himnodia')}
                   >
-                    <ShieldCheck size={15} />
                     <span>Verde</span>
                   </button>
                   <button type="button" role="radio" aria-checked={shareTemplate === 'minimal'} className={shareTemplate === 'minimal' ? 'is-selected' : ''} onClick={() => setShareTemplate('minimal')}>Claro</button>
