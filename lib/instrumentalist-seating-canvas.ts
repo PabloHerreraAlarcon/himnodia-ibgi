@@ -37,8 +37,12 @@ export async function downloadInstrumentalistSeatingImage(
     context.fillText(`${shortDate(event.startsAt)} · ${event.title.toUpperCase()}`, width / 2, 102);
     context.textAlign = 'left';
   } else {
-    context.fillStyle = minimal ? '#f5f4f0' : '#34452f';
+    context.fillStyle = minimal ? '#f1f1ed' : '#34452f';
     context.fillRect(55, 42, 1090, 106);
+    if (minimal) {
+      context.fillStyle = '#7b836e';
+      context.fillRect(55, 42, 1090, 3);
+    }
     context.fillStyle = minimal ? '#252923' : '#ffffff';
     context.font = '700 30px Georgia, serif';
     context.fillText('HIMNODIA IBGI', 92, 92);

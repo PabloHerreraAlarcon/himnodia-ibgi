@@ -150,8 +150,12 @@ export function renderDesignationsHimnodiaCanvas(
   ctx.fillRect(cardX, cardY, tableWidth, cardH);
 
   // Barra de Título Superior
-  ctx.fillStyle = minimal ? '#f5f4f0' : DESIGNATION_HIMNODIA_THEME.brandDark;
+  ctx.fillStyle = minimal ? '#f1f1ed' : DESIGNATION_HIMNODIA_THEME.brandDark;
   ctx.fillRect(cardX, cardY, tableWidth, titleHeight);
+  if (minimal) {
+    ctx.fillStyle = '#7b836e';
+    ctx.fillRect(cardX, cardY, tableWidth, 3);
+  }
 
   ctx.fillStyle = minimal ? '#252923' : '#ffffff';
   ctx.textAlign = 'left';

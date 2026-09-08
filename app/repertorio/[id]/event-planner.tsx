@@ -129,7 +129,7 @@ export default function EventPlanner({
   // Tab state
   const [activeTab, setActiveTab] = useState<PlannerTab>('program');
   const [shareDoc, setShareDoc] = useState<'repertoire' | 'designations' | 'seating'>('repertoire');
-  const [shareTemplate, setShareTemplate] = useState<ShareTemplate>('minimal');
+  const [shareTemplate, setShareTemplate] = useState<ShareTemplate>('himnodia');
 
   // Program constructor state
   const [sectionKind, setSectionKind] = useState('welcome');
@@ -1677,7 +1677,7 @@ export default function EventPlanner({
               <div className="share-control-group">
                 <span className="share-control-label" id="share-design-label">DISEÑO</span>
                 <div className="share-segmented-control" role="radiogroup" aria-labelledby="share-design-label">
-                  <button type="button" role="radio" aria-checked={shareTemplate === 'minimal'} className={shareTemplate === 'minimal' ? 'is-selected' : ''} onClick={() => setShareTemplate('minimal')}>Himnodia claro</button>
+
                   <button
                     type="button"
                     role="radio"
@@ -1686,8 +1686,9 @@ export default function EventPlanner({
                     onClick={() => setShareTemplate('himnodia')}
                   >
                     <ShieldCheck size={15} />
-                    <span>Himnodia verde</span>
+                    <span>Verde</span>
                   </button>
+                  <button type="button" role="radio" aria-checked={shareTemplate === 'minimal'} className={shareTemplate === 'minimal' ? 'is-selected' : ''} onClick={() => setShareTemplate('minimal')}>Claro</button>
                   <button
                     type="button"
                     role="radio"
@@ -1957,7 +1958,7 @@ function SongRow({
 
 function PublishedEventViewer({ data, items }: { data: PlannerPayload; items: ProgramItem[] }) {
   const [document, setDocument] = useState<'repertoire' | 'designations' | 'seating'>('repertoire');
-  const [template, setTemplate] = useState<ShareTemplate>('minimal');
+  const [template, setTemplate] = useState<ShareTemplate>('himnodia');
   const [nameMode, setNameMode] = useState<'short' | 'full'>('short');
   const members = useMemo(() => new Map((data.activeMembers || []).map(member => [member.id, member])), [data.activeMembers]);
   const designationItems = useMemo(() => buildDesignationItems(items, data), [items, data]);
@@ -2010,8 +2011,8 @@ function PublishedEventViewer({ data, items }: { data: PlannerPayload; items: Pr
             <div className="share-control-group">
               <span className="share-control-label">DISEÑO</span>
               <div className="share-segmented-control" role="radiogroup" aria-label="Diseño">
-                <button type="button" role="radio" aria-checked={template === 'minimal'} className={template === 'minimal' ? 'is-selected' : ''} onClick={() => setTemplate('minimal')}>Himnodia claro</button>
-                <button type="button" role="radio" aria-checked={template === 'himnodia'} className={template === 'himnodia' ? 'is-selected' : ''} onClick={() => setTemplate('himnodia')}>Himnodia verde</button>
+                <button type="button" role="radio" aria-checked={template === 'himnodia'} className={template === 'himnodia' ? 'is-selected' : ''} onClick={() => setTemplate('himnodia')}>Verde</button>
+                <button type="button" role="radio" aria-checked={template === 'minimal'} className={template === 'minimal' ? 'is-selected' : ''} onClick={() => setTemplate('minimal')}>Claro</button>
                 <button type="button" role="radio" aria-checked={template === 'traditional'} className={template === 'traditional' ? 'is-selected' : ''} onClick={() => setTemplate('traditional')}>Tradicional</button>
               </div>
             </div>

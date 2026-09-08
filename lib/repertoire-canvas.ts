@@ -72,10 +72,10 @@ function renderTraditionalImage(event: RepertoireCanvasEvent, items: RepertoireC
 async function renderHimnodiaImage(event: RepertoireCanvasEvent, items: RepertoireCanvasItem[], minimal = false) {
   const width = 1000;
   const margin = 40;
-  const brandHeight = 74;
-  const titleHeight = 76;
+  const brandHeight = minimal ? 82 : 74;
+  const titleHeight = minimal ? 94 : 76;
   const sectionHeight = 42;
-  const songHeight = 52;
+  const songHeight = minimal ? 60 : 52;
   const footerHeight = 40;
   const programHeight = items.length
     ? items.reduce((total, item) => total + (item.type === 'section' ? sectionHeight : songHeight), 0)
@@ -101,8 +101,12 @@ async function renderHimnodiaImage(event: RepertoireCanvasEvent, items: Repertoi
   context.beginPath();
   context.roundRect(margin, margin, width - margin * 2, height - margin * 2, 16);
   context.clip();
-  context.fillStyle = minimal ? '#f7f6f2' : '#35442f';
+  context.fillStyle = minimal ? '#f1f1ed' : '#35442f';
   context.fillRect(margin, margin, width - margin * 2, brandHeight);
+  if (minimal) {
+    context.fillStyle = '#7b836e';
+    context.fillRect(margin, margin, width - margin * 2, 3);
+  }
 
   const logo = await loadCanvasImage('/brand/ibgi.svg');
   if (logo) {
