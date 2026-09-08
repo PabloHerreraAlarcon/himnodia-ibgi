@@ -101,6 +101,30 @@ export default function EventPlanner({
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!actionsOpen) return;
+    const closeOutside = (event: PointerEvent | FocusEvent) => {
+      if (event.target instanceof Node && !actionsRef.current?.contains(event.target)) {
+        setActionsOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setActionsOpen(false);
+        actionsRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('focusin', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [actionsOpen]);
 
   // Tab state
   const [activeTab, setActiveTab] = useState<PlannerTab>('program');
@@ -848,7 +872,7 @@ export default function EventPlanner({
           {data.event.isHistoricalRecord && <span className="repertoire-badge-type type-historical">Histórico</span>}
           {canEdit && (
             <>
-              <div className="planner-more-wrap">
+              <div className="planner-more-wrap" ref={actionsRef}>
                 <button
                   type="button"
                   className="planner-more-button"
