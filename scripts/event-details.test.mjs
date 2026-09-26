@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import './event-details-request.test.mjs';
+import './event-details-client.test.mjs';
 import test from 'node:test';
 import { eventLocalDateTime, eventLocalToISO, preservesEventDates, validateEventDetails } from '../lib/event-details.ts';
 import { readFileSync } from 'node:fs';

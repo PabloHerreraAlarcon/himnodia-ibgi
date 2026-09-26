@@ -70,9 +70,9 @@ export default function TrashManager() {
         <div><h2>{song.title}</h2><p>{song.authors.join(' · ') || '-'}</p><small>Enviado a la papelera {song.deletedAt ? new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(song.deletedAt)) : ''}</small></div>
         <div className="trash-actions"><button className="secondary" disabled={busy === song.id} onClick={() => restore(song)}>Restaurar</button>{canDelete && <button className="danger-button" disabled={busy === song.id} onClick={() => { setPendingDelete(song); setDeletePhrase(''); }}>Eliminar definitivamente</button>}</div>
       </article>)}</div>
-      <p className="trash-note">Eliminar definitivamente afecta solo a Himnodia IBGI y a los archivos cargados directamente al sistema. Nunca elimina archivos alojados en Google Drive.</p>
+      <p className="trash-note">Eliminar definitivamente retira la ficha. Los archivos cargados se conservan temporalmente hasta su eliminación segura; esto no constituye un respaldo de la ficha. Google Drive no se modifica.</p>
     </section>
-    <ConfirmationDialog open={pendingDelete !== null} title={`Eliminar definitivamente “${pendingDelete?.title ?? ''}”`} description="Esta acción no se puede deshacer. Se eliminarán los datos del himno y los archivos cargados directamente en Himnodia; los archivos de Google Drive no serán modificados." confirmLabel="Eliminar definitivamente" tone="danger" busy={busy !== null} confirmDisabled={deletePhrase !== 'BORRAR'} onCancel={() => { setPendingDelete(null); setDeletePhrase(''); }} onConfirm={() => void remove()}><DeletePhraseField value={deletePhrase} onChange={setDeletePhrase}/></ConfirmationDialog>
+    <ConfirmationDialog open={pendingDelete !== null} title={`Eliminar definitivamente “${pendingDelete?.title ?? ''}”`} description="Esta acción no se puede deshacer. Se eliminarán los datos del himno. Los archivos cargados se conservarán temporalmente, pendientes de eliminación segura. Los archivos de Google Drive no serán modificados." confirmLabel="Eliminar definitivamente" tone="danger" busy={busy !== null} confirmDisabled={deletePhrase !== 'BORRAR'} onCancel={() => { setPendingDelete(null); setDeletePhrase(''); }} onConfirm={() => void remove()}><DeletePhraseField value={deletePhrase} onChange={setDeletePhrase}/></ConfirmationDialog>
   </div>;
 }
 

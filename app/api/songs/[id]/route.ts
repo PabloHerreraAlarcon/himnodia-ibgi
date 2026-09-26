@@ -1,9 +1,12 @@
+import { queueFileRetention, finalizeEmptyCleanupJob } from '../../../../lib/file-cleanup';
 import { env } from 'cloudflare:workers';
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { type NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../../db';
 import { ensureCatalogSchema } from '../../../../db/ensure-schema';
 import { contributors, resources, songResearchSources, songs, themes } from '../../../../db/schema';
+import { songWriteGuard } from '../../../../lib/song-write-guard';
+import { deleteSongRecoverably } from '../../../../lib/song-deletion';
 import { getAccessContext } from '../../../permissions';
 import { musicalKeyValues } from '../../../../lib/musical-keys';
 import { participationOptions } from '../../../../lib/catalog';
@@ -36,11 +39,23 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   if (!access.canEdit) return NextResponse.json({ error:'Tu rol no permite editar himnos.' },{ status:403 });
   if (!(await mutationAllowed(access.member!.id, 'songs:update'))) return NextResponse.json({ error:'Has realizado demasiados intentos. Espera un minuto antes de volver a guardar.' },{ status:429 });
   const db = getDb();
+  let editToken: string;
+  try {
+    const state = await env.DB.prepare('SELECT edit_token FROM songs WHERE id=?').bind(id).first<{ edit_token: string }>();
+    if (!state) return NextResponse.json({error:'El himno no existe.'},{status:404});
+    editToken = state.edit_token;
+  } catch (error) {
+    if (!String(error).includes('no such column: edit_token')) throw error;
+    return NextResponse.json({error:'Falta activar la protección de edición. Contacta al administrador.'},{status:503});
+  }
   const current = await db.select().from(songs).where(and(eq(songs.id,id),isNull(songs.deletedAt))).get();
   if (!current) return NextResponse.json({ error:'El himno no existe o está en la papelera.' },{ status:404 });
 
   let form: FormData;
   try { form = await request.formData(); } catch { return NextResponse.json({ error:'No pudimos leer el formulario.' },{ status:400 }); }
+  const revision=form.get('revision');
+  if (typeof revision !== 'string') return NextResponse.json({error:'Recarga el editor antes de guardar.'},{status:428});
+  if (revision !== editToken) return NextResponse.json({error:'El himno cambió en otra sesión. Tus cambios siguen en pantalla; compáralos con la ficha actual antes de recargar.'},{status:409});
   const title=field(form,'title',160), originalTitle=field(form,'originalTitle',180), translator=field(form,'translator',160);
   const authors=uniqueList(field(form,'authors',500)), themeNames=uniqueList(field(form,'themes',500));
   const year=yearField(form), bpm=numberField(form,'bpm',30,260);
@@ -62,7 +77,9 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   if (duplicate) return NextResponse.json({ error:'Ya existe otro himno con este nombre.' },{ status:409 });
 
   const [existingRows,existingSourceRows]=await Promise.all([
-    db.select().from(resources).where(eq(resources.songId,id)).all(),
+    // Videos are legacy resources not exposed by this editor. Their absence
+    // from the form must never be interpreted as a request to delete them.
+    db.select().from(resources).where(and(eq(resources.songId,id),ne(resources.kind,'video'))).all(),
     db.select().from(songResearchSources).where(eq(songResearchSources.songId,id)).all(),
   ]);
   let requestedExisting: ExistingResourceInput[]=[];
@@ -107,6 +124,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   }).length;
   const addedResources=files.length+driveResources.length;
 
+  const cleanupKey=`resource_cleanup_v1:${crypto.randomUUID()}`;
+  const removedKeys=existingRows.filter(resource=>!retained.has(resource.id)&&resource.objectKey).map(resource=>resource.objectKey!);
   const uploaded: Array<{objectKey:string;mimeType:string;label:string;kind:Kind;visibility:Visibility}>=[];
   try {
     for (let index=0;index<files.length;index++) {
@@ -118,30 +137,37 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     const translatorId=translator?(await contributorIds([translator]))[0]:null;
     const themeIds=await resolvedThemeIds(themeNames);
     const now=Math.floor(Date.now()/1000), actor=access.member!.id;
+    const writeToken=crypto.randomUUID();
+    const guarded=songWriteGuard(env.DB,id,writeToken);
     const statements=[
-      env.DB.prepare(`UPDATE songs SET title=?, original_title=?, year_written=?, year_label=?, author=?, translator=?, category=?, theme=?, history=?, director_notes=?, requires_attention=?, instrumentation=?, scripture=?, musical_key=?, time_signature=?, bpm=?, lyrics=?, youtube_url=?, published=CASE WHEN ?='publish' THEN 1 WHEN ?='draft' THEN 0 ELSE published END, updated_by=?, updated_at=? WHERE id=? AND deleted_at IS NULL`).bind(title,originalTitle||null,year.yearWritten,year.yearLabel,authors.join(', '),translator||null,category,themeNames.join(', '),history,directorNotes,requiresAttention,instrumentation,scripture,musicalKey,timeSignature,bpm,lyrics,youtubeUrl,publicationIntent,publicationIntent,actor,now,id),
-      env.DB.prepare('DELETE FROM song_contributors WHERE song_id=?').bind(id),
-      env.DB.prepare('DELETE FROM song_themes WHERE song_id=?').bind(id),
-      env.DB.prepare('DELETE FROM song_research_sources WHERE song_id=?').bind(id),
-      ...authorIds.map((contributorId,index)=>env.DB.prepare("INSERT OR IGNORE INTO song_contributors (song_id, contributor_id, role, position) VALUES (?, ?, 'author', ?)").bind(id,contributorId,index)),
-      ...(translatorId?[env.DB.prepare("INSERT OR IGNORE INTO song_contributors (song_id, contributor_id, role, position) VALUES (?, ?, 'translator', 0)").bind(id,translatorId)]:[]),
-      ...themeIds.map(themeId=>env.DB.prepare('INSERT OR IGNORE INTO song_themes (song_id, theme_id) VALUES (?, ?)').bind(id,themeId)),
-      ...researchSources.map(source=>env.DB.prepare('INSERT INTO song_research_sources (song_id, title, publisher, url, supports, notes, accessed_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(id,source.title,source.publisher||null,source.url,source.supports,source.notes||null,now,now)),
-      ...[...retained.values()].map(resource=>env.DB.prepare('UPDATE resources SET label=?, kind=?, visibility=? WHERE id=? AND song_id=?').bind(resource.label,resource.kind,resource.visibility,resource.id,id)),
-      ...existingRows.filter(resource=>!retained.has(resource.id)).map(resource=>env.DB.prepare('DELETE FROM resources WHERE id=? AND song_id=?').bind(resource.id,id)),
-      ...uploaded.map(resource=>env.DB.prepare('INSERT INTO resources (song_id, kind, label, visibility, object_key, mime_type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id,resource.kind,resource.label,resource.visibility,resource.objectKey,resource.mimeType,now)),
-      ...driveResources.map(resource=>env.DB.prepare('INSERT INTO resources (song_id, kind, label, visibility, external_url, mime_type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id,resource.kind,resource.label,resource.visibility,resource.url,resource.kind==='audio'?'audio/mpeg':'application/pdf',now)),
-      env.DB.prepare("INSERT INTO audit_log (actor_id, action, entity_type, entity_id, details, created_at) VALUES (?, ?, 'song', ?, ?, ?)").bind(actor,publicationIntent==='publish'&&!current.published?'song.published':'song.updated',String(id),JSON.stringify({title,publicationIntent,changes:auditChanges,resources:{added:addedResources,updated:updatedResources,removed:removedResources},newUploads:uploaded.length,newDriveResources:driveResources.length,sources:researchSources.length}),now),
+      env.DB.prepare(`UPDATE songs SET edit_token=?, title=?, original_title=?, year_written=?, year_label=?, author=?, translator=?, category=?, theme=?, history=?, director_notes=?, requires_attention=?, instrumentation=?, scripture=?, musical_key=?, time_signature=?, bpm=?, lyrics=?, youtube_url=?, published=CASE WHEN ?='publish' THEN 1 WHEN ?='draft' THEN 0 ELSE published END, updated_by=?, updated_at=? WHERE id=? AND deleted_at IS NULL AND edit_token=?`).bind(writeToken,title,originalTitle||null,year.yearWritten,year.yearLabel,authors.join(', '),translator||null,category,themeNames.join(', '),history,directorNotes,requiresAttention,instrumentation,scripture,musicalKey,timeSignature,bpm,lyrics,youtubeUrl,publicationIntent,publicationIntent,actor,now,id,editToken),
+      guarded.prepare('INSERT INTO app_meta(key,value) SELECT ?,? WHERE /* song-write */').bind(cleanupKey,JSON.stringify(removedKeys)),
+      guarded.prepare('DELETE FROM song_contributors WHERE song_id=? AND /* song-write */').bind(id),
+      guarded.prepare('DELETE FROM song_themes WHERE song_id=? AND /* song-write */').bind(id),
+      guarded.prepare('DELETE FROM song_research_sources WHERE song_id=? AND /* song-write */').bind(id),
+      ...authorIds.map((contributorId,index)=>guarded.prepare("INSERT OR IGNORE INTO song_contributors (song_id, contributor_id, role, position) SELECT ?, ?, 'author', ? WHERE /* song-write */").bind(id,contributorId,index)),
+      ...(translatorId?[guarded.prepare("INSERT OR IGNORE INTO song_contributors (song_id, contributor_id, role, position) SELECT ?, ?, 'translator', 0 WHERE /* song-write */").bind(id,translatorId)]:[]),
+      ...themeIds.map(themeId=>guarded.prepare('INSERT OR IGNORE INTO song_themes (song_id, theme_id) SELECT ?, ? WHERE /* song-write */').bind(id,themeId)),
+      ...researchSources.map(source=>guarded.prepare('INSERT INTO song_research_sources (song_id, title, publisher, url, supports, notes, accessed_at, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE /* song-write */').bind(id,source.title,source.publisher||null,source.url,source.supports,source.notes||null,now,now)),
+      ...[...retained.values()].map(resource=>guarded.prepare('UPDATE resources SET label=?, kind=?, visibility=? WHERE id=? AND song_id=? AND /* song-write */').bind(resource.label,resource.kind,resource.visibility,resource.id,id)),
+      ...existingRows.filter(resource=>!retained.has(resource.id)).map(resource=>guarded.prepare('DELETE FROM resources WHERE id=? AND song_id=? AND /* song-write */').bind(resource.id,id)),
+      ...uploaded.map(resource=>guarded.prepare('INSERT INTO resources (song_id, kind, label, visibility, object_key, mime_type, created_at) SELECT ?, ?, ?, ?, ?, ?, ? WHERE /* song-write */').bind(id,resource.kind,resource.label,resource.visibility,resource.objectKey,resource.mimeType,now)),
+      ...driveResources.map(resource=>guarded.prepare('INSERT INTO resources (song_id, kind, label, visibility, external_url, mime_type, created_at) SELECT ?, ?, ?, ?, ?, ?, ? WHERE /* song-write */').bind(id,resource.kind,resource.label,resource.visibility,resource.url,resource.kind==='audio'?'audio/mpeg':'application/pdf',now)),
+      guarded.prepare("INSERT INTO audit_log (actor_id, action, entity_type, entity_id, details, created_at) SELECT ?, ?, 'song', ?, ?, ? WHERE /* song-write */").bind(actor,publicationIntent==='publish'&&!current.published?'song.published':'song.updated',String(id),JSON.stringify({title,publicationIntent,changes:auditChanges,resources:{added:addedResources,updated:updatedResources,removed:removedResources},newUploads:uploaded.length,newDriveResources:driveResources.length,sources:researchSources.length}),now),
     ];
-    await env.DB.batch(statements);
+    const results=await env.DB.batch(statements);
+    if (results[0].meta.changes !== 1) {
+      await queueFileRetention(env.DB,uploaded.map(resource=>resource.objectKey)).catch(error=>console.error('Could not queue upload cleanup',error));
+      return NextResponse.json({error:'El himno cambió mientras guardabas. Tus cambios siguen en pantalla; no se reemplazó la ficha ni sus recursos.'},{status:409});
+    }
   } catch (error) {
-    await Promise.allSettled(uploaded.map(resource=>env.FILES.delete(resource.objectKey)));
+    await queueFileRetention(env.DB,uploaded.map(resource=>resource.objectKey)).catch(error=>console.error('Could not queue upload cleanup',error));
     console.error('Failed to update hymn',error);
     return NextResponse.json({ error:'No pudimos guardar los cambios. El himno anterior se conserva.' },{ status:500 });
   }
-  await Promise.allSettled(existingRows.filter(resource=>!retained.has(resource.id)&&resource.objectKey).map(resource=>env.FILES.delete(resource.objectKey!)));
+  const cleanupComplete=await finalizeEmptyCleanupJob(env.DB,cleanupKey).catch(()=>false);
   const state=current.archivedAt?'archived':publicationIntent==='draft'?'draft':publicationIntent==='publish'?'active':current.published?'active':'draft';
-  return NextResponse.json({id:`db-${id}`,state,message:'Cambios guardados correctamente.'});
+  return NextResponse.json({id:`db-${id}`,state,cleanupPending:!cleanupComplete,message:cleanupComplete?'Cambios guardados correctamente.':'Cambios guardados. Hay una limpieza de archivos pendiente de revisión.'});
 
   async function contributorIds(names:string[]) { const ids:number[]=[]; for (const name of names) { await db.insert(contributors).values({name}).onConflictDoNothing({target:contributors.name}).run(); const row=await db.select({id:contributors.id}).from(contributors).where(sql`lower(trim(${contributors.name})) = ${name.toLowerCase()}`).get(); if(!row)throw new Error('Contributor missing'); ids.push(row.id); } return ids; }
   async function resolvedThemeIds(names:string[]) { const ids:number[]=[]; for (const name of names) { const slug=slugify(name); await db.insert(themes).values({name,slug}).onConflictDoNothing({target:themes.slug}).run(); const row=await db.select({id:themes.id}).from(themes).where(eq(themes.slug,slug)).get(); if(!row)throw new Error('Theme missing'); ids.push(row.id); } return ids; }
@@ -154,16 +180,9 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   await ensureCatalogSchema(); const access=await getAccessContext({ request });
   if(!access.user)return NextResponse.json({error:'Debes iniciar sesión.'},{status:401});
   if(!access.isAdmin)return NextResponse.json({error:'Solo un administrador puede eliminar definitivamente.'},{status:403});
-  const db=getDb(); const hymn=await db.select({title:songs.title,deletedAt:songs.deletedAt}).from(songs).where(eq(songs.id,id)).get();
-  if(!hymn?.deletedAt)return NextResponse.json({error:'El himno debe estar en la papelera antes de eliminarlo.'},{status:409});
-  const files=await db.select({objectKey:resources.objectKey}).from(resources).where(eq(resources.songId,id)).all(); const now=Math.floor(Date.now()/1000);
-  const objectKeys=files.flatMap(file=>file.objectKey?[file.objectKey]:[]);
-  const deletionResults=await Promise.allSettled(objectKeys.map(key=>env.FILES.delete(key)));
-  if(deletionResults.some(result=>result.status==='rejected'))return NextResponse.json({error:'No pudimos eliminar todos los archivos almacenados. El himno se conserva en la papelera para poder reintentar.'},{status:502});
-  await env.DB.batch([
-    env.DB.prepare("INSERT INTO audit_log (actor_id, action, entity_type, entity_id, details, created_at) VALUES (?, 'song.deleted_permanently', 'song', ?, ?, ?)").bind(access.member!.id,String(id),JSON.stringify({title:hymn.title}),now),
-    env.DB.prepare('DELETE FROM song_contributors WHERE song_id=?').bind(id),env.DB.prepare('DELETE FROM song_themes WHERE song_id=?').bind(id),env.DB.prepare('DELETE FROM resources WHERE song_id=?').bind(id),env.DB.prepare('DELETE FROM songs WHERE id=?').bind(id),
-  ]);
+  const result = await deleteSongRecoverably(env.DB, id, access.member!.id);
+  if (result.status === 'conflict') return NextResponse.json({error:'El himno debe estar en la papelera y no formar parte de ningún repertorio. Sus archivos se conservan.'},{status:409});
+  if (result.status === 'pending') return NextResponse.json({message:'La ficha del himno fue eliminada. Sus archivos se conservan temporalmente y su eliminación física queda pendiente de revisión.'},{status:202});
   return NextResponse.json({message:'Himno eliminado definitivamente.'});
 }
 
@@ -178,4 +197,4 @@ function safeYouTube(value:string){if(!value)return null;try{const url=new URL(v
 function safeDrive(value:string){try{const url=new URL(value);if(url.protocol!=='https:'||url.hostname!=='drive.google.com')return null;const id=url.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})(?:\/|$)/)?.[1]??url.searchParams.get('id');return id&&/^[A-Za-z0-9_-]{10,}$/.test(id)?{id,url:`https://drive.google.com/file/d/${id}/view`}:null;}catch{return null;}}
 function slugify(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'').slice(0,100);}
 function normalize(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleLowerCase('es');}
-function sourceFields(form:FormData):ResearchSourceInput[]|'invalid'{let raw:unknown;try{raw=JSON.parse(String(form.get('researchSources')??'[]'));}catch{return'invalid';}if(!Array.isArray(raw)||raw.length>12)return'invalid';const sources:ResearchSourceInput[]=[];for(const item of raw){const value=item as Partial<ResearchSourceInput>;const title=clean(String(value.title??''),180),publisher=clean(String(value.publisher??''),120),supports=clean(String(value.supports??''),300),notes=clean(String(value.notes??''),1000);let url:URL;try{url=new URL(String(value.url??''));}catch{return'invalid';}if(!title||!supports||url.protocol!=='https:')return'invalid';sources.push({title,publisher,url:url.toString(),supports,notes});}return sources;}
+function sourceFields(form:FormData):ResearchSourceInput[]|'invalid'{let raw:unknown;try{raw=JSON.parse(String(form.get('researchSources')??'[]'));}catch{return'invalid';}if(!Array.isArray(raw)||raw.length>12)return'invalid';const sources:ResearchSourceInput[]=[];for(const item of raw){if(!item||typeof item!=='object'||Array.isArray(item))return'invalid';const value=item as Partial<ResearchSourceInput>;const title=clean(String(value.title??''),180),publisher=clean(String(value.publisher??''),120),supports=clean(String(value.supports??''),300),notes=clean(String(value.notes??''),1000);let url:URL;try{url=new URL(String(value.url??''));}catch{return'invalid';}if(!title||!supports||url.protocol!=='https:')return'invalid';sources.push({title,publisher,url:url.toString(),supports,notes});}return sources;}

@@ -1,4 +1,6 @@
+import { teamMembersFromTotals } from './team-statistics.ts';
 import type { RepertoireEventKind } from './event-kinds.ts';
+export const RECENT_EVENTS_LIMIT = 6;
 export type StatisticsEvent = { id: number; title: string; startsAt: Date };
 export type StatisticsAttendance = { eventId: number; userId: string; name: string; status: 'pending' | 'present' | 'late' | 'absent' | 'excused' };
 export type StatisticsSong = { eventId: number; songId: number; title: string; status: 'pending' | 'performed' | 'skipped' };
@@ -127,7 +129,7 @@ export function buildMinistryStatistics(events: StatisticsEvent[], attendance: S
     }
   }
 
-  const recentEvents = [...events].sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime()).slice(0, 6).map(event => {
+  const recentEvents = [...events].sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime()).slice(0, RECENT_EVENTS_LIMIT).map(event => {
     const eventAttendance = attendance.filter(row => row.eventId === event.id);
     return {
       ...event,
@@ -146,12 +148,7 @@ export function buildMinistryStatistics(events: StatisticsEvent[], attendance: S
     excused,
     uniqueSongs: songMap.size,
     totalPerformances: performedRows.length,
-    members: [...members.values()].map(member => ({
-      ...member,
-      rate: member.present + member.late + member.absent > 0
-        ? Math.round(((member.present + member.late) / (member.present + member.late + member.absent)) * 100)
-        : null,
-    })).sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' })),
+    members: teamMembersFromTotals([...members.values()]),
     songs: [...songMap.values()].sort((a, b) => b.times - a.times || b.lastAt.getTime() - a.lastAt.getTime() || a.title.localeCompare(b.title, 'es', { sensitivity: 'base' })),
     recentEvents,
   };

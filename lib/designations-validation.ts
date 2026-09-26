@@ -31,6 +31,7 @@ export function validateBaseAssignments(
       return { error: 'Hay un instrumento base no válido.' } as const;
     }
     const role = value.role as InstrumentRole;
+    if (typeof value.userId !== 'string') return { error: 'La asignación base está incompleta o no es válida.' } as const;
     const userId = cleanUserId(value.userId);
     if (!userId) continue;
     if (seenRoles.has(role)) return { error: `El puesto ${role} está repetido.` } as const;
@@ -65,8 +66,15 @@ export function validateSongDesignations(
     if (!Number.isInteger(voiceCount) || voiceCount < 1 || voiceCount > 4) {
       return { error: 'Cada alabanza debe tener entre 1 y 4 voces.' } as const;
     }
-    const overrideInstruments = value.overrideInstruments === true;
-    const voicesValue = isRecord(value.voices) ? value.voices : {};
+    if (typeof value.overrideInstruments !== 'boolean' || !isRecord(value.voices) || !isRecord(value.instruments)) {
+      return { error: 'La designación está incompleta: incluye voces, instrumentos y su modo explícitamente.' } as const;
+    }
+    if (Object.entries(value.voices).some(([role, userId]) => !/^voice_[1-4]$/.test(role) || typeof userId !== 'string')
+        || Object.entries(value.instruments).some(([role, userId]) => !instrumentRoleSet.has(role) || typeof userId !== 'string')) {
+      return { error: 'Los puestos o integrantes de la designación no son válidos.' } as const;
+    }
+    const overrideInstruments = value.overrideInstruments;
+    const voicesValue = value.voices;
     const voices: ValidatedSongDesignation['voices'] = [];
     const seenVoiceUsers = new Set<string>();
     for (let index = 1; index <= voiceCount; index += 1) {
@@ -85,7 +93,7 @@ export function validateSongDesignations(
     const instruments: ValidatedSongDesignation['instruments'] = [];
     const seenInstrumentUsers = new Set<string>();
     if (overrideInstruments || assignmentMode === 'song') {
-      const instrumentsValue = isRecord(value.instruments) ? value.instruments : {};
+      const instrumentsValue = value.instruments;
       for (const role of DESIGNATION_INSTRUMENT_ROLES) {
         const userId = cleanUserId(instrumentsValue[role]);
         if (!userId) continue;

@@ -19,6 +19,7 @@ type AttendanceMember = {
 };
 
 type AttendancePayload = {
+  revision: string;
   recorded: boolean;
   members: AttendanceMember[];
 };
@@ -38,6 +39,7 @@ export function AttendancePanel({ eventId, eventStatus, initialView = 'attendanc
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [recorded, setRecorded] = useState(false);
+  const [revision, setRevision] = useState('');
   const [dirty, setDirty] = useState(false);
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
@@ -66,6 +68,7 @@ export function AttendancePanel({ eventId, eventStatus, initialView = 'attendanc
       const payload = body as AttendancePayload;
       setMembers(payload.members || []);
       setRecorded(Boolean(payload.recorded));
+      setRevision(payload.revision);
       setDirty(false);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'No pudimos cargar la asistencia.');
@@ -119,10 +122,12 @@ export function AttendancePanel({ eventId, eventStatus, initialView = 'attendanc
       const response = await fetch(`/api/repertoire/${eventId}/attendance`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ records: members.map(member => ({ userId: member.id, status: member.status })) }),
+        body: JSON.stringify({ revision, records: members.map(member => ({ userId: member.id, status: member.status })) }),
       });
       const body = await readJsonRecord(response);
       if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos guardar la asistencia.');
+      if (typeof body.revision !== 'string') throw new Error('No se pudo verificar la revisión guardada. Conserva tus selecciones y comprueba la asistencia en otra pestaña.');
+      setRevision(body.revision);
       setRecorded(true);
       setDirty(false);
       }

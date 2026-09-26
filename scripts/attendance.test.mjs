@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import './attendance-editor-save.test.mjs';
 import test from 'node:test';
 import { normalizeAttendanceRecords } from '../lib/attendance.ts';
 
@@ -40,4 +41,17 @@ test('un integrante histórico inactivo puede conservarse sin dejar de exigir lo
     { userId: 'member-old', status: 'excused' },
   ];
   assert.deepEqual(normalizeAttendanceRecords(records, required, new Set([...required, 'member-old'])), { records });
+});
+test('la asistencia requiere revisión del cliente y conserva los cambios ante conflicto', async () => {
+  const { readFileSync } = await import('node:fs');
+  const route = readFileSync(new URL('../app/api/repertoire/[id]/attendance/route.ts', import.meta.url), 'utf8');
+  const panel = readFileSync(new URL('../app/repertorio/[id]/attendance-panel.tsx', import.meta.url), 'utf8');
+  assert.match(route, /status: 428/);
+  assert.match(route, /expectedToken: body.revision/);
+  assert.ok(route.indexOf('SELECT attendance_write_token') < route.indexOf('const [event, userRows, attendanceRows]'));
+  assert.ok(route.indexOf('normalizeAttendanceRecords(body.records') < route.indexOf('await saveAttendance'));
+  assert.match(panel, /JSON.stringify\(\{ revision, records:/);
+  const save = panel.slice(panel.indexOf('async function saveAll'));
+  assert.ok(save.indexOf('if (!response.ok) throw') < save.indexOf('setDirty(false)'));
+  assert.doesNotMatch(save, /setMembers\(|await load\(/);
 });

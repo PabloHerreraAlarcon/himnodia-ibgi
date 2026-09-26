@@ -14,6 +14,11 @@ export function ensureCatalogSchema() {
 async function initialize() {
   const db = env.DB;
   if (await hasCurrentMigration(db)) return;
+  // Production must never create tables or replay historical data during a
+  // request. Missing migrations require an explicit, reviewed deployment step.
+  if (process.env.NODE_ENV !== 'development') {
+    throw new Error(`Falta la migración ${CURRENT_MIGRATION}. La recuperación automática del esquema solo está permitida en desarrollo.`);
+  }
   // Las bases ya migradas toman la salida rápida anterior. Estos catálogos
   // históricos solo se cargan para recuperar una base local antigua; dejarlos
   // como imports estáticos aumentaba innecesariamente el arranque del Worker.

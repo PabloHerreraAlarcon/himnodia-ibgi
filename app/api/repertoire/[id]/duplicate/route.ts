@@ -1,8 +1,8 @@
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { type NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../../../db';
 import { ensureCatalogSchema } from '../../../../../db/ensure-schema';
-import { auditLog, eventSections, eventSongs, ministryEvents } from '../../../../../db/schema';
+import { appMeta, auditLog, eventSections, eventSongs, ministryEvents } from '../../../../../db/schema';
 import { sameOrigin } from '../../../../auth/server';
 import { getAccessContext } from '../../../../permissions';
 
@@ -18,6 +18,7 @@ export async function POST(request:NextRequest, context:{params:Promise<{id:stri
   try { body=await request.json(); } catch { return NextResponse.json({ error:'No pudimos leer la nueva fecha.' }, { status:400 }); }
   if (!isRecord(body)) return NextResponse.json({ error:'La nueva fecha no es válida.' }, { status:422 });
   const startsAt=parseDate(body.startsAt),endsAt=body.endsAt?parseDate(body.endsAt):null;
+  if(body.endsAt!=null&&body.endsAt!==''&&!endsAt) return NextResponse.json({error:'La fecha y hora de término no son válidas.'},{status:422});
   if (!startsAt||(endsAt&&endsAt<=startsAt)) return NextResponse.json({ error:'Selecciona una fecha y un horario válidos.' }, { status:422 });
 
   const db=getDb();
@@ -28,15 +29,21 @@ export async function POST(request:NextRequest, context:{params:Promise<{id:stri
   ]);
   if (!source) return NextResponse.json({ error:'La actividad original no existe.' }, { status:404 });
   const now=new Date();
-  const copy=await db.insert(ministryEvents).values({
+  // Capture the new ID before child inserts change last_insert_rowid().
+  // This marker is created and removed within the same atomic D1 batch.
+  const copyKey='event_duplicate_v1:'+crypto.randomUUID();
+  const copyId=sql<number>`(SELECT CAST(value AS INTEGER) FROM app_meta WHERE key=${copyKey})`;
+  const [copies]=await db.batch([
+    db.insert(ministryEvents).values({
     kind:source.kind,title:source.title,startsAt,endsAt,allDay:source.allDay,location:source.location,status:'draft',notes:source.notes,inviteAll:source.inviteAll,createdBy:access.member.id,createdAt:now,
-  }).returning({id:ministryEvents.id}).get();
-  const inserts=[
-    ...sections.map(section=>db.insert(eventSections).values({eventId:copy.id,kind:section.kind,title:section.title,startsAt:null,position:section.position})),
-    ...songs.map(song=>db.insert(eventSongs).values({eventId:copy.id,sectionId:null,songId:song.songId,targetEventId:null,notes:song.notes,position:song.position})),
-  ];
-  if (inserts.length) await db.batch(inserts as [typeof inserts[number],...Array<typeof inserts[number]>]);
-  await db.insert(auditLog).values({actorId:access.member.id,action:'ministry_event.duplicated',entityType:'ministry_event',entityId:String(copy.id),details:JSON.stringify({sourceId,title:source.title,startsAt:startsAt.toISOString()}),createdAt:now}).run();
+    }).returning({id:ministryEvents.id}),
+    db.insert(appMeta).values({key:copyKey,value:sql`CAST(last_insert_rowid() AS TEXT)`}),
+    ...sections.map(section=>db.insert(eventSections).values({eventId:copyId,kind:section.kind,title:section.title,startsAt:null,position:section.position})),
+    ...songs.map(song=>db.insert(eventSongs).values({eventId:copyId,sectionId:null,songId:song.songId,targetEventId:null,notes:song.notes,position:song.position})),
+    db.insert(auditLog).values({actorId:access.member.id,action:'ministry_event.duplicated',entityType:'ministry_event',entityId:sql`CAST(${copyId} AS TEXT)`,details:JSON.stringify({sourceId,title:source.title,startsAt:startsAt.toISOString()}),createdAt:now}),
+    db.delete(appMeta).where(eq(appMeta.key,copyKey)),
+  ]);
+  const copy=copies[0];
   return NextResponse.json({id:copy.id,message:'Actividad duplicada como borrador.'},{status:201});
 }
 

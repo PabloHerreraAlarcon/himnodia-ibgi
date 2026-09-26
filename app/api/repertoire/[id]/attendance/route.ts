@@ -1,9 +1,10 @@
 import { asc, eq } from 'drizzle-orm';
-import type { BatchItem } from 'drizzle-orm/batch';
+import { env } from 'cloudflare:workers';
 import { type NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../../../db';
 import { ensureCatalogSchema } from '../../../../../db/ensure-schema';
-import { auditLog, eventAttendance, ministryEvents, users } from '../../../../../db/schema';
+import { eventAttendance, ministryEvents, users } from '../../../../../db/schema';
+import { saveAttendance } from '../../../../../lib/save-attendance';
 import { normalizeAttendanceRecords } from '../../../../../lib/attendance';
 import { isMusicalActive, isMusicalMember, type ActiveMember } from '../../../../../lib/musical-members';
 import { sameOrigin } from '../../../../auth/server';
@@ -18,6 +19,18 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   const access = await getAccessContext({ request });
   if (!access.user) return NextResponse.json({ error: 'Debes iniciar sesión.' }, { status: 401 });
   if (!access.canEdit) return NextResponse.json({ error: 'Tu rol no permite consultar la asistencia.' }, { status: 403 });
+
+  // Read before the rows: a concurrent save can cause a conservative conflict,
+  // never attach a newer revision to older attendance data.
+  let revision: string;
+  try {
+    const state = await env.DB.prepare('SELECT attendance_write_token AS revision FROM ministry_events WHERE id=?').bind(id).first<{ revision: string }>();
+    if (!state) return NextResponse.json({ error: 'La actividad no existe.' }, { status: 404 });
+    revision = state.revision;
+  } catch (error) {
+    if (!String(error).includes('no such column: attendance_write_token')) throw error;
+    return NextResponse.json({ error: 'Falta activar la protección de asistencia. Contacta al administrador.' }, { status: 503 });
+  }
 
   const db = getDb();
   const [event, userRows, attendanceRows] = await Promise.all([
@@ -44,6 +57,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   });
 
   return NextResponse.json({
+    revision,
     event: { ...event, startsAt: event.startsAt.toISOString() },
     recorded: attendanceRows.length > 0,
     members: memberRows.map(member => {
@@ -73,6 +87,7 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'No pudimos leer la asistencia.' }, { status: 400 }); }
   if (!isRecord(body)) return NextResponse.json({ error: 'La asistencia no tiene un formato válido.' }, { status: 422 });
+  if (typeof body.revision !== 'string' || body.revision.length > 64) return NextResponse.json({ error: 'Recarga la actividad antes de guardar la asistencia.' }, { status: 428 });
 
   const db = getDb();
   const [event, userRows, previousRows] = await Promise.all([
@@ -99,29 +114,20 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
   const normalized = normalizeAttendanceRecords(body.records, activeMusicalIds, allowedIds);
   if ('error' in normalized) return NextResponse.json({ error: normalized.error }, { status: 422 });
 
-  const now = new Date();
-  const operations: BatchItem<'sqlite'>[] = [
-    db.delete(eventAttendance).where(eq(eventAttendance.eventId, id)),
-  ];
-  for (const record of normalized.records) {
-    operations.push(db.insert(eventAttendance).values({
-      eventId: id,
-      userId: record.userId,
-      status: record.status,
-      recordedBy: access.member!.id,
-      updatedAt: now,
-    }));
+  const revision = crypto.randomUUID();
+  let saved: boolean;
+  try {
+    saved = await saveAttendance(env.DB, {
+      eventId: id, expectedToken: body.revision, token: revision, actor: access.member.id,
+      now: Math.floor(Date.now() / 1000), records: normalized.records,
+      auditDetails: JSON.stringify({ title: event.title, membersCount: normalized.records.length }),
+    });
+  } catch (error) {
+    if (!String(error).includes('no such column: attendance_write_token')) throw error;
+    return NextResponse.json({ error: 'Falta activar la protección de asistencia. Contacta al administrador.' }, { status: 503 });
   }
-  operations.push(db.insert(auditLog).values({
-    actorId: access.member.id,
-    action: 'ministry_event.attendance_updated',
-    entityType: 'ministry_event',
-    entityId: String(id),
-    details: JSON.stringify({ title: event.title, membersCount: normalized.records.length }),
-    createdAt: now,
-  }));
-  await db.batch(operations as [typeof operations[number], ...typeof operations[number][]]);
-  return NextResponse.json({ message: 'Asistencia guardada correctamente.' });
+  if (!saved) return NextResponse.json({ error: 'La asistencia cambió en otra sesión o la actividad fue cancelada. Tus selecciones siguen en pantalla; compáralas con la actividad actual antes de recargar.' }, { status: 409 });
+  return NextResponse.json({ revision, message: 'Asistencia guardada correctamente.' });
 }
 
 function parseId(value: string) { const id = Number(value); return Number.isInteger(id) && id > 0 ? id : null; }

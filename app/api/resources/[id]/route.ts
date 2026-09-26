@@ -4,6 +4,7 @@ import { getAccessContext } from '../../../permissions';
 import { getDb } from '../../../../db';
 import { ensureCatalogSchema } from '../../../../db/ensure-schema';
 import { resources, songs } from '../../../../db/schema';
+import { resourceResponse } from '../../../../lib/resource-response';
 
 import { type NextRequest } from 'next/server';
 
@@ -22,12 +23,5 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     if (!access.user) return new Response('Debes iniciar sesión', { status: 401 });
     if (!access.canViewPrivate) return new Response('No tienes acceso a este recurso', { status: 403 });
   }
-  const object = await env.FILES.get(resource.objectKey);
-  if (!object) return new Response('Archivo no encontrado', { status: 404 });
-  const headers = new Headers();
-  object.writeHttpMetadata(headers);
-  headers.set('Cache-Control', resource.visibility === 'private' ? 'private, max-age=300' : 'public, max-age=300');
-  headers.set('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(object.customMetadata?.originalName ?? resource.label)}`);
-  headers.set('X-Content-Type-Options', 'nosniff');
-  return new Response(object.body, { headers });
+  return resourceResponse(request, env.FILES, resource.objectKey, resource.label, resource.visibility === 'private');
 }

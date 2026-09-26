@@ -101,29 +101,55 @@ export default function EventPlanner({
   const [busy, setBusy] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
   const actionsRef = useRef<HTMLDivElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!actionsOpen) return;
+    const frame = window.requestAnimationFrame(() => {
+      actionsRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
+    });
     const closeOutside = (event: PointerEvent | FocusEvent) => {
       if (event.target instanceof Node && !actionsRef.current?.contains(event.target)) {
         setActionsOpen(false);
       }
     };
-    const closeOnEscape = (event: KeyboardEvent) => {
+    const handleMenuNav = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
         setActionsOpen(false);
-        actionsRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+        actionsRef.current?.querySelector<HTMLButtonElement>('button.planner-more-button')?.focus();
+        return;
+      }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const items = [...(actionsRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])];
+        if (items.length < 2) return;
+        event.preventDefault();
+        const activeIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+        if (event.key === 'ArrowDown') {
+          const next = activeIndex >= 0 && activeIndex < items.length - 1 ? activeIndex + 1 : 0;
+          items[next]?.focus();
+        } else {
+          const prev = activeIndex > 0 ? activeIndex - 1 : items.length - 1;
+          items[prev]?.focus();
+        }
       }
     };
     document.addEventListener('pointerdown', closeOutside);
     document.addEventListener('focusin', closeOutside);
-    document.addEventListener('keydown', closeOnEscape);
+    document.addEventListener('keydown', handleMenuNav);
     return () => {
+      window.cancelAnimationFrame(frame);
       document.removeEventListener('pointerdown', closeOutside);
       document.removeEventListener('focusin', closeOutside);
-      document.removeEventListener('keydown', closeOnEscape);
+      document.removeEventListener('keydown', handleMenuNav);
     };
   }, [actionsOpen]);
+
+  useEffect(() => {
+    if (error && errorRef.current) {
+      errorRef.current.focus();
+    }
+  }, [error]);
 
   // Tab state
   const [activeTab, setActiveTab] = useState<PlannerTab>('program');
@@ -205,25 +231,32 @@ export default function EventPlanner({
       const body = await readJsonRecord(response);
       if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos cargar la actividad.');
       const payload = body as PlannerPayload;
+      if (!payload || !payload.event || !Array.isArray(payload.songs)) {
+        throw new Error('Respuesta incompleta de la actividad.');
+      }
       setData(payload);
 
       if (!designationsInitializedRef.current) {
         setAssignmentMode(payload.event.assignmentMode || 'fixed');
-        const validBaseAssignments = Object.fromEntries(
-          Object.entries(payload.baseAssignments || {}).filter(([role, userId]) => {
-            return Boolean(userId && INSTRUMENT_ROLES.some(instrument => instrument.id === role));
-          }),
-        );
-        setBaseAssignments(validBaseAssignments);
+        if (payload.baseAssignments && typeof payload.baseAssignments === 'object') {
+          const validBaseAssignments = Object.fromEntries(
+            Object.entries(payload.baseAssignments).filter(([role, userId]) => {
+              return Boolean(userId && INSTRUMENT_ROLES.some(instrument => instrument.id === role));
+            }),
+          );
+          setBaseAssignments(validBaseAssignments);
+        }
       }
       if (!seatingInitializedRef.current) {
-        const loadedSeating = payload.seatingAssignments || [];
-        setSeatingAssignments(loadedSeating);
-        setSeatingSeatCounts(seatingCountsFromAssignments(
-          loadedSeating,
-          seatingLimitsFromMembers(payload.activeMembers || [], payload.event),
-        ));
-        seatingInitializedRef.current = true;
+        if (Array.isArray(payload.seatingAssignments)) {
+          const loadedSeating = payload.seatingAssignments;
+          setSeatingAssignments(loadedSeating);
+          setSeatingSeatCounts(seatingCountsFromAssignments(
+            loadedSeating,
+            seatingLimitsFromMembers(payload.activeMembers || [], payload.event),
+          ));
+          seatingInitializedRef.current = true;
+        }
       }
 
       setSongDesignations(prev => {
@@ -252,7 +285,9 @@ export default function EventPlanner({
         }
         return next;
       });
-      designationsInitializedRef.current = true;
+      if (payload.baseAssignments && typeof payload.baseAssignments === 'object') {
+        designationsInitializedRef.current = true;
+      }
 
       if (payload.songs.length > 0) {
         setSelectedDesignationSongId(prev => (prev && payload.songs.some(s => s.id === prev) ? prev : payload.songs[0].id));
@@ -594,11 +629,25 @@ export default function EventPlanner({
   };
 
   const saveAllAndExit = async () => {
+    if (typeof loading !== 'undefined' && loading) return;
+    if (!data) return;
+    if (typeof designationsInitializedRef !== 'undefined' && !designationsInitializedRef.current) {
+      setError('La información de las designaciones aún no se ha cargado por completo. Espera un momento antes de guardar.');
+      return;
+    }
+    if (typeof seatingInitializedRef !== 'undefined' && !seatingInitializedRef.current) {
+      setError('La distribución de instrumentistas aún no se ha cargado por completo. Espera un momento antes de guardar.');
+      return;
+    }
+    if (data.songs && data.songs.length > 0 && data.songs.some(s => !songDesignations[s.id])) {
+      setError('Faltan alabanzas en la designación. Espera a que termine de cargar o recarga la página.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
       const payload = {
-        designationRevision: data?.designationRevision,
+        designationRevision: data.designationRevision,
         assignmentMode,
         baseAssignments: Object.entries(baseAssignments).map(([role, userId]) => ({ role, userId })),
         songDesignations: Object.entries(songDesignations).map(([idStr, desig]) => ({
@@ -608,7 +657,7 @@ export default function EventPlanner({
           voices: desig.voices,
           instruments: desig.instruments,
         })),
-        seatingAssignments,
+        seatingAssignments: (typeof seatingInitializedRef !== 'undefined' && !seatingInitializedRef.current) ? undefined : seatingAssignments,
       };
 
       const response = await fetch(`/api/repertoire/${eventId}/designations`, {
@@ -894,7 +943,7 @@ export default function EventPlanner({
                   </div>
                 )}
               </div>
-              <button className="primary" disabled={busy} onClick={() => void saveAllAndExit()}>
+              <button className="primary" disabled={busy || loading || !data} onClick={() => void saveAllAndExit()}>
                 <Save size={14} /> Guardar cambios
               </button>
               {data.event.status === 'draft' && (
@@ -955,13 +1004,16 @@ export default function EventPlanner({
       {notice && (
         <div className="repertoire-notice" role="status">
           {notice}
-          <button onClick={() => setNotice('')}>×</button>
+          <button type="button" aria-label="Cerrar aviso" onClick={() => setNotice('')}>×</button>
         </div>
       )}
       {error && (
-        <div className="repertoire-error" role="alert">
+        <div className="repertoire-error" role="alert" tabIndex={-1} ref={errorRef}>
           {error}
-          <button onClick={() => setError('')}>Cerrar</button>
+          <button type="button" aria-label="Cerrar mensaje de error" onClick={() => {
+            setError('');
+            actionsRef.current?.querySelector<HTMLButtonElement>('button.planner-more-button')?.focus();
+          }}>Cerrar</button>
         </div>
       )}
 
@@ -1926,7 +1978,13 @@ function SongRow({
     <div className={`planner-song${canEdit ? '' : ' is-readonly'}`}>
       <span className="planner-song-order">{String(index + 1).padStart(2, '0')}</span>
       <div>
-        <b>{song.title}</b>
+        <AppLink
+          href={`/hymnos/db-${song.songId}`}
+          className="planner-song-title-link"
+          aria-label={`Ver ficha de ${song.title}`}
+        >
+          <b>{song.title}</b>
+        </AppLink>
         <small>
           {song.instrumentation || 'Participación sin definir'}
           {song.notes ? ` · ${song.notes}` : ''}
@@ -1946,7 +2004,7 @@ function SongRow({
         </AppLink>
       )}
       {canEdit && (
-        <button className="planner-remove-song" aria-label={`Retirar ${song.title}`} onClick={onRemove}>
+        <button type="button" className="planner-remove-song" aria-label={`Retirar ${song.title}`} onClick={onRemove}>
           <Trash2 size={14} />
         </button>
       )}

@@ -10,7 +10,7 @@ import { getEditorialCounts, type EditorialCounts } from './editorial-counts';
 
 export type CatalogResource={label:string;kind:'SCORE'|'CHORDS'|'AUDIO';meta:string;visibility?:'public'|'private';url?:string|null;external?:boolean};
 export type ResearchSource={title:string;publisher:string;url:string;supports:string;notes?:string;accessedAt:string};
-export type CatalogViewer={signedIn:boolean;member:boolean;role:'admin'|'coordinator'|'musician'|null;displayName:string|null;canViewDirectorNotes:boolean;canEdit:boolean;isAdmin:boolean};
+export type CatalogViewer={signedIn:boolean;member:boolean;role:'admin'|'coordinator'|'musician'|'viewer'|null;displayName:string|null;canViewDirectorNotes:boolean;canEdit:boolean;isAdmin:boolean};
 export type CatalogSong={id:string;title:string;originalTitle:string;authors:string[];translator:string;year:number|string|null;key:string;keyName:string;timeSignature:string;bpm:number|null;themes:string[];musicians:string;scripture:string;history:string;researchSources?:ResearchSource[];directorNotes?:string;requiresAttention?:boolean;lyric:string[];category?:'hymn'|'worship'|'exaltation';youtubeUrl?:string|null;resources:CatalogResource[];detailLoaded?:boolean};
 export type CatalogPayload={songs:CatalogSong[];totalSongs:number;viewer:CatalogViewer;catalogs:{titles:string[];contributors:string[];themes:string[]};workflow:EditorialCounts};
 export type CatalogLoadOptions={summary?:boolean;limit?:number;selectedId?:number;detailId?:number;includeSelectedDetail?:boolean};

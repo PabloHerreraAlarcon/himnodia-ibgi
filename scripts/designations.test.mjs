@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import './save-designations.test.mjs';
 import {
   computeMusicalCode,
   getEligibleMembersForInstrument,
@@ -74,6 +75,7 @@ test('el servidor limita voces, evita duplicados y exige todas las alabanzas', (
     eventSongId: 10,
     voiceCount: 2,
     voices: { voice_1: 'member-a', voice_2: 'member-a' },
+    overrideInstruments: false, instruments: {},
   }], songIds, memberMap, 'fixed').error, /dos voces/);
 });
 
@@ -84,9 +86,32 @@ test('una designación válida preserva Voz 1 como dirección', () => {
     voiceCount: 2,
     voices: { voice_1: 'member-a', voice_2: 'member-b' },
     overrideInstruments: false,
+    instruments: {},
   }], new Set([10]), memberMap, 'fixed');
   assert.equal('error' in result, false);
   if (!('error' in result)) assert.equal(result.designations[0].voices[0].role, 'voice_1');
+});
+
+test('designación incompleta o mal tipada nunca se convierte en puestos vacíos', () => {
+  const valid={eventSongId:10,voiceCount:1,overrideInstruments:true,voices:{},instruments:{}};
+  for(const field of ['voices','instruments','overrideInstruments']) {
+    const missing={...valid};delete missing[field];
+    assert.ok('error' in validateSongDesignations([missing],new Set([10]),new Map(),'fixed'));
+    for(const invalid of [null,[],0,'']) {
+      assert.ok('error' in validateSongDesignations([{...valid,[field]:invalid}],new Set([10]),new Map(),'fixed'));
+    }
+  }
+  for(const field of ['voices','instruments']) {
+    const role=field==='voices'?'voice_1':'piano';
+    assert.ok('error' in validateSongDesignations([{...valid,[field]:{[role]:null}}],new Set([10]),new Map(),'fixed'));
+  }
+  for(const mode of ['fixed','song']) {
+    const result=validateSongDesignations([valid],new Set([10]),new Map(),mode);
+    assert.deepEqual(result.designations[0].voices,[]);
+    assert.deepEqual(result.designations[0].instruments,[]);
+  }
+  assert.ok('error' in validateBaseAssignments([{role:'piano'}],new Map()));
+  assert.deepEqual(validateBaseAssignments([{role:'piano',userId:''}],new Map()).assignments,[]);
 });
 
 test('una excepción por alabanza no recupera músicos del equipo base', () => {

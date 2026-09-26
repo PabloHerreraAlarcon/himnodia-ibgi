@@ -14,7 +14,7 @@ type ResponsiveSidebarProps = {
   canEdit: boolean;
   isAdmin: boolean;
   displayName?: string | null;
-  role?: 'admin' | 'coordinator' | 'musician' | null;
+  role?: 'admin' | 'coordinator' | 'musician' | 'viewer' | null;
   returnTo: string;
   photoUrl?: string | null;
   drafts?: number;
@@ -25,6 +25,8 @@ type ResponsiveSidebarProps = {
   onLibraryClick?: () => void;
   leadershipFilter?: 'all' | 'with_notes' | 'requires_attention';
   onLeadershipFilter?: (filter: 'with_notes' | 'requires_attention') => void;
+  editorialSection?: 'overview' | 'drafts' | 'archive' | 'trash';
+  adminSection?: 'summary' | 'users' | 'activity' | 'security' | 'limpiezas';
   className?: string;
 };
 
@@ -47,6 +49,7 @@ export function ResponsiveSidebar({
   onLibraryClick,
   leadershipFilter,
   onLeadershipFilter,
+  adminSection,
   className = '',
 }: ResponsiveSidebarProps) {
   const [expanded, setExpanded] = useState(true);
@@ -55,6 +58,13 @@ export function ResponsiveSidebar({
     : returnTo.startsWith('/papelera') ? 'trash'
     : returnTo.startsWith('/gestion') ? 'overview'
     : undefined;
+
+  const computedAdminSection = adminSection ?? (returnTo.startsWith('/admin/limpiezas') ? 'limpiezas'
+    : returnTo.includes('section=users') ? 'users'
+    : returnTo.includes('section=activity') ? 'activity'
+    : returnTo.includes('section=security') ? 'security'
+    : returnTo.startsWith('/admin') ? 'summary'
+    : undefined);
 
   useEffect(() => {
     const media = window.matchMedia(desktopSidebarQuery);
@@ -105,6 +115,7 @@ export function ResponsiveSidebar({
         onLeadershipFilter={onLeadershipFilter}
         editorialSection={editorialSection}
         statisticsActive={returnTo.startsWith('/estadisticas')}
+        adminSection={computedAdminSection}
       />
       <SidebarProfile signedIn={signedIn} displayName={displayName} role={role} returnTo={returnTo} photoUrl={photoUrl}/>
     </aside>

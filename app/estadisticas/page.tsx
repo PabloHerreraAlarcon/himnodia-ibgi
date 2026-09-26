@@ -1,4 +1,6 @@
-import { type RepertoireEventKind } from '../../lib/event-kinds';
+import { RECENT_EVENT_STATISTICS_SQL, type RecentEventStatistics } from '../../lib/recent-event-statistics';
+import { SONG_USAGE_CATALOG_SQL } from '../../lib/song-usage-scope';
+import { TEAM_STATISTICS_SQL, teamMembersFromTotals, type TeamTotals } from '../../lib/team-statistics';
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { ArrowRight, BarChart3, BookOpen, CalendarCheck2, CheckCircle2, Disc3, Info, Music2, UsersRound } from 'lucide-react';
 import Link from 'next/link';
@@ -7,11 +9,11 @@ import type { ReactNode } from 'react';
 import { getDb } from '../../db';
 import { eventAttendance, eventSongOutcomes, eventSongs, ministryEvents, songs, users } from '../../db/schema';
 import { getEditorialCounts } from '../../lib/editorial-counts';
-import { buildMinistryStatistics, buildSongUsageCatalog, computeCoverageAndRotation } from '../../lib/ministry-statistics';
+import { RECENT_EVENTS_LIMIT, buildMinistryStatistics, computeCoverageAndRotation } from '../../lib/ministry-statistics';
 import { repertoireEventMonthKey, repertoireEventPath } from '../../lib/repertoire-paths';
 import { getAccessContext } from '../permissions';
 import { ResponsiveSidebar } from '../ui/responsive-sidebar';
-import { SongUsageExplorer, type SongUsageItem } from './song-usage-explorer';
+import { SongUsageExplorer } from './song-usage-explorer';
 import styles from './statistics.module.css';
 import {
   CatalogCoverageCard,
@@ -121,63 +123,10 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
   const countsPromise = getEditorialCounts(access);
 
   if (view === 'songs') {
-    const [counts, catalogRows, usageRows] = await Promise.all([
+    const [counts, catalogRows] = await Promise.all([
       countsPromise,
-      db.select({ songId: songs.id, title: songs.title, author: songs.author, category: songs.category, theme: songs.theme })
-        .from(songs)
-        .where(and(eq(songs.published, true), isNull(songs.archivedAt), isNull(songs.deletedAt)))
-        .orderBy(asc(songs.title)).all(),
-      db.select({
-        eventSongId: eventSongs.id,
-        eventId: ministryEvents.id,
-        eventTitle: ministryEvents.title,
-        eventKind: ministryEvents.kind,
-        eventStartsAt: ministryEvents.startsAt,
-        eventStatus: ministryEvents.status,
-        songId: eventSongs.songId,
-        outcome: eventSongOutcomes.status,
-      })
-        .from(eventSongs)
-        .innerJoin(ministryEvents, eq(eventSongs.eventId, ministryEvents.id))
-        .leftJoin(eventSongOutcomes, eq(eventSongs.id, eventSongOutcomes.eventSongId))
-        .where(and(
-          eq(ministryEvents.status, 'completed'),
-          ne(ministryEvents.kind, 'rehearsal'),
-          inArray(
-            eventSongs.songId,
-            db.select({ id: songs.id }).from(songs).where(and(
-              eq(songs.published, true),
-              isNull(songs.archivedAt),
-              isNull(songs.deletedAt),
-            )),
-          ),
-        )).all(),
+      db.all<{songId:number;title:string;author:string;category:string;theme:string|null;editorialState:string}>(sql.raw(SONG_USAGE_CATALOG_SQL)),
     ]);
-
-    const usage = buildSongUsageCatalog(
-      catalogRows,
-      usageRows.map(row => ({
-        eventSongId: row.eventSongId,
-        eventId: row.eventId,
-        eventTitle: row.eventTitle,
-        eventKind: row.eventKind as RepertoireEventKind,
-        eventStartsAt: row.eventStartsAt,
-        eventStatus: row.eventStatus as 'published' | 'completed',
-        songId: row.songId,
-        outcome: row.outcome ?? 'pending',
-      })),
-    );
-
-    const usagePayload: SongUsageItem[] = usage.map(song => ({
-      ...song,
-      firstPerformedAt: song.firstPerformedAt?.toISOString() ?? null,
-      lastPerformedAt: song.lastPerformedAt?.toISOString() ?? null,
-      timeline: song.timeline.map(item => ({
-        ...item,
-        startsAt: item.startsAt.toISOString(),
-        eventPath: repertoireEventPath({ id: item.eventId, startsAt: item.startsAt }),
-      })),
-    }));
 
     return (
       <main className="app-shell">
@@ -191,7 +140,7 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
             <Link href="/estadisticas?vista=events">Actividades</Link>
           </nav>
           <div className={styles.content}>
-            <SongUsageExplorer songs={usagePayload} asOf={new Date().toISOString()}/>
+            <SongUsageExplorer songs={catalogRows} asOf={new Date().toISOString()}/>
           </div>
         </section>
       </main>
@@ -253,26 +202,7 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
           .limit(5)
           .all();
       })(),
-      db.select({
-        id: ministryEvents.id,
-        title: ministryEvents.title,
-        startsAt: ministryEvents.startsAt,
-        performedSongsCount: sql<number>`count(distinct case when ${eventSongOutcomes.status} = 'performed' then ${eventSongs.id} end)`,
-        presentCount: sql<number>`count(distinct case when ${eventAttendance.status} in ('present', 'late') then ${eventAttendance.userId} end)`,
-        attendanceRecordsCount: sql<number>`count(distinct ${eventAttendance.userId})`,
-      })
-        .from(ministryEvents)
-        .leftJoin(eventSongs, eq(ministryEvents.id, eventSongs.eventId))
-        .leftJoin(eventSongOutcomes, eq(eventSongs.id, eventSongOutcomes.eventSongId))
-        .leftJoin(eventAttendance, and(eq(ministryEvents.id, eventAttendance.eventId), ne(eventAttendance.status, 'pending')))
-        .where(and(
-          eq(ministryEvents.status, 'completed'),
-          ne(ministryEvents.kind, 'rehearsal'),
-        ))
-        .groupBy(ministryEvents.id, ministryEvents.title, ministryEvents.startsAt)
-        .orderBy(desc(ministryEvents.startsAt))
-        .limit(5)
-        .all(),
+      db.all<RecentEventStatistics>(sql.raw(RECENT_EVENT_STATISTICS_SQL)),
     ]);
 
     const totalActive = Number(coverageAndRotationRow?.total_active ?? 0);
@@ -433,7 +363,7 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
                         const eventDate = new Date(event.startsAt);
                         const hasAttendance = Number(event.attendanceRecordsCount) > 0;
                         return (
-                          <Link key={event.id} href={repertoireEventPath(event)}>
+                          <Link key={event.id} href={repertoireEventPath({ id: event.id, startsAt: eventDate })}>
                             <span><CheckCircle2 size={16}/></span>
                             <div>
                               <b>{event.title}</b>
@@ -468,12 +398,15 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
     );
   }
 
-  const [counts, eventRows] = await Promise.all([
+  const eventQuery = db.select({ id: ministryEvents.id, title: ministryEvents.title, startsAt: ministryEvents.startsAt })
+    .from(ministryEvents)
+    .where(and(eq(ministryEvents.status, 'completed'), ne(ministryEvents.kind, 'rehearsal')))
+    .orderBy(desc(ministryEvents.startsAt));
+  const [counts, eventRows, teamTotals] = await Promise.all([
     countsPromise,
-    db.select({ id: ministryEvents.id, title: ministryEvents.title, startsAt: ministryEvents.startsAt })
-      .from(ministryEvents)
-      .where(and(eq(ministryEvents.status, 'completed'), ne(ministryEvents.kind, 'rehearsal')))
-      .orderBy(desc(ministryEvents.startsAt)).all(),
+    // Team aggregates the full history without materializing its event IDs.
+    view === 'events' ? eventQuery.limit(RECENT_EVENTS_LIMIT).all() : Promise.resolve([]),
+    view === 'team' ? db.all<TeamTotals>(sql.raw(TEAM_STATISTICS_SQL)) : Promise.resolve([]),
   ]);
 
   const eventIds = eventRows.map(event => event.id);
@@ -482,11 +415,6 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
   let songRows: { eventId: number; songId: number; title: string; status: 'pending' | 'performed' | 'skipped' }[] = [];
 
   if (eventIds.length > 0) {
-    if (view === 'team') {
-      attendanceRows = await db.select({ eventId: eventAttendance.eventId, userId: users.id, firstName: users.firstName, lastName: users.lastName, status: eventAttendance.status })
-        .from(eventAttendance).innerJoin(users, eq(eventAttendance.userId, users.id))
-        .where(inArray(eventAttendance.eventId, eventIds)).all();
-    } else {
       [attendanceRows, songRows] = await Promise.all([
         db.select({ eventId: eventAttendance.eventId, userId: users.id, firstName: users.firstName, lastName: users.lastName, status: eventAttendance.status })
           .from(eventAttendance).innerJoin(users, eq(eventAttendance.userId, users.id))
@@ -497,7 +425,6 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
           .innerJoin(songs, eq(eventSongs.songId, songs.id))
           .where(inArray(eventSongs.eventId, eventIds)).all(),
       ]);
-    }
   }
 
   const statistics = buildMinistryStatistics(
@@ -505,6 +432,7 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
     attendanceRows.map(row => ({ eventId: row.eventId, userId: row.userId, name: `${row.firstName} ${row.lastName}`, status: row.status })),
     songRows,
   );
+  if (view === 'team') statistics.members=teamMembersFromTotals(teamTotals);
 
   return <main className="app-shell">
     <ResponsiveSidebar active="editorial" signedIn canEdit isAdmin={access.isAdmin} displayName={access.user.displayName} role={access.role} returnTo="/estadisticas" photoUrl="/api/profile/avatar" drafts={counts.drafts} archived={counts.archived} withNotes={counts.withNotes} requiresAttention={counts.requiresAttention} trash={counts.trash}/>

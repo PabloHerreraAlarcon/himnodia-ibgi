@@ -4,7 +4,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { getAccessContext } from '../../permissions';
 import { getDb } from '../../../db';
 import { ensureCatalogSchema } from '../../../db/ensure-schema';
-import { auditLog, contributors, resources, songContributors, songResearchSources, songs, songThemes, themes } from '../../../db/schema';
+import { appMeta, auditLog, contributors, resources, songContributors, songResearchSources, songs, songThemes, themes } from '../../../db/schema';
 import { loadCatalogPayload, participationOptions } from '../../../lib/catalog';
 import { musicalKeyValues } from '../../../lib/musical-keys';
 import { MAX_TIME_SIGNATURE_LENGTH, timeSignatureValues } from '../../../lib/time-signatures';
@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
   if (files.length > MAX_FILES || files.length !== uploadMeta.length) return NextResponse.json({ error: `Puedes subir hasta ${MAX_FILES} recursos por himno.` }, { status: 422 });
   for (let index = 0; index < files.length; index++) {
     const file = files[index]; const meta = uploadMeta[index];
-    if (!meta || !RESOURCE_KINDS.has(meta.kind) || !RESOURCE_VISIBILITY.has(meta.visibility) || !clean(meta.label, 120)) return NextResponse.json({ error: 'Revisa el nombre, tipo y visibilidad de cada recurso.' }, { status: 422 });
+    if (!meta || typeof meta.label !== 'string' || !RESOURCE_KINDS.has(meta.kind) || !RESOURCE_VISIBILITY.has(meta.visibility) || !clean(meta.label, 120)) return NextResponse.json({ error: 'Revisa el nombre, tipo y visibilidad de cada recurso.' }, { status: 422 });
     const isAudio = meta.kind === 'audio';
     if ((isAudio ? !AUDIO_TYPES.has(file.type) || file.size > AUDIO_LIMIT : !PDF_TYPES.has(file.type) || file.size > PDF_LIMIT) || !(await fileMatchesDeclaredType(file))) {
       return NextResponse.json({ error: `El archivo “${file.name}” no tiene un formato o tamaño permitido.` }, { status: 422 });
@@ -120,46 +120,64 @@ export async function POST(request: NextRequest) {
   }
 
   const createdAt = new Date();
-  const inserted = await db.insert(songs).values({
+  const songValues = {
     title, originalTitle: originalTitle || null, yearWritten: year.yearWritten, yearLabel: year.yearLabel, author: authorNames.join(', '), translator: translator || null,
     category, theme: themeNames.join(', '), history, directorNotes, requiresAttention, instrumentation, scripture, musicalKey, timeSignature, bpm, lyrics,
     youtubeUrl,published: publicationIntent === 'publish', createdBy: access.member!.id, createdAt,
-  }).returning({ id: songs.id }).get();
+  };
 
-  const objectKeys: string[] = [];
+  // Record every planned key before uploading. On failure retain files for
+  // review; the song and its relations are created only in the final batch.
+  const objectKeys = files.map(() => `hymns/uploads/${crypto.randomUUID()}`);
+  const cleanupKey = `resource_cleanup_v1:${crypto.randomUUID()}`;
+  const creationKey = `song_create_v1:${crypto.randomUUID()}`;
+  // Captured immediately after the song INSERT inside the same D1 batch.
+  const songId = sql<number>`(SELECT CAST(value AS INTEGER) FROM app_meta WHERE key=${creationKey})`;
+  let insertedId: number;
   try {
+    if (objectKeys.length) await env.DB.prepare('INSERT INTO app_meta(key,value) VALUES(?,?)')
+      .bind(cleanupKey,JSON.stringify(objectKeys)).run();
     let position = 0;
-    for (const name of authorNames) { await linkContributor(inserted.id, name, 'author', position++); }
-    if (translator) await linkContributor(inserted.id, translator, 'translator', 0);
-    for (const name of themeNames) await linkTheme(inserted.id, name);
+    const contributorLinks: {contributorId:number;role:'author'|'translator';position:number}[]=[];
+    for (const name of authorNames) contributorLinks.push({contributorId:await resolveContributor(name),role:'author',position:position++});
+    if (translator) contributorLinks.push({contributorId:await resolveContributor(translator),role:'translator',position:0});
+    const themeIds:number[]=[];
+    for (const name of themeNames) themeIds.push(await resolveTheme(name));
     for (let index = 0; index < files.length; index++) {
-      const file = files[index]; const meta = uploadMeta[index];
-      const objectKey = `hymns/${inserted.id}/${crypto.randomUUID()}`;
+      const file = files[index];
+      const objectKey = objectKeys[index];
       await env.FILES.put(objectKey, file.stream(), { httpMetadata: { contentType: file.type }, customMetadata: { originalName: file.name } });
-      objectKeys.push(objectKey);
-      await db.insert(resources).values({ songId: inserted.id, kind: meta.kind, label: clean(meta.label, 120), visibility: meta.visibility, objectKey, mimeType: file.type, createdAt }).run();
     }
-    for (const resource of driveResources) await db.insert(resources).values({ songId: inserted.id, kind: resource.kind, label: resource.label, visibility: resource.visibility, externalUrl: resource.url, mimeType: resource.kind === 'audio' ? 'audio/mpeg' : 'application/pdf', createdAt }).run();
-    for(const source of researchSources)await db.insert(songResearchSources).values({songId:inserted.id,...source,accessedAt:createdAt,createdAt}).run();
-    await db.insert(auditLog).values({ actorId: access.member!.id, action: publicationIntent === 'publish' ? 'song.created' : 'song.draft_created', entityType: 'song', entityId: String(inserted.id), details: JSON.stringify({ title, state: publicationIntent, uploadedResources: files.length, driveResources: driveResources.length }), createdAt }).run();
+    // No song exists for other editors until this entire batch commits.
+    const result = await db.batch([
+      db.insert(songs).values(songValues).returning({id:songs.id}),
+      db.insert(appMeta).values({key:creationKey,value:sql`CAST(last_insert_rowid() AS TEXT)`}),
+      ...contributorLinks.map(link=>db.insert(songContributors).values({songId,...link}).onConflictDoNothing()),
+      ...themeIds.map(themeId=>db.insert(songThemes).values({songId,themeId}).onConflictDoNothing()),
+      ...files.map((file,index)=>db.insert(resources).values({songId,kind:uploadMeta[index].kind,label:clean(uploadMeta[index].label,120),visibility:uploadMeta[index].visibility,objectKey:objectKeys[index],mimeType:file.type,createdAt})),
+      ...driveResources.map(resource=>db.insert(resources).values({songId,kind:resource.kind,label:resource.label,visibility:resource.visibility,externalUrl:resource.url,mimeType:resource.kind==='audio'?'audio/mpeg':'application/pdf',createdAt})),
+      ...researchSources.map(source=>db.insert(songResearchSources).values({songId,...source,accessedAt:createdAt,createdAt})),
+      db.insert(auditLog).values({ actorId: access.member!.id, action: publicationIntent === 'publish' ? 'song.created' : 'song.draft_created', entityType: 'song', entityId: sql`CAST(${songId} AS TEXT)`, details: JSON.stringify({ title, state: publicationIntent, uploadedResources: files.length, driveResources: driveResources.length }), createdAt }),
+      db.delete(appMeta).where(eq(appMeta.key,creationKey)),
+      db.delete(appMeta).where(eq(appMeta.key,cleanupKey)),
+    ]);
+    insertedId=result[0][0].id;
   } catch (error) {
-    await Promise.allSettled(objectKeys.map(key => env.FILES.delete(key)));
-    await db.delete(songs).where(eq(songs.id, inserted.id)).run();
     console.error('Failed to create hymn', error);
-    return NextResponse.json({ error: 'No pudimos guardar el himno completo. No se conservaron datos parciales.' }, { status: 500 });
+    return NextResponse.json({ error: 'No pudimos confirmar el alta completa. Tus datos siguen en el formulario. Revisa Borradores o el catálogo antes de volver a crear el himno. Los archivos subidos no se han eliminado.' }, { status: 500 });
   }
-  return NextResponse.json({ id: `db-${inserted.id}`, state: publicationIntent === 'publish' ? 'active' : 'draft', message: publicationIntent === 'publish' ? 'Himno publicado correctamente.' : 'Borrador guardado correctamente.' }, { status: 201 });
+  return NextResponse.json({ id: `db-${insertedId}`, state: publicationIntent === 'publish' ? 'active' : 'draft', message: publicationIntent === 'publish' ? 'Himno publicado correctamente.' : 'Borrador guardado correctamente.' }, { status: 201 });
 
-  async function linkContributor(songId: number, name: string, role: 'author' | 'translator', position: number) {
+  async function resolveContributor(name: string) {
     let contributor = await db.select({ id: contributors.id }).from(contributors).where(sql`lower(trim(${contributors.name})) = ${name.trim().toLowerCase()}`).get();
     if (!contributor) {
       await db.insert(contributors).values({ name }).onConflictDoNothing({ target: contributors.name }).run();
       contributor = await db.select({ id: contributors.id }).from(contributors).where(eq(contributors.name, name)).get();
     }
     if (!contributor) throw new Error('Contributor was not persisted');
-    await db.insert(songContributors).values({ songId, contributorId: contributor.id, role, position }).onConflictDoNothing().run();
+    return contributor.id;
   }
-  async function linkTheme(songId: number, name: string) {
+  async function resolveTheme(name: string) {
     const slug = slugify(name);
     let theme = await db.select({ id: themes.id }).from(themes).where(eq(themes.slug, slug)).get();
     if (!theme) {
@@ -167,7 +185,7 @@ export async function POST(request: NextRequest) {
       theme = await db.select({ id: themes.id }).from(themes).where(eq(themes.slug, slug)).get();
     }
     if (!theme) throw new Error('Theme was not persisted');
-    await db.insert(songThemes).values({ songId, themeId: theme.id }).onConflictDoNothing().run();
+    return theme.id;
   }
 }
 
@@ -181,4 +199,4 @@ function normalizeForComparison(value: string) { return value.normalize('NFD').r
 function slugify(value: string) { return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 100); }
 function safeYouTubeUrl(value: string) { if (!value) return null; try { const url = new URL(value); return url.protocol === 'https:' && ['youtube.com', 'www.youtube.com', 'youtu.be'].includes(url.hostname) ? url.toString() : null; } catch { return null; } }
 function safeDriveFileUrl(value: string) { try { const url = new URL(value); if (url.protocol !== 'https:' || url.hostname !== 'drive.google.com') return null; const match = url.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})(?:\/|$)/); const id = match?.[1] ?? url.searchParams.get('id'); if (!id || !/^[A-Za-z0-9_-]{10,}$/.test(id)) return null; return { id, url: `https://drive.google.com/file/d/${id}/view` }; } catch { return null; } }
-function sourceFields(form:FormData):ResearchSourceInput[]|'invalid'{let raw:unknown;try{raw=JSON.parse(String(form.get('researchSources')??'[]'));}catch{return'invalid';}if(!Array.isArray(raw)||raw.length>12)return'invalid';const sources:ResearchSourceInput[]=[];for(const item of raw){const value=item as Partial<ResearchSourceInput>;const title=clean(String(value.title??''),180),publisher=clean(String(value.publisher??''),120),supports=clean(String(value.supports??''),300),notes=clean(String(value.notes??''),1000);let url:URL;try{url=new URL(String(value.url??''));}catch{return'invalid';}if(!title||!supports||url.protocol!=='https:')return'invalid';sources.push({title,publisher,url:url.toString(),supports,notes});}return sources;}
+function sourceFields(form:FormData):ResearchSourceInput[]|'invalid'{let raw:unknown;try{raw=JSON.parse(String(form.get('researchSources')??'[]'));}catch{return'invalid';}if(!Array.isArray(raw)||raw.length>12)return'invalid';const sources:ResearchSourceInput[]=[];for(const item of raw){if(!item||typeof item!=='object'||Array.isArray(item))return'invalid';const value=item as Partial<ResearchSourceInput>;const title=clean(String(value.title??''),180),publisher=clean(String(value.publisher??''),120),supports=clean(String(value.supports??''),300),notes=clean(String(value.notes??''),1000);let url:URL;try{url=new URL(String(value.url??''));}catch{return'invalid';}if(!title||!supports||url.protocol!=='https:')return'invalid';sources.push({title,publisher,url:url.toString(),supports,notes});}return sources;}

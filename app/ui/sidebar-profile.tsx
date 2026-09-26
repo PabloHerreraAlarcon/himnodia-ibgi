@@ -7,7 +7,7 @@ import { AppLink } from './app-link';
 type SidebarProfileProps = {
   signedIn: boolean;
   displayName?: string | null;
-  role?: 'admin' | 'coordinator' | 'musician' | null;
+  role?: 'admin' | 'coordinator' | 'musician' | 'viewer' | null;
   returnTo: string;
   photoUrl?: string | null;
 };
@@ -35,7 +35,7 @@ export function SidebarProfile({ signedIn, displayName, role, returnTo, photoUrl
       ? <AppLink className="sidebar-profile-identity" href="/perfil" aria-label={`Abrir el perfil de ${name}`}>{identity}</AppLink>
       : <div className="sidebar-profile-identity">{identity}</div>}
     {signedIn
-      ? <a className="sidebar-profile-action" href={`/auth/logout?return_to=${encodeURIComponent(returnTo)}`}><LogOut size={14}/><span>Cerrar sesión</span></a>
+      ? <form method="post" action={`/auth/logout?return_to=${encodeURIComponent(returnTo)}`}><button type="submit" className="sidebar-profile-action"><LogOut size={14}/><span>Cerrar sesión</span></button></form>
       : <AppLink className="sidebar-profile-action" href="/login"><LogIn size={14}/><span>Iniciar sesión</span></AppLink>}
   </section>;
 }

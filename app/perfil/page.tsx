@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { getAccessContext } from '../permissions';
 import { ResponsiveSidebar } from '../ui/responsive-sidebar';
@@ -19,7 +20,10 @@ export default async function ProfilePage() {
     <section className={`workspace ${styles.workspace}`}>
       <header className={styles.header}>
         <div><p className="eyebrow">MI CUENTA</p><h1>Perfil personal</h1><p>Tu identidad y acceso en Himnodia IBGI.</p></div>
-        <Link className="secondary" href="/">Volver a la biblioteca</Link>
+        <Link className={styles.backLink} href="/">
+          <ArrowLeft size={15} strokeWidth={2} />
+          <span>Volver a la biblioteca</span>
+        </Link>
       </header>
       <ProfileEditor profile={{
         firstName: member.firstName,

@@ -9,7 +9,7 @@ export type AuthenticatedUserIdentity = {
   lastName: string;
   displayName: string;
   email: string;
-  role: 'admin' | 'coordinator' | 'musician' | null;
+  role: 'admin' | 'coordinator' | 'musician' | 'viewer' | null;
   avatarUrl: string;
   initials: string;
 };
@@ -68,7 +68,7 @@ export function buildAuthenticatedUserIdentity(params: {
   lastName?: string | null;
   displayName?: string | null;
   email?: string | null;
-  role?: 'admin' | 'coordinator' | 'musician' | null;
+  role?: 'admin' | 'coordinator' | 'musician' | 'viewer' | null;
   photoUrl?: string | null;
 }): AuthenticatedUserIdentity {
   const firstName = params.firstName?.trim() || '';
@@ -93,10 +93,11 @@ export function buildAuthenticatedUserIdentity(params: {
   };
 }
 
-export function roleLabel(role: 'admin' | 'coordinator' | 'musician' | null | undefined) {
+export function roleLabel(role: 'admin' | 'coordinator' | 'musician' | 'viewer' | null | undefined) {
   if (role === 'admin') return 'Administrador';
   if (role === 'coordinator') return 'Coordinador';
   if (role === 'musician') return 'Equipo de alabanza';
+  if (role === 'viewer') return 'Lector';
   return 'Integrante';
 }
 

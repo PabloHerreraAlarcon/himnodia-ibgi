@@ -86,6 +86,7 @@ export async function POST(request: NextRequest) {
   const title = cleanText(body.title, 120);
   const startsAt = parseDate(body.startsAt);
   const endsAt = body.endsAt ? parseDate(body.endsAt) : null;
+  if (body.endsAt != null && body.endsAt !== '' && !endsAt) return NextResponse.json({ error: 'La fecha y hora de término no son válidas.' }, { status: 422 });
   const location = cleanText(body.location, 160);
   const notes = cleanText(body.notes, 2000);
   const allDay = body.allDay === true;
@@ -99,7 +100,7 @@ export async function POST(request: NextRequest) {
 
   const db = getDb();
   const now = new Date();
-  const created = await db.insert(ministryEvents).values({
+  const [createdRows] = await db.batch([db.insert(ministryEvents).values({
     kind,
     title,
     startsAt,
@@ -112,16 +113,16 @@ export async function POST(request: NextRequest) {
     isHistoricalRecord,
     createdBy: access.member.id,
     createdAt: now,
-  }).returning({ id: ministryEvents.id }).get();
-
-  await db.insert(auditLog).values({
+  }).returning({ id: ministryEvents.id }),
+  db.insert(auditLog).values({
     actorId: access.member.id,
     action: 'ministry_event.created',
     entityType: 'ministry_event',
-    entityId: String(created.id),
+    entityId: sql`CAST(last_insert_rowid() AS TEXT)`,
     details: JSON.stringify({ kind, title, startsAt: startsAt.toISOString(), isHistoricalRecord }),
     createdAt: now,
-  }).run();
+  })]);
+  const created = createdRows[0];
 
   return NextResponse.json({ id: created.id, message: 'Actividad creada como borrador.' }, { status: 201 });
 }

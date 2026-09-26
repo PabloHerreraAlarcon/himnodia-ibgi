@@ -6,7 +6,7 @@ import { type NextRequest, type NextResponse } from 'next/server';
 import { getAuthUser } from './auth/server';
 import { buildAuthenticatedUserIdentity, userDisplayName, type AuthenticatedUserIdentity } from '../lib/user-profile';
 
-export type AppRole = 'admin' | 'coordinator' | 'musician';
+export type AppRole = 'admin' | 'coordinator' | 'musician' | 'viewer';
 
 export type AccessContext = {
   user: Awaited<ReturnType<typeof getAuthUser>>;
@@ -77,6 +77,7 @@ export function normalizeRole(value: string): AppRole | null {
   if (value === 'admin') return 'admin';
   if (value === 'coordinator' || value === 'leader') return 'coordinator';
   if (value === 'musician') return 'musician';
+  if (value === 'viewer') return 'viewer';
   return null;
 }
 

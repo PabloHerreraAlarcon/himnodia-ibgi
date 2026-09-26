@@ -1,5 +1,5 @@
 import { and, eq, ne, sql } from 'drizzle-orm';
-import { NextResponse } from 'next/server';
+import { type NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../../db';
 import { auditLog, users } from '../../../../db/schema';
 import { getAccessContext } from '../../../permissions';
@@ -9,14 +9,14 @@ import { MUSICAL_CAPABILITIES, parseMusicalCapabilities } from '../../../../lib/
 
 export const dynamic = 'force-dynamic';
 
-const ROLES = new Set(['admin', 'coordinator', 'musician']);
+const ROLES = new Set(['admin', 'coordinator', 'musician', 'viewer']);
 const STATUSES = new Set(['active', 'invited', 'suspended']);
 const MUSICAL_STATUSES = new Set(['active', 'inactive', 'historical']);
 const CAPABILITIES = new Set<string>(MUSICAL_CAPABILITIES.map(capability => capability.id));
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return NextResponse.json({ error: 'Origen de solicitud no permitido.' }, { status: 403 });
-  const access = await getAccessContext();
+  const access = await getAccessContext({ request: request as NextRequest });
   if (!access.user) return NextResponse.json({ error: 'Debes iniciar sesión.' }, { status: 401 });
   if (!access.isAdmin) return NextResponse.json({ error: 'Solo un administrador puede invitar usuarios.' }, { status: 403 });
 
@@ -46,14 +46,14 @@ export async function POST(request: Request) {
   if (musicalCode && await musicalCodeExists(db, musicalCode)) {
     return NextResponse.json({ error: 'Esa nomenclatura musical ya está siendo utilizada.' }, { status: 409 });
   }
-  await db.insert(users).values({ id, email, firstName, lastName, musicalCode, instruments, role: role as 'admin' | 'coordinator' | 'musician', status: 'invited', musicalStatus, createdAt }).run();
+  await db.insert(users).values({ id, email, firstName, lastName, musicalCode, instruments, role: role as 'admin' | 'coordinator' | 'musician' | 'viewer', status: 'invited', musicalStatus, createdAt }).run();
   await db.insert(auditLog).values({ actorId: access.member!.id, action: 'user.invited', entityType: 'user', entityId: id, details: JSON.stringify({ email, role, musicalCode, musicalStatus }), createdAt }).run();
   return NextResponse.json({ user: serialize({ id, email, firstName, lastName, musicalCode, instruments, role, status: 'invited', musicalStatus, lastLoginAt: null }) }, { status: 201 });
 }
 
 export async function PATCH(request: Request) {
   if (!sameOrigin(request)) return NextResponse.json({ error: 'Origen de solicitud no permitido.' }, { status: 403 });
-  const access = await getAccessContext();
+  const access = await getAccessContext({ request: request as NextRequest });
   if (!access.user) return NextResponse.json({ error: 'Debes iniciar sesión.' }, { status: 401 });
   if (!access.isAdmin) return NextResponse.json({ error: 'Solo un administrador puede cambiar permisos.' }, { status: 403 });
 
@@ -87,14 +87,14 @@ export async function PATCH(request: Request) {
   }
 
   const patchData: {
-    role?: 'admin' | 'coordinator' | 'musician';
+    role?: 'admin' | 'coordinator' | 'musician' | 'viewer';
     status?: 'active' | 'invited' | 'suspended';
     musicalStatus?: 'active' | 'inactive' | 'historical';
     musicalCode?: string | null;
     instruments?: string | null;
   } = {};
 
-  if (role) patchData.role = role as 'admin' | 'coordinator' | 'musician';
+  if (role) patchData.role = role as 'admin' | 'coordinator' | 'musician' | 'viewer';
   if (status) patchData.status = status as 'active' | 'invited' | 'suspended';
   if (musicalStatus) patchData.musicalStatus = musicalStatus as 'active' | 'inactive' | 'historical';
   if (musicalCode !== undefined) patchData.musicalCode = musicalCode;

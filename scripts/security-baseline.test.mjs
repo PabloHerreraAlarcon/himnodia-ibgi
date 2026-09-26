@@ -1,8 +1,56 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import './song-deletion.test.mjs';
+import './song-edit-preservation.test.mjs';
+import './audit-readonly.test.mjs';
+import './role-matrix-security.test.mjs';
 
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+
+test('la revisión de limpieza exige administrador y no ejecuta borrados', () => {
+  const page=read('app/admin/limpiezas/page.tsx');
+  assert.ok(page.indexOf('if (!access.isAdmin)')<page.indexOf('await listCleanupReview'));
+  assert.doesNotMatch(page,/finalizeEmptyCleanupJob|queueFileRetention|FILES\./);
+  const helper=read('lib/cleanup-review.ts');
+  assert.match(helper,/LIMIT 21/);
+  assert.doesNotMatch(helper,/DELETE FROM|UPDATE |INSERT INTO|files\.delete/);
+});
+
+test('las descargas parciales validan permisos antes de acceder a R2',()=>{
+  const source=read('app/api/resources/[id]/route.ts');
+  assert.ok(source.indexOf('if (!access.canViewPrivate)')<source.indexOf('return resourceResponse'));
+  assert.ok(source.indexOf('resource.archivedAt')<source.indexOf('return resourceResponse'));
+});
+
+test('cerrar sesión requiere POST y origen válido, también desde ambos consumidores', () => {
+  const route = read('app/auth/logout/route.ts');
+  assert.match(route, /export async function POST/);
+  assert.doesNotMatch(route, /export async function GET/);
+  assert.ok(route.indexOf('if (!sameOrigin(request))') < route.indexOf('client.auth.signOut()'));
+  assert.match(read('app/ui/sidebar-profile.tsx'), /form method="post" action=/);
+  assert.match(read('app/admin/page.tsx'), /form method="post" action=\{logoutPath/);
+});
+
+test('Más acciones conserva clics interiores y admite Escape y cambio de foco', () => {
+  const route = read('app/repertorio/repertoire-calendar.tsx');
+  assert.match(route, /!container\?\.contains\(event.target\)/);
+  assert.match(route, /event.key !== 'Escape'/);
+  assert.match(route, /trigger\?\.focus\(\)/);
+  for (const event of ['pointerdown', 'focusin', 'keydown']) {
+    assert.ok(route.includes(`addEventListener('${event}'`));
+    assert.ok(route.includes(`removeEventListener('${event}'`));
+  }
+});
+
+test('el borrado definitivo rechaza himnos usados antes de tocar R2', () => {
+  const route = read('app/api/songs/[id]/route.ts').split('export async function DELETE')[1];
+  assert.ok(route);
+  const guardedDelete = route.indexOf('await deleteSongRecoverably');
+  assert.ok(guardedDelete > route.indexOf('if(!access.isAdmin)'));
+  assert.doesNotMatch(route, /env.FILES.delete/);
+  assert.match(route, /status:409/);
+});
 
 test('todas las respuestas de aplicación reciben cabeceras de seguridad', () => {
   const proxy = read('proxy.ts');
@@ -49,4 +97,12 @@ test('la participación se muestra en la ficha solo a integrantes autenticados',
   assert.match(library, /<small>DESIGNACIÓN<\/small><span className="participation-chip">/);
   assert.match(library, /\{selected\.musicians\|\|'Sin especificar'\}<\/span>/);
   assert.doesNotMatch(library, /className="song-meta"/);
+});
+test('el arranque no reconstruye tablas ni carga semillas fuera de desarrollo', () => {
+  const source = read('db/ensure-schema.ts');
+  const guard = source.indexOf("if (process.env.NODE_ENV !== 'development')");
+  assert.ok(guard > source.indexOf('if (await hasCurrentMigration(db)) return;'));
+  assert.ok(guard < source.indexOf("import('../lib/seed-songs')"));
+  assert.ok(guard < source.indexOf('CREATE TABLE'));
+  assert.match(source.slice(guard, source.indexOf("import('../lib/seed-songs')")), /throw new Error/);
 });

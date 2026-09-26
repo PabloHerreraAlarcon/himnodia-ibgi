@@ -1,10 +1,18 @@
 # Himnodia IBGI — Arquitectura
 
-Última revisión técnica: 2026-09-02
+Última revisión documental: 2026-09-08. Ver [auditoría y límites de verificación](AUDITORIA_TECNICA_2026-09-08.md).
 
 ## Principio
 
+### Retención de archivos retirados — local, 2026-09-12
+
+Los servicios de edición/eliminación de canciones no reciben capacidad de borrado R2. queueFileRetention persiste intención; finalizeEmptyCleanupJob solo retira manifiestos vacíos. Los no vacíos quedan pendientes, incluidos archivos sin referencias detectadas. deleteSongRecoverably conserva la transacción relacional y devuelve pending si quedan archivos retenidos. No hay scheduler ni interruptor que reactive eliminación física. Formatos de app_meta y permisos de descarga no cambian; el borrado de avatares continúa en su flujo independiente. Esta política impide la carrera lectura→borrado de los servicios retirados, con coste de almacenamiento y eliminación coordinada futura explícitamente pendiente. No publicado.
+
 Este documento describe la arquitectura técnica real de la aplicación, comprobada directamente en el código fuente del repositorio.
+
+### Transporte de estadísticas de Alabanzas — remediación local
+
+`lib/song-usage-transport.ts` normaliza exclusivamente el envío servidor→cliente: catálogo y apariciones referencian por ID una lista única de metadatos de actividades. `packSongUsage` rechaza metadatos contradictorios para un mismo evento; `unpackSongUsage` reconstruye sin descartar apariciones, estados ni orden. El explorador memoriza la reconstrucción por payload y conserva los filtros y cálculos existentes. No altera consultas D1, permisos, tablas ni datos. El historial completo continúa cargándose; no es paginación ni caché compartida. Cambio local sin publicar.
 
 ---
 
@@ -68,7 +76,7 @@ Este documento describe la arquitectura técnica real de la aplicación, comprob
 - Las actividades usan una ruta canónica legible con fecha e identificador (`/repertorio/AAAA-MM-DD-ID`). Los enlaces numéricos anteriores continúan funcionando y redirigen a la ruta canónica; el identificador final evita colisiones cuando hay más de una actividad el mismo día.
 - En Designaciones, la edición de voces y la excepción de músicos por alabanza se presentan en paneles independientes, aunque conservan una única fuente de estado y persistencia.
 - La renderización descargable de repertorios está aislada en `lib/repertoire-canvas.ts`; la vista React y el lienzo descargable comparten datos, pero no mezclan sus responsabilidades.
-- `lib/designation-revision.ts` genera una revisión estable de las designaciones. Cada guardado debe presentar la revisión cargada; una edición concurrente se rechaza antes de modificar datos.
+- `lib/designation-revision.ts` genera una revisión estable y el guardado compara la revisión recibida antes de escribir. Existe una ventana entre esa lectura y el lote: no garantiza rechazar dos peticiones simultáneas que leyeron la misma versión (A02 de la auditoría).
 - El reemplazo de designaciones se ejecuta en un lote atómico de D1, por lo que una operación fallida no deja una asignación parcialmente guardada.
 - Los presets del programa son globales, con un máximo de cinco para Himnodia. Guardan exclusivamente el orden, tipo y nombre de las secciones; no copian alabanzas ni asignaciones.
 - La API centraliza la lectura, creación, aplicación y eliminación de presets. Aplicarlos exige permisos de edición y un programa vacío para no sobrescribir trabajo existente.
@@ -84,6 +92,8 @@ Este documento describe la arquitectura técnica real de la aplicación, comprob
 ---
 
 ## Gestión de recursos multimedia
+
+Alta local remediada: los archivos nuevos de creación usan `hymns/uploads/{uuid}` antes de existir un ID de canción; los archivos históricos y PATCH conservan sus claves. La entrega sigue resolviendo `resources.object_key`, no el prefijo. La ficha y todas sus relaciones se insertan en un lote D1 después de las subidas, eliminando el borrador intermedio accesible a otro editor. Las subidas fallidas se conservan para revisión, sin limpieza automática.
 
 Himnodia IBGI utiliza una arquitectura dual de recursos:
 
@@ -127,7 +137,7 @@ Himnodia IBGI utiliza una arquitectura dual de recursos:
 
 ## Límites arquitectónicos conocidos
 
-- **Mantenimiento compatible**: aún existe una ruta de inicialización para bases antiguas sin historial, pero producción usa migraciones formales y evita DDL durante tráfico normal.
+- **Mantenimiento compatible**: en la remediación local, la ausencia del marcador de migración vigente solo permite inicialización automática con `NODE_ENV=development`. Fuera de desarrollo se lanza un error antes de ejecutar DDL o importar semillas. El cambio aún no está desplegado; continúa pendiente extraer el inicializador histórico del runtime.
 - **Pipeline de calidad**: GitHub Actions ejecuta instalación reproducible, las pruebas automatizadas, lint, TypeScript y build en cada pull request y push a `main`. El despliegue automatizado continúa siendo una decisión separada.
 - **Despliegue único**: Cloudflare Workers es el único destino configurado en el repositorio; se retiró la integración histórica de Sites para evitar publicaciones paralelas.
 - **Separación de servicios**: La identidad (Supabase), los datos estructurados (Cloudflare D1) y los archivos binarios (Cloudflare R2 / Google Drive) utilizan servicios independientes que requieren coordinación a nivel de aplicación.

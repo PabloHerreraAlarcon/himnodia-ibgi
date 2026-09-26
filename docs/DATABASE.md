@@ -1,6 +1,64 @@
 # Himnodia IBGI — Modelo de datos
 
-Última revisión técnica: 2026-09-02
+Última revisión documental: 2026-09-08. D1 productivo pasó las consultas de integridad documentadas en el seguimiento; la auditoría integral continúa abierta.
+
+## Riesgos y compatibilidad vigentes
+
+### Generación frente a aplicación de migraciones (2026-09-12)
+
+Corrección de la estrategia de compatibilidad (12/09): una columna declarada con default también se incluye en INSERT generado por Drizzle aunque el payload no la especifique. Prueba ejecutada con el ORM instalado: alta rechazada sin edit_token, cero filas insertadas; tras ALTER aditivo la misma alta funciona. Por ello proyecciones explícitas de SELECT no bastan: también habría que adaptar y verificar altas/duplicaciones. Se mantiene la secuencia de migraciones aditivas primero y homologación del modelo después. Esto es una condición de despliegue futura, no autorización de acceso remoto. No crear un modelo paralelo solo para producir un snapshot aparentemente completo.
+
+La prueba schema-read-compatibility.test.mjs demuestra resolución de columnas con SELECT reales del modelo sobre versiones 0018 y 0022. Hay lecturas select().from(songs/ministryEvents) en catálogo y rutas: declarar tokens prematuramente rompe su compatibilidad con 0018. Secuencia preferida: migración aditiva aprobada/verificada en cada entorno antes de homologar modelo; alternativa exige proyecciones explícitas y QA de todos los consumidores. No crear un segundo modelo divergente solo para generar snapshots. Mantener bloqueo de generación hasta reconciliación completa.
+
+La configuración wrangler.jsonc apunta migrations_dir a drizzle. Wrangler aplica SQL y registra aplicación por base en d1_migrations. El journal/snapshots de Drizzle son metadatos para generar diferencias: no prueban aplicación en ningún entorno. Nunca completar uno copiando el estado del otro.
+
+db:generate ejecuta primero check-migration-generation.mjs: bloquea SQL fuera del diario, entradas sin archivo, duplicados y ausencia del snapshot final. Actualmente se detiene por 0017–0022. No escribe metadatos y no ejecuta Wrangler. Es una barrera básica, no certifica que el contenido de snapshots sea equivalente al esquema: la paridad sigue siendo un control separado. Invocar drizzle-kit directamente omite esta protección.
+
+Para reconciliar: trabajar en carpeta temporal con el historial versionado; cotejar snapshot 0016, los seis SQL posteriores y el esquema final; revisar la representación de tokens/índices antes de adoptar nuevos metadatos. No inventar marcas de aplicación ni regenerar migraciones históricas. Después ensayar generación sin cambios esperados y actualización con datos; una aplicación productiva requiere aprobación y respaldo independiente. No se ha realizado esa reconciliación todavía.
+
+Actualización local 2026-09-12: los manifiestos resource_cleanup_v1 y song_file_cleanup_v1 conservan su estructura, pero ya no autorizan borrado físico desde los flujos editoriales. Manifiestos no vacíos permanecen pendientes; los vacíos pueden retirarse. No se requieren columnas/tablas nuevas. La conservación consume almacenamiento y no sustituye respaldo; eliminación coordinada futura pendiente. Las notas históricas inferiores sobre limpieza R2 tras commit describen el comportamiento anterior.
+
+Alta atómica local: `song_create_v1:{uuid}` es una clave transitoria en app_meta, creada y eliminada dentro del mismo lote. Captura el ID autoincremental inmediatamente después de insertar la canción para enlazar relaciones sin MAX(id), sin reservar IDs fuera de transacción y sin migraciones. El manifiesto de subidas queda fuera del lote hasta confirmar éxito. No se crea un borrador parcial persistente; tras fallo de lote los datos del formulario deben conservarse en cliente. Resolver autores/temas previamente puede dejar entradas de catálogo no utilizadas, nunca se eliminan automáticamente.
+
+### Puertas de homologación y protocolo de reconciliación de esquemas (actualizado 2026-09-24)
+
+La reconstrucción de 23 migraciones en memoria compara 36 FK y 30 índices compartidos, tipos, obligatoriedad, defaults y CHECK declarados, sin diferencias en esos elementos compartidos. Esto no verifica la base actualmente desplegada.
+
+| Elemento | Estado actual | Tratamiento seguro y protocolo |
+| :--- | :--- | :--- |
+| `designation_write_token` (0019) | En SQL 0019; ausente de Drizzle | Excluido de `db/schema.ts` para no inyectar columna con default en `insert(ministryEvents)` ni fallar lecturas en bases anteriores. Acceso exclusivo vía SQL directo en `lib/save-designations.ts`. |
+| `attendance_write_token` (0020) | En SQL 0020; ausente de Drizzle | Excluido de `db/schema.ts` por idéntica restricción de inserción y lectura. Acceso exclusivo vía SQL directo en `lib/save-attendance.ts`. |
+| `edit_token` y trigger (0021) | En SQL 0021; ausente de Drizzle | Excluido de `db/schema.ts`; Drizzle ORM no admite triggers en su DSL. Acceso exclusivo vía SQL directo en `lib/song-write-guard.ts`. |
+| `idx_songs_active_title` (0022) | En SQL 0022 y en Drizzle | Declarado en `db/schema.ts` (0022). Requiere ventana controlada de creación en D1 productivo con respaldo previo. |
+| Migraciones 0017–0022 fuera de `_journal.json` | 6 archivos SQL huérfanos de metadatos | Bloqueo preventivo en `scripts/check-migration-generation.mjs` impide invocar `drizzle-kit generate`. No completar a ciegas hasta ejecutar despliegue verificado. |
+| CHECK de `assignment_mode` solo en inicializador | Solo en desarrollo | Comparar valores históricos y política de compatibilidad antes de proponer una restricción; no reconstruir tablas automáticamente. |
+
+#### Protocolo de 3 fases para la futura homologación Drizzle (0017–0022):
+1. **Fase 1 (Aislamiento y protección preventiva — Estado vigente)**:
+   - Los 6 archivos SQL (0017 a 0022) se gestionan como migraciones canónicas directas para Cloudflare D1 vía Wrangler.
+   - Las mutaciones de concurrencia y validación operan mediante consultas SQL parametrizadas explícitas, aislando el modelo TypeScript.
+   - `scripts/check-migration-generation.mjs` y `scripts/migration-generation.test.mjs` bloquean cualquier ejecución accidental de `drizzle-kit generate`.
+2. **Fase 2 (Verificación de despliegue en entornos reales)**:
+   - Con respaldo independiente y ventana autorizada, aplicar migraciones 0017–0022 en cada entorno D1.
+   - Ejecutar `scripts/migration-readiness.mjs <sqlite_path>` sobre una copia local de la base migrada para certificar que `d1_migrations`, columnas, índices y trigger coincidan al 100%.
+3. **Fase 3 (Homologación controlada del modelo y snapshots)**:
+   - Una vez comprobado que ningún entorno carece de las columnas, incorporar `designation_write_token`, `attendance_write_token` y `edit_token` a `db/schema.ts`.
+   - En una rama de trabajo aislada, sintetizar los snapshots intermedios correspondientes o avanzar el baseline de metadatos comprobando que `drizzle-kit generate` resulte en exactamente 0 cambios.
+   - Actualizar `check-migration-generation.mjs` para validar la nueva secuencia completa.
+
+Antes de publicar código dependiente de revisiones: identificar entorno y respaldo, revisar SQL exacto, obtener autorización de aplicación, comprobar columnas/trigger e integridad, y solo entonces publicar y probar guardados. Retirar código no revierte por sí mismo una migración. Ninguno de estos pasos productivos queda autorizado por las pruebas en memoria.
+
+La limpieza local posterior a edición usa `app_meta` con prefijo `resource_cleanup_v1:` y una lista JSON de claves R2. El manifiesto de recursos retirados se inserta en el lote editorial condicionado; no es una tabla nueva. Los trabajos pendientes pueden indicar fallo o referencias todavía existentes y no autorizan un borrado manual indiscriminado. Ver seguimiento para ventanas de fallo y procedimiento aún pendiente.
+
+0021 (pendiente, local) incorpora `songs.edit_token` y `songs_invalidate_edit_token`. El trigger rota el token cuando un UPDATE no lo cambia explícitamente; un guardado editorial ganador asigna su token y condiciona las mutaciones hijas a él en el mismo lote. No modifica FK ni elimina columnas. Las migraciones 0019–0021 se probaron sobre el respaldo exclusivamente en memoria, con comparación de todas las columnas previas. No se aplicaron a producción.
+
+Remediación local pendiente de publicación: 0019 añade `designation_write_token` y 0020 añade `attendance_write_token` a `ministry_events`, independientes y con valor inicial vacío. Ambas migraciones se ensayaron sobre el respaldo en memoria conservando todos los valores previos. No se han aplicado a bases existentes. Las rutas locales dependientes fallan explícitamente si falta su columna; deben activarse después de las migraciones verificadas.
+
+Remediación local de A01: el borrado definitivo registra un manifiesto `song_file_cleanup_v1:{id}` en `app_meta` dentro del mismo lote que elimina el himno. Solo tras el commit se borran objetos R2; el manifiesto se conserva si falla la limpieza. No se ha ejecutado en producción ni requiere tablas nuevas. Ver seguimiento de remediación para pruebas y límites.
+
+Consultar [auditoría técnica](AUDITORIA_TECNICA_2026-09-08.md), especialmente A01, A02, A04–A06. No confundir atomicidad del lote con exclusión de ediciones concurrentes. El inicializador y Drizzle no declaran exactamente los mismos índices/constraints; falta cotejar `sqlite_master` productivo.
+
+`event_songs.section_id` tiene FK ON DELETE CASCADE: conservar canciones al eliminar una sección depende del flujo de aplicación que desvincula primero. `songs.author/translator/theme`, `users.age` y `assignment_mode` son candidatos a revisión de compatibilidad, no columnas autorizadas para eliminar. La FK a canciones desde repertorios es RESTRICT; el borrado físico de R2 anterior al DELETE de D1 presenta el riesgo A01.
 
 ## Motor y configuración
 
@@ -233,7 +291,7 @@ La planificación musical utiliza tablas aditivas que no modifican los registros
 - Eliminar una sección conserva las alabanzas y las deja sin sección mediante `section_id = NULL`.
 - Retirar una alabanza elimina únicamente su fila de `event_songs`; por integridad referencial también se eliminan solamente sus designaciones y ajustes específicos.
 - Eliminar la actividad completa es la única operación que elimina todo el programa y sus designaciones. Requiere confirmación explícita con `BORRAR`.
-- Guardar designaciones utiliza una operación atómica y una revisión de concurrencia. Si otra pestaña guardó cambios después de cargar el editor, el servidor responde con conflicto y exige recargar en vez de sobrescribir silenciosamente.
+- Guardar designaciones utiliza un lote atómico y una revisión previa. Detecta cambios visibles antes de comparar, pero dos peticiones que superan simultáneamente esa comparación pueden sobrescribirse; se requiere protección condicional hasta el commit.
 - Duplicar una actividad conserva intacta la original y copia el programa; las designaciones no se copian automáticamente.
 - Aplicar un preset se permite únicamente sobre un programa completamente vacío. La operación crea todas sus secciones en un lote atómico y nunca reemplaza contenido existente.
 - Finalizar una actividad exige que todas sus alabanzas tengan un resultado distinto de `pending`; no exige cerrar la asistencia. Los estados de `event_attendance` pueden completarse o corregirse de forma independiente después del cierre del repertorio.

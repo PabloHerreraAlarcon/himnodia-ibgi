@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import './song-usage-transport.test.mjs';
+import './recent-event-statistics.test.mjs';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';

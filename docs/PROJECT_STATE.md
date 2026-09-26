@@ -1,153 +1,49 @@
-# Himnodia IBGI — Estado actual del proyecto
+# Himnodia — Estado consolidado
 
-Última revisión técnica: 2026-09-02
+Actualizado: 2026-09-24. Estado del checkout local, no certificación de producción.
 
-## Objetivo
+## Dirección y alcance
 
-Himnodia IBGI es la plataforma interna para centralizar el catálogo himnológico, letras, información histórica, tonalidades y recursos musicales utilizados por la Iglesia Bautista Gracia Independiente (IBGI).
+Himnodia evoluciona a SaaS con código reutilizable e IBGI como primera iglesia, no una versión independiente. Separación de datos privados y conservación del historial son requisitos. El aislamiento multiiglesia completo no está implementado ni certificado por esta auditoría. No realizar una reescritura SaaS dentro de la remediación actual.
 
----
+Trabajo exclusivamente local. No producción, Cloudflare, copia de base productiva, migraciones remotas ni publicación sin autorización específica. Usuario reportó desaparición de designaciones recientes en producción: causa no investigada ni demostrada; las correcciones locales no recuperan ni reparan producción.
 
-## Estado general
+## Checkout
 
-La aplicación cuenta con sus funcionalidades principales implementadas y se encuentra en desarrollo activo sobre un stack TypeScript moderno adaptado para ejecutarse en el edge.
+- Canónico: `C:\Users\pablo\Documents\Codex\2026-08-21\referenced-chatgpt-conversation-this-is-an\Himnodia-IBGI`.
+- Rama observada main; HEAD 3a8286d. Numerosos cambios sin commit. Verificar Git al retomar y preservarlos.
+- Stack: TypeScript/React, Vinext/Vite, Drizzle, Cloudflare D1/R2. Consultar package.json/configuración real antes de ejecutar herramientas.
 
----
+## Roadmap vigente
 
-## Repositorio y control de versiones
+| Bloque | Evidencia local | Pendiente |
+| --- | --- | --- |
+| Integridad/guardados | Atomicidad, tokens, reversión, validación de designaciones, salvaguarda cliente ante cargas incompletas y conservación integral de programa | Pruebas de integración E2E autenticadas en navegador |
+| QA funcional/accesibilidad | Alta/edición: foco, Tab, Escape y retorno; menú Más acciones con WAI-ARIA (flechas/Escape/retorno), auto-foco en alerta de error del planificador y botón Cerrar tras guardado | Sesiones en dispositivos móviles y tablets con errores de red emulados |
+| Esquema/migraciones | 23 SQL reconstruidos; 36 FK y 30 índices comparados; protocolo de 3 fases documentado; guardia bloquea generación a ciegas | Homologación del modelo TypeScript post-despliegue verificado en producción |
+| Seguridad/dependencias | Actualización a `next@16.3.6` y `eslint-config-next@16.3.6` completada (0 vulnerabilidades críticas restantes); matriz RBAC unificada (viewer integrado), CSRF en mutaciones, 15 pruebas de seguridad en `role-matrix-security.test.mjs` (sesiones multi-dispositivo, `safeReturnPath` y política editorial A12 de fuentes públicas vs notas privadas) | Verificación de flujos en entorno desplegado tras publicación autorizada |
+| Archivos | Retención obligatoria de 30 días, inventario y presupuesto de almacenamiento implementados en solo lectura; cero borrado físico automático (9 pruebas automatizadas) | Coordinación segura de eliminación de objetos en R2 tras auditoría humana |
+| Rendimiento | Estadísticas agregadas/paginadas, historial conservado; 3.008 comparaciones en respaldo local | Otros módulos, descargas; cuotas remotas solo con autorización futura |
+| Cierre/publicación | Procedimiento futuro documentado | Revisión, evidencia, autorización, respaldo y recuperación; lote NO publicado |
 
-- **Repositorio principal**: `PabloHerreraAlarcon/himnodia-ibgi`
-- **Rama principal**: `main`
-- **Remoto principal de GitHub**: `github`
-- **Remoto secundario / histórico**: `origin`
+## Estado comprobado
 
----
+- Alta/duplicación: atomicidad y validación de término. Protección contra envíos simultáneos y mensajes de resultado incierto; no equivale a idempotencia entre solicitudes posteriores. Lecturas del origen de duplicación aún sin snapshot conjunto.
+- Calendario y diálogos: solo lectura vigente actualiza estado. Cancelar edición sin envío no recarga; tras resultado incierto conserva refresco necesario; tras guardado confirmado en diálogo de actividad el botón secundario transiciona a "Cerrar". Menú Más acciones con captura de foco, navegación vertical y retorno al disparador; aviso de error con auto-foco accesible.
+- Designaciones y programa: exige voices/instruments objetos y overrideInstruments boolean explícito. Interfaz bloquea envíos en estado loading, sin data, sin inicializar o con canciones del programa faltantes; no emite arrays vacíos de distribución si no cargó. Reordenar, añadir y retirar canciones con relaciones conserva íntegramente las canciones no retiradas, voces, instrumentos, distribución, asistencia y tokens; reversión completa ante fallos y conflictos. No demuestra causa del incidente productivo.
+- Seguridad y RBAC: inclusión del rol `'viewer'` en la matriz de permisos de catálogo y repertorio. Todas las rutas de mutación (`/api/songs/[id]/trash`, `/api/admin/users`, `/api/admin/users/recovery`) ahora transmiten el contexto de request a `getAccessContext({ request })` y validan el origen con `sameOrigin`. Sesiones multi-dispositivo validadas: degradación de rol o suspensión en D1 revoca permisos inmediatamente en todas las sesiones activas en la siguiente solicitud sin esperar caducidad de tokens. `safeReturnPath` validado contra open-redirects (`//evil.com`, javascript, etc.) y bucles de autenticación.
+- Política editorial A12 ratificada por el propietario: fuentes documentales bibliográficas (`researchSources`) públicas en la pestaña "Sobre el himno" (`title`, `publisher`, `url`, `supports`, `accessedAt`). Notas internas de fuentes (`notes`) y notas pastorales/de dirección (`directorNotes`) estrictamente reservadas para administradores y coordinadores (`canEdit` / `canViewDirectorNotes`); el backend omite completamente estos campos del payload JSON para perfiles no autorizados.
+- Archivos y retención: política de retención mínima de 30 días calculada en `lib/cleanup-review.ts` con clasificación (`in_retention`, `review_eligible`, `unknown_age`), presupuesto de inventario (`computeRetentionBudget`) y pantalla de solo lectura accesible en `app/admin/limpiezas/page.tsx`. Ninguna ruta o servicio posee capacidades de borrado físico en R2.
+- Esquema y dependencias: análisis de compatibilidad de los tres tokens internos (`designation_write_token`, `attendance_write_token`, `edit_token`) confirma que deben mantenerse fuera de `db/schema.ts` para no romper `INSERT` en bases previas. Protocolo de 3 fases documentado en `DATABASE.md`. Actualización no disruptiva a `next@16.3.6` y `eslint-config-next@16.3.6` completada; 2 vulnerabilidades críticas eliminadas en `pnpm audit` (0 críticas restantes). En producción, Cloudflare Workers corre en V8 isolates sobre `nodejs_compat` y no expone el servidor Node.js ni la API de AVIF.
+- Control completo verificado: 493 pruebas aprobadas (390 generales + 101 remediación + 2 integración), 0 errores de lint, 0 errores de TypeScript y build exitoso (`pnpm.cmd check`).
+- Benchmark histórico local: mixto 100.000 participaciones 508,36 → 337,01 ms con resultados equivalentes. No extrapolar ahorro facturado Cloudflare.
 
-## Stack tecnológico comprobado
+## Riesgos abiertos
 
-- **Framework principal**: Next.js 16 (App Router) + React 19 + TypeScript 5.9
-- **Empaquetador y entorno de ejecución**: `vinext` (v1.0.0-beta.8) con Vite 8 y `@cloudflare/vite-plugin` (Cloudflare Workers)
-- **Base de datos relacional**: Cloudflare D1 (SQLite en el edge) mediante binding `env.DB`
-- **ORM**: Drizzle ORM (`drizzle-orm/d1`) con dialecto SQLite
-- **Almacenamiento de archivos**: Cloudflare R2 mediante binding `env.FILES`
-- **Autenticación**: Supabase Auth (`@supabase/ssr` con cookies en servidor)
-- **Estilos e iconos**: CSS personalizado + Lucide React
+Journal Drizzle hasta 0016; SQL posteriores protegidos por protocolo de 3 fases y bloqueo de generación. Tokens designation_write_token, attendance_write_token y edit_token ausentes del modelo compartido por compatibilidad con bases anteriores (añadir columnas con default afecta INSERT además de SELECT). No regenerar SQL históricos ni completar journal a ciegas. No existe rollback productivo certificado. Pruebas en memoria no acreditan sesiones reales ni producción. Vulnerabilidades de Next.js en dev mitigadas en producción por arquitectura Worker, pendientes de actualización controlada.
 
----
+## Lectura eficiente
 
-## Rutas y páginas de la aplicación
+Siguiente tarea: HANDOFF.md. Reglas: ../AGENTS.md. Leer DATABASE.md, SECURITY.md, ARCHITECTURE.md o DESIGN_SYSTEM.md según tarea.
 
-### Interfaz de usuario (App Router)
-- `/`: Catálogo y biblioteca principal interactiva (búsqueda local sobre índice liviano, carga progresiva de fichas, caché acotada, filtros por categoría y tonalidad, paginación adaptativa, visor de letras, historias, fuentes documentales, notas y visor integrado de Drive y YouTube). Para coordinación y administración, el menú de Biblioteca muestra conteos exactos de notas, atención, borradores, archivo y papelera.
-- `/login`: Inicio de sesión para miembros con correo y contraseña.
-- `/activar-cuenta`: Solicitud de enlace OTP para la activación de cuentas invitadas.
-- `/recuperar-contrasena`: Formulario para solicitar reestablecimiento de contraseña.
-- `/actualizar-contrasena`: Formulario autenticado para fijar nueva contraseña.
-- `/hymnos/nuevo`: Formulario de creación y publicación de canciones (requiere rol `coordinator` o `admin`).
-- `/hymnos/[id]/editar`: Formulario de edición completa de canciones (requiere rol `coordinator` o `admin`).
-- `/papelera`: Gestor de canciones en estado de borrado lógico (*soft delete*) con opción de restaurar o eliminar definitivamente.
-- `/borradores`: Área privada para que administradores y coordinadores completen y publiquen futuros himnos sin mostrarlos en la biblioteca. Indica el estado y los datos esenciales aún pendientes.
-- `/archivo`: Área privada y reversible para conservar himnos fuera del repertorio activo, con estado visible, motivo opcional, restauración y opción de deshacer.
-- `/gestion`: Centro editorial responsivo para coordinación y administración, con accesos y conteos de himnos con notas, que requieren atención, borradores, archivo y papelera.
-- `/repertorio`: Calendario anual privado para músicos, coordinadores y administradores. Permite crear cultos, conferencias, ensayos y actividades especiales con nombre libre; ordenar secciones e himnos; publicar, duplicar y eliminar actividades; consultar el historial de uso de himnos; y abrir un visor imprimible o descargable en formatos tradicional e Himnodia.
-- `/repertorio/[fecha-id]`: Constructor protegido del programa de una actividad, con una URL canónica legible como `/repertorio/2026-08-30-1`, cuatro pasos de preparación (programa, designaciones, distribución y vista para compartir), ordenamiento por arrastre, edición de secciones e himnos y hasta cinco presets de secciones compartidos por todo el equipo. Para músicos funciona como visor de actividades publicadas. Los enlaces numéricos anteriores redirigen sin romper marcadores existentes.
-- `/repertorio/[fecha-id]/confirmar`: Módulo independiente para que coordinación y administración registren la asistencia del equipo musical y confirmen las alabanzas efectivamente interpretadas sin mezclar este trabajo posterior con el constructor del culto. El repertorio puede finalizarse cuando todas las alabanzas tienen resultado, aunque la asistencia siga pendiente; esta última puede completarse o corregirse después de manera independiente.
-- `/repertorio/[fecha-id]/ver`: Visor de lectura de un repertorio publicado, preparado para impresión, PDF y descarga como imagen.
-- `/estadisticas`: Área privada para coordinación y administración con cuatro vistas: resumen, uso de alabanzas, participación del equipo y actividades finalizadas. La trazabilidad musical permite buscar y filtrar todo el catálogo activo, diferencia programas publicados de interpretaciones u omisiones confirmadas y enlaza cada registro con su actividad de origen. “Sin registro confirmado” se limita deliberadamente al historial contenido en Himnodia.
-- El constructor incorpora designación musical por alabanza, voces (con `Voz 1 · Dirige`) y distribución visual de instrumentistas en puestos escalables por familia instrumental.
-- En escritorio, los pasos principales del constructor comparten un contenedor centrado de hasta `1200px`; en pantallas menores aprovechan el ancho disponible con espaciado responsivo. La escala tipográfica funcional fue ajustada para mejorar la lectura sin perder la densidad visual de Himnodia.
-- `/admin`: Panel administrativo con secciones:
-  - `Resumen`: Métricas generales del sistema.
-  - `Usuarios y roles`: Invitación de integrantes, asignación de roles y estados, y envío de correos de acceso.
-  - `Actividad`: Registro administrativo paginado con filtros por periodo, área e integrante; identifica las alabanzas afectadas y los campos modificados, y traduce los eventos a descripciones legibles sin mostrar contenido sensible.
-  - `Seguridad`: Visualización de los controles de acceso y políticas de visibilidad.
-
-### Rutas de autenticación (`/auth/*`)
-- `POST /auth/login`: Validación de credenciales e inicio de sesión.
-- `GET /auth/logout`: Cierre de sesión y limpieza de cookies.
-- `POST /auth/activate`: Emisión de enlace OTP para usuarios invitados registrados en la base de datos.
-- `POST /auth/recover`: Solicitud de recuperación de contraseña con Supabase.
-- `GET /auth/callback`: Intercambio de código de autorización por sesión (`exchangeCodeForSession`).
-- `POST /auth/update-password`: Actualización de la contraseña del usuario autenticado.
-
-### Endpoints de API (`/api/*`)
-- `GET /api/songs`: Consulta del catálogo público/privado serializado (`loadCatalogPayload`).
-- `POST /api/songs`: Creación de himno, subida de archivos a R2 y vinculación de autores/temas/recursos.
-- `PATCH /api/songs/[id]`: Modificación de metadatos, letras y recursos de un himno.
-- `DELETE /api/songs/[id]`: Eliminación permanente de base de datos y archivos en R2 (solo admin, canción en papelera).
-- `POST /api/songs/[id]/trash`: Envío de himno a la papelera (*soft delete*).
-- `POST /api/songs/[id]/status`: Publicación de borradores, archivo y restauración al repertorio con registro de auditoría.
-- `GET /api/workflow`: Consulta protegida de borradores o himnos archivados.
-- `DELETE /api/songs/[id]/trash`: Restauración de himno desde la papelera.
-- `GET /api/trash`: Listado de himnos en papelera.
-- `GET /api/resources/[id]`: Streaming / descarga de recursos en R2 con validación de permisos privados.
-- `POST /api/admin/users`: Creación/invitación de un nuevo integrante.
-- `PATCH /api/admin/users`: Cambio de rol o estado (`active`, `invited`, `suspended`).
-- `POST /api/admin/users/recovery`: Envío de correo administrativo de recuperación.
-- `GET /api/repertoire`: Consulta protegida de actividades del calendario dentro de un período acotado.
-- `POST /api/repertoire`: Creación protegida de cultos, conferencias, ensayos y actividades especiales por administradores o coordinadores.
-- `GET`, `PATCH` y `DELETE /api/repertoire/[id]`: Consulta, publicación o retorno a borrador y eliminación de una actividad según rol y estado.
-- `POST /api/repertoire/[id]/duplicate`: Duplicación protegida de una actividad y su programa en una nueva fecha.
-- `POST`, `PATCH` y `DELETE /api/repertoire/[id]/sections`: Creación, edición y retiro de secciones visuales del programa.
-- `GET` y `POST /api/repertoire/presets`: Consulta compartida y creación protegida de presets globales de secciones.
-- `GET` y `PUT /api/repertoire/[id]/attendance`: Consulta y reemplazo atómico de la asistencia del equipo musical de una actividad.
-- `GET`, `PUT` y `PATCH /api/repertoire/[id]/completion`: Consulta y guardado de resultados de las alabanzas, finalización de la actividad y reapertura protegida para correcciones.
-- `DELETE /api/repertoire/presets/[presetId]`: Retiro protegido de un preset global.
-- `POST /api/repertoire/[id]/presets/[presetId]`: Aplicación atómica de un preset únicamente cuando el programa está vacío.
-- `POST` y `DELETE /api/repertoire/[id]/songs`: Incorporación o retiro de himnos publicados en una actividad.
-- `PUT /api/repertoire/[id]/order`: Persistencia del orden combinado de secciones e himnos.
-- `GET /api/repertoire/songs`: Búsqueda protegida de himnos publicados para el constructor y consulta de su último uso en cultos o conferencias.
-
----
-
-## Variables de entorno y bindings
-
-### Variables de entorno (`.env*`)
-Las variables con prefijo `NEXT_PUBLIC_*` son expuestas al cliente (navegador) y no deben utilizarse para almacenar secretos o claves privadas:
-
-- `NEXT_PUBLIC_SITE_URL`: URL pública base de la aplicación.
-- `NEXT_PUBLIC_SUPABASE_URL`: Endpoint del proyecto Supabase.
-- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: Clave pública de Supabase.
-
-### Bindings de Cloudflare (definidos en `wrangler.jsonc`)
-- `DB`: Instancia de base de datos Cloudflare D1.
-- `FILES`: Bucket de almacenamiento Cloudflare R2.
-- `MUTATION_RATE_LIMITER`: protección por integrante autenticado para creaciones y ediciones costosas.
-
----
-
-## Estado de seguridad
-
-- **Autenticación y RBAC**: Implementados mediante Supabase Auth y sincronizados con la tabla `users` en D1 (`admin`, `coordinator`, `musician`, acceso público).
-- **Control de acceso y filtrado**: Implementados en servidor (filtrado de campos como `director_notes` e `instrumentation`, y verificación de visibilidad de recursos en `/api/resources/[id]`).
-- **Protecciones adicionales**: validación de origen, firmas binarias para archivos, límite de tasa en las operaciones costosas de catálogo y cabeceras globales contra clickjacking, interpretación MIME y filtración innecesaria de procedencia.
-- **Schema en producción**: si la migración vigente está registrada, el arranque evita el bloque de DDL compatible; las bases locales antiguas conservan una vía de inicialización segura.
-
----
-
-## Estado de despliegue
-
-- **Entorno productivo único**: Cloudflare Workers publicado oficialmente en `https://ibgi.himnodia.cl/` y disponible también en la URL técnica `https://himnodia-ibgi.phdigital.workers.dev/`, con D1 y R2 enlazados. La integración histórica de Sites fue retirada del repositorio.
-- **Instantánea histórica verificada al 2026-08-26**: 181 alabanzas, 27 integrantes y 4 actividades; en esa revisión no se detectaron registros huérfanos. Estas cifras no son un conteo en vivo y deben actualizarse mediante una consulta de solo lectura antes de utilizarlas en una operación de importación o conciliación.
-- **Pipeline de calidad**: lint, pruebas, TypeScript y build agrupados en `npm run check` y ejecutados también por GitHub Actions.
-
----
-
-## Funcionalidades pendientes / Próximos pasos
-
-### Actividades especiales — publicada 2026-09-07
-
-- Nueva opción «Actividad especial» con nombre libre obligatorio. Conserva calendario, programa, designaciones, asistencia, cierre, duplicación y exportación del flujo ordinario.
-- Categoría propia `special`, distinguida en filtros e historial de indicadores. Los ensayos siguen excluidos de las interpretaciones.
-- No se crean tablas, columnas ni migraciones SQL. Publicada en GitHub (`622f024`) y Cloudflare Workers (versión `72571a81-27d4-4914-bc5c-a91901a1cc44`); no se alteraron actividades productivas.
-
-### Revisión UX — publicada 2026-09-07
-
-- El calendario incorpora «Editar fecha, horario y lugar», también para actividades realizadas, con confirmación para fechas pasadas. Conserva programa, designaciones, asistencia, resultados y estado; rechaza cambios concurrentes en los datos editables. Los enlaces anteriores siguen resolviéndose por ID y redirigen a la fecha canónica.
-- La confirmación mantiene montadas ambas pestañas y ofrece «Guardar asistencia y repertorio». Guarda solo los cambios pendientes, informa fallos sin descartar las selecciones y avisa antes de abandonar la página con cambios. Las dos escrituras siguen siendo independientes en servidor: si falla la segunda, se conserva la primera y se comunica el error; no se presenta como una transacción conjunta.
-- «Guardar y finalizar repertorio» guarda primero ambas pestañas y solo después cierra las alabanzas. No exige completar la asistencia pendiente y permite corregirla después.
-
-1. **Perfil de integrantes**: implementado en `/perfil`, con fecha de nacimiento opcional, edad calculada, edición de datos personales, fotografía privada optimizada a WebP y acceso al flujo seguro de contraseña.
-2. **Modularización del constructor**: dividir progresivamente el componente principal de repertorio en piezas probadas y reversibles.
-3. **Documentación de repertorio**: continuar en lotes pequeños siguiendo `docs/EDITORIAL_RESEARCH.md`, conservando los datos existentes y asociando cada aporte a sus fuentes.
-4. **Dirección futura instalable**: evolucionar Himnodia hacia una PWA instalable cuando la experiencia móvil y tablet esté consolidada. La meta incluye repertorios seleccionados disponibles sin conexión, control explícito de descarga de recursos externos y una política de caché que nunca exponga datos privados ni oculte la vigencia del contenido.
+REMEDIACION_AUDITORIA_2026-09.md y CIERRE_LOCAL_AUDITORIA.md conservan evidencias y procedimiento futuro; sus notas cronológicas no son lista vigente de pendientes. PROJECT_STATE_HISTORY_PRE_2026-09-24.md conserva la antigua cronología. No leerla completa salvo investigación específica.

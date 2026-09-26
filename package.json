@@ -2,8 +2,9 @@
   "name": "himnodia-ibgi",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@11.19.0",
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=22.15.0"
   },
   "scripts": {
     "dev": "vinext dev",
@@ -11,17 +12,19 @@
     "build:production": "node scripts/verify-production-config.mjs && npm run build",
     "start": "vinext start",
     "lint": "eslint app lib db",
-    "test": "node --experimental-strip-types --test scripts/attendance.test.mjs scripts/audit-log.test.mjs scripts/bdr-core.test.mjs scripts/bdr-local-pipeline.test.mjs scripts/bdr-production-workflow.test.mjs scripts/bdr-workflow.test.mjs scripts/catalog-loading.test.mjs scripts/catalog-split.test.mjs scripts/designations.test.mjs scripts/event-completion.test.mjs scripts/historical-members.test.mjs scripts/http-json.test.mjs scripts/local-d1-path.test.mjs scripts/ministry-statistics.test.mjs scripts/navigation-modules.test.mjs scripts/repertoire-paths.test.mjs scripts/repertoire-presets.test.mjs scripts/research-batches.test.mjs scripts/scripture-links.test.mjs scripts/search-normalization.test.mjs scripts/security-baseline.test.mjs scripts/statistics-optimization.test.mjs scripts/time-signatures.test.mjs scripts/user-profile.test.mjs",
+    "test": "node --experimental-strip-types --test scripts/attendance.test.mjs scripts/audit-log.test.mjs scripts/bdr-core.test.mjs scripts/bdr-local-pipeline.test.mjs scripts/bdr-production-workflow.test.mjs scripts/bdr-workflow.test.mjs scripts/catalog-loading.test.mjs scripts/catalog-split.test.mjs scripts/designations.test.mjs scripts/event-completion.test.mjs scripts/historical-members.test.mjs scripts/http-json.test.mjs scripts/local-d1-path.test.mjs scripts/ministry-statistics.test.mjs scripts/navigation-modules.test.mjs scripts/repertoire-paths.test.mjs scripts/repertoire-presets.test.mjs scripts/research-batches.test.mjs scripts/scripture-links.test.mjs scripts/search-normalization.test.mjs scripts/security-baseline.test.mjs scripts/statistics-optimization.test.mjs scripts/song-usage-pagination.test.mjs scripts/song-usage-view-model.test.mjs scripts/time-signatures.test.mjs scripts/user-profile.test.mjs",
     "typecheck": "tsc --noEmit --incremental false",
-    "check": "npm run lint && npm run test && npm run typecheck && npm run build",
-    "db:generate": "drizzle-kit generate"
+    "test:remediation-integration": "node --experimental-strip-types --test scripts/remediation-d1-r2.test.mjs",
+    "test:remediation": "node --experimental-strip-types --test scripts/audit-readonly.test.mjs scripts/song-deletion.test.mjs scripts/save-designations.test.mjs scripts/song-edit-preservation.test.mjs scripts/tooling-contract.test.mjs scripts/active-song-index.test.mjs scripts/confirmation-dialog.test.mjs",
+    "check": "pnpm run lint && pnpm run test && pnpm run test:remediation && pnpm run test:remediation-integration && pnpm run typecheck && pnpm run build",
+    "db:generate": "node scripts/check-migration-generation.mjs && drizzle-kit generate"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.5",
     "@supabase/supabase-js": "^2.112.4",
     "drizzle-orm": "0.45.2",
     "lucide-react": "1.34.0",
-    "next": "16.3.2",
+    "next": "16.3.6",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
@@ -36,7 +39,7 @@
     "@vitejs/plugin-rsc": "0.5.34",
     "drizzle-kit": "0.31.10",
     "eslint": "9.39.4",
-    "eslint-config-next": "16.3.2",
+    "eslint-config-next": "16.3.6",
     "react-server-dom-webpack": "19.2.8",
     "tailwindcss": "4.2.1",
     "typescript": "5.9.3",

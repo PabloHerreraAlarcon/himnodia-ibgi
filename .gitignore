@@ -42,6 +42,8 @@ next-env.d.ts
 catalogo-produccion-backup.json
 seed-catalog-local.sql
 /backups/
+/scratch/
 
 seed-catalog-production.sql
 operational-sync-*.sql
+

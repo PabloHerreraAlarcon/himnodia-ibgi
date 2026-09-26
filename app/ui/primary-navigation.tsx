@@ -1,6 +1,6 @@
 'use client';
 
-import { Archive, BarChart3, CalendarDays, ChevronDown, CircleAlert, FilePenLine, LayoutDashboard, Library, MessageSquareText, Trash2, UsersRound } from 'lucide-react';
+import { Activity, Archive, BarChart3, CalendarDays, ChevronDown, CircleAlert, FilePenLine, HardDrive, LayoutDashboard, Library, MessageSquareText, ShieldCheck, Sparkles, Trash2, UsersRound } from 'lucide-react';
 import { useState } from 'react';
 import { AppLink } from './app-link';
 import type { NavigationSection } from '../../lib/navigation-modules';
@@ -20,10 +20,12 @@ type PrimaryNavigationProps = {
   onLeadershipFilter?: (filter: 'with_notes' | 'requires_attention') => void;
   editorialSection?: 'overview' | 'drafts' | 'archive' | 'trash';
   statisticsActive?: boolean;
+  adminSection?: 'summary' | 'users' | 'activity' | 'security' | 'limpiezas';
 };
 
-export function PrimaryNavigation({ active, signedIn, canEdit, isAdmin, drafts, archived, withNotes, requiresAttention, trash, onLibraryClick, leadershipFilter = 'all', onLeadershipFilter, editorialSection, statisticsActive = false }: PrimaryNavigationProps) {
+export function PrimaryNavigation({ active, signedIn, canEdit, isAdmin, drafts, archived, withNotes, requiresAttention, trash, onLibraryClick, leadershipFilter = 'all', onLeadershipFilter, editorialSection, statisticsActive = false, adminSection }: PrimaryNavigationProps) {
   const [libraryExpanded, setLibraryExpanded] = useState(false);
+  const [adminExpanded, setAdminExpanded] = useState(active === 'admin' || Boolean(adminSection));
   const libraryLink = active === 'library'
     ? <a className={leadershipFilter==='all'?'active':''} href="#biblioteca" onClick={onLibraryClick}><Library className="app-nav-icon" size={17}/><span className="app-nav-copy">Biblioteca</span></a>
     : <AppLink href="/"><Library className="app-nav-icon" size={17}/><span className="app-nav-copy">Biblioteca</span></AppLink>;
@@ -41,10 +43,20 @@ export function PrimaryNavigation({ active, signedIn, canEdit, isAdmin, drafts, 
     </div>
     {signedIn&&<AppLink href="/repertorio" className={active==='repertoire'?'active':undefined}><CalendarDays className="app-nav-icon" size={17}/><span className="app-nav-copy">Repertorio anual</span></AppLink>}
     {canEdit&&<AppLink href="/estadisticas" className={statisticsActive?'active':undefined} aria-current={statisticsActive?'page':undefined}><BarChart3 className="app-nav-icon" size={17}/><span className="app-nav-copy">Indicadores</span></AppLink>}
-    {isAdmin&&<>
+    {canEdit&&!isAdmin&&<AppLink href="/gestion" className={editorialSection==='overview'?'active':undefined}><LayoutDashboard className="app-nav-icon" size={17}/><span className="app-nav-copy">Gestión del repertorio</span></AppLink>}
+    {isAdmin&&<div className="app-nav-group">
       <span className="app-nav-label">ADMINISTRACIÓN</span>
-      <AppLink className={active==='admin'?'active':undefined} href="/admin?section=summary"><LayoutDashboard className="app-nav-icon" size={17}/><span className="app-nav-copy">Panel general</span></AppLink>
-      <AppLink href="/admin?section=users"><UsersRound className="app-nav-icon" size={17}/><span className="app-nav-copy">Usuarios y roles</span></AppLink>
-    </>}
+      <div className="app-nav-parent">
+        <AppLink className={active==='admin'&&(!adminSection||adminSection==='summary')?'active':undefined} href="/admin?section=summary"><LayoutDashboard className="app-nav-icon" size={17}/><span className="app-nav-copy">Panel general</span></AppLink>
+        <button type="button" className="app-nav-disclosure" aria-label={adminExpanded?'Contraer Panel general':'Desplegar Panel general'} aria-expanded={adminExpanded} onClick={()=>setAdminExpanded(value=>!value)}><ChevronDown size={15}/></button>
+      </div>
+      {adminExpanded&&<div className="app-nav-children" aria-label="Opciones de administración">
+        <AppLink className={active==='admin'&&adminSection==='summary'?'active':undefined} href="/admin?section=summary"><Sparkles className="app-nav-icon" size={15}/><span className="app-nav-copy">Resumen</span></AppLink>
+        <AppLink className={active==='admin'&&adminSection==='users'?'active':undefined} href="/admin?section=users"><UsersRound className="app-nav-icon" size={15}/><span className="app-nav-copy">Usuarios y roles</span></AppLink>
+        <AppLink className={active==='admin'&&adminSection==='activity'?'active':undefined} href="/admin?section=activity"><Activity className="app-nav-icon" size={15}/><span className="app-nav-copy">Registro de actividad</span></AppLink>
+        <AppLink className={active==='admin'&&adminSection==='security'?'active':undefined} href="/admin?section=security"><ShieldCheck className="app-nav-icon" size={15}/><span className="app-nav-copy">Seguridad</span></AppLink>
+        <AppLink className={active==='admin'&&adminSection==='limpiezas'?'active':undefined} href="/admin/limpiezas"><HardDrive className="app-nav-icon" size={15}/><span className="app-nav-copy">Limpiezas pendientes</span></AppLink>
+      </div>}
+    </div>}
   </nav>;
 }

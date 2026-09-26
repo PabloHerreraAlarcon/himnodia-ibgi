@@ -1,9 +1,10 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { recordAudit } from '../../../lib/audit-server';
 import { getAccessContext } from '../../permissions';
-import { createSupabaseRouteClient, safeReturnPath } from '../server';
+import { createSupabaseRouteClient, safeReturnPath, sameOrigin } from '../server';
 
-export async function GET(request: NextRequest) {
+export async function POST(request: NextRequest) {
+  if (!sameOrigin(request)) return NextResponse.json({ error: 'Origen de solicitud no permitido.' }, { status: 403 });
   const returnTo = safeReturnPath(request.nextUrl.searchParams.get('return_to'));
   const response = NextResponse.redirect(new URL(returnTo, request.url), 303);
   const client = createSupabaseRouteClient(request, response);

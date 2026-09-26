@@ -1,5 +1,15 @@
 # Himnodia IBGI — Instrucciones para agentes
 
+## Continuidad entre agentes — vigente 2026-09-24
+
+- Leer este archivo completo, docs/PROJECT_STATE.md y docs/HANDOFF.md. No asumir que Codex, Antigravity u otra herramienta carga reglas automáticamente.
+- Dirección: Himnodia SaaS con una base de código reutilizable e IBGI como primera iglesia, no un fork. Separar catálogo canónico, datos privados de iglesias y productos públicos. No afirmar aislamiento multiiglesia implementado ni convertir esta auditoría en una reescritura SaaS.
+- Alcance vigente exclusivamente local: no consultar Cloudflare/producción, renovar accesos remotos, copiar bases productivas, migrar remotamente ni publicar sin autorización nueva específica. «Sigue» no amplía alcance.
+- Preservar árbol de trabajo, archivos nuevos y eliminaciones preexistentes. No limpieza, reset, commit ni push automático. GitHub puede carecer de cambios sin commit.
+- Priorizar conservación de datos. Ensayar fallos en bases efímeras, comparar valores y relaciones; campo omitido no es intención de borrar. No garantizar ausencia absoluta de errores.
+- Al finalizar actualizar HANDOFF con evidencia, límites y siguiente tarea; informar bloque del roadmap y pendientes. No reiniciar auditoría ni leer toda la cronología cada sesión.
+- Decisiones nuevas explícitas del propietario prevalecen. Verificar discrepancias entre documentación y código; no inventar un estado terminado.
+
 ## 1. Qué es este proyecto
 
 Himnodia IBGI es una plataforma interna para la gestión del repertorio,

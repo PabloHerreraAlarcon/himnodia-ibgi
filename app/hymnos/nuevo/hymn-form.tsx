@@ -13,7 +13,7 @@ type Upload = { id: string; file: File; label: string; kind: 'score' | 'chords' 
 type DriveResource = { id: string; url: string; label: string; kind: 'score' | 'chords' | 'audio'; visibility: Visibility };
 export type ExistingResource = { id: number; label: string; kind: 'score' | 'chords' | 'audio'; visibility: Visibility; source: 'drive' | 'upload' };
 export type ResearchSourceInput={title:string;publisher:string;url:string;supports:string;notes:string};
-export type EditableHymn = { id:string;state:'active'|'draft'|'archived';title:string;originalTitle:string;authors:string[];translator:string;year:string;category:'hymn'|'worship'|'exaltation';instrumentation:string;musicalKey:string;timeSignature:string;bpm:number|null;scripture:string[];themes:string[];lyrics:string;history:string;researchSources:ResearchSourceInput[];directorNotes:string;requiresAttention?:boolean;youtubeUrl:string;resources:ExistingResource[] };
+export type EditableHymn = { revision:string;id:string;state:'active'|'draft'|'archived';title:string;originalTitle:string;authors:string[];translator:string;year:string;category:'hymn'|'worship'|'exaltation';instrumentation:string;musicalKey:string;timeSignature:string;bpm:number|null;scripture:string[];themes:string[];lyrics:string;history:string;researchSources:ResearchSourceInput[];directorNotes:string;requiresAttention?:boolean;youtubeUrl:string;resources:ExistingResource[] };
 
 const initialCatalogs={titles:['Santo, Santo, Santo','Castillo fuerte es nuestro Dios','Oh, criaturas del Señor','En Cristo solamente'],contributors:['Reginald Heber','Juan Bautista Cabrera','Martín Lutero','Federico Fliedner','Francisco de Asís','William H. Draper','Vicente Mendoza','Keith Getty','Stuart Townend','Equipo Himnodia IBGI'],themes:['Santidad de Dios','Trinidad','Adoración','Confianza','Soberanía de Dios','Perseverancia','Creación','Alabanza','Providencia','Evangelio','Cristología','Gracia']};
 
@@ -31,6 +31,7 @@ export default function HymnForm({ userName, initialSong }: { userName: string; 
   const [saving,setSaving]=useState(false);
   const [dirty,setDirty]=useState(false);
   const [error,setError]=useState('');
+  const [savedWithCleanup,setSavedWithCleanup]=useState<string|null>(null);
   const [leaveConfirmationOpen,setLeaveConfirmationOpen]=useState(false);
   const [catalogs,setCatalogs]=useState(initialCatalogs);
   const formRef=useRef<HTMLFormElement>(null);
@@ -71,6 +72,7 @@ export default function HymnForm({ userName, initialSong }: { userName: string; 
     setSaving(true);
     try{
       const data=new FormData(form);
+      if (initialSong) data.set('revision',initialSong.revision);
       const submitter=(event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement|null;
       data.set('publicationIntent',submitter?.value??'preserve');
       data.delete('files');
@@ -86,9 +88,20 @@ export default function HymnForm({ userName, initialSong }: { userName: string; 
       if(!id)throw new Error('El himno se guardó sin un identificador válido.');
       const state=result.state==='draft'||result.state==='archived'||result.state==='active'?result.state:'active';
       dirtyRef.current=false;
-      window.location.assign(state==='draft'?'/borradores':state==='archived'?'/archivo':`/?song=${encodeURIComponent(id)}#biblioteca`);
+      const destination=state==='draft'?'/borradores':state==='archived'?'/archivo':`/?song=${encodeURIComponent(id)}#biblioteca`;
+      if(result.cleanupPending===true){setDirty(false);setSaving(false);setSavedWithCleanup(destination);return;}
+      window.location.assign(destination);
     }catch(reason){setError(reason instanceof Error?reason.message:'No pudimos publicar el himno.');setSaving(false);window.scrollTo({top:0,behavior:'smooth'});}
   };
+
+  if(savedWithCleanup)return <main className="composer-shell">
+    <section className="form-section" aria-labelledby="saved-hymn-heading">
+      <div role="status"><h1 id="saved-hymn-heading">Cambios guardados</h1>
+        <p>La ficha del himno se guardó correctamente. Los archivos retirados se conservan temporalmente; su eliminación física queda pendiente de revisión administrativa.</p>
+        <p>No necesitas volver a guardar. Este aviso no indica que se hayan perdido tus cambios.</p></div>
+      <Link className="primary" href={savedWithCleanup}>Continuar</Link>
+    </section>
+  </main>;
 
   return <main className="composer-shell">
     <header className="composer-header"><Link href="/" className="composer-brand" aria-label="Volver a Himnodia IBGI"><img src="/brand/ibgi.svg" alt="IBGI"/></Link><div className="composer-account"><span>{initialSong?'Editando como':'Creando como'}</span><b>{userName}</b></div></header>

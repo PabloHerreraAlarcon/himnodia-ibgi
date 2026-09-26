@@ -10,10 +10,10 @@ import { isJsonRecord } from '../../../../../lib/http-json';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
-  const access = await getAccessContext();
+  if (!sameOrigin(request)) return NextResponse.json({ error: 'Origen de solicitud no permitido.' }, { status: 403 });
+  const access = await getAccessContext({ request });
   if (!access.user) return NextResponse.json({ error: 'Debes iniciar sesión.' }, { status: 401 });
   if (!access.isAdmin) return NextResponse.json({ error: 'Solo un administrador puede enviar recuperaciones.' }, { status: 403 });
-  if (!sameOrigin(request)) return NextResponse.json({ error: 'Origen de solicitud no permitido.' }, { status: 403 });
   const parsed: unknown = await request.json().catch(() => null);
   const body = isJsonRecord(parsed) ? parsed : null;
   const id = typeof body?.id === 'string' ? body.id.trim().slice(0, 160) : '';
