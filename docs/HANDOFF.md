@@ -39,7 +39,7 @@ Para cualquier agente, sin depender del chat. Leer AGENTS.md completo y PROJECT_
    - Verificación remota: `wrangler d1 migrations list` reporta cero migraciones pendientes. Cero datos perdidos o reescritos.
 5. **Despliegue del Worker en Cloudflare Workers**:
    - Compilación: `vinext build` (Vite 8.2.2) completada exitosamente para las 54 rutas.
-   - Despliegue: `himnodia-ibgi` publicado con éxito (Version ID: `a57e6a89-7a87-46e3-b008-a196060f3503`).
+   - Despliegue: `himnodia-ibgi` publicado con éxito (Version ID: `202f73a6-0634-4ef5-a534-340754f45ff7`).
    - Assets estáticos y chunks de cliente subidos y validados en producción.
 5. **Smoke Tests de Producción aprobados**:
    - `GET https://ibgi.himnodia.cl/`: HTTP 200 OK.
