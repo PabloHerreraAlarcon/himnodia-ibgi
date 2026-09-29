@@ -1,7 +1,7 @@
 'use client';
 
 import { type EventKind } from '../../../../lib/event-kinds';
-import { ArrowLeft, CalendarDays, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, CalendarDays } from 'lucide-react';
 import { useState } from 'react';
 import { AppLink } from '../../../ui/app-link';
 import { AttendancePanel, type ConfirmationView } from '../attendance-panel';
@@ -35,10 +35,6 @@ export default function EventConfirmation({ event, initialView }: { event: Confi
             <span><CalendarDays size={13}/>{formatEventDate(event)}</span>
           </div>
         </div>
-        <span className={`${styles.status} ${status === 'completed' ? styles.completed : ''}`}>
-          <CheckCircle2 size={13}/>
-          {status === 'completed' ? 'Repertorio finalizado' : 'Repertorio pendiente'}
-        </span>
       </div>
     </header>
 

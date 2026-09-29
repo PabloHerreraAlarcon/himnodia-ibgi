@@ -9,6 +9,7 @@ Para cualquier agente, sin depender del chat. Leer AGENTS.md completo y PROJECT_
    - Implementado un cuadro flotante (toast) con animación ascendente en la esquina inferior derecha.
    - Incluye icono de confirmación, título "Cambios realizados", detalle de los cambios guardados, botón de cierre manual accesible y auto-cierre tras 4.5 segundos.
    - Totalmente responsivo para móviles (`bottom: 84px`) y escritorio (`bottom: 88px, right: 24px`), sin solapar la barra fija de guardado ni bloquear acciones.
+   - Removida la insignia redundante "Repertorio pendiente / finalizado" de la cabecera superior.
    - Pruebas 100% aprobadas: 493 pruebas pasadas + typecheck + build exitoso.
 2. **GitHub sincronizado**:
    - Commit `a81b655` (*style(repertoire): ubicar toast de guardado en esquina inferior derecha*) integrado y pusheado exitosamente a la rama `main` en `github/main`.
