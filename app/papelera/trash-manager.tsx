@@ -37,9 +37,9 @@ export default function TrashManager() {
     try {
       const response = await fetch(`/api/songs/${encodeURIComponent(song.id)}/trash`, { method: 'DELETE', headers: { Accept: 'application/json' } });
       const data = await readJsonRecord(response);
-      if (!response.ok) throw new Error(jsonString(data.error) || 'No pudimos restaurar el himno.');
+      if (!response.ok) throw new Error(jsonString(data.error) || 'No pudimos restaurar la canción.');
       setSongs(current => current.filter(item => item.id !== song.id));
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'No pudimos restaurar el himno.'); }
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'No pudimos restaurar la canción.'); }
     finally { setBusy(null); }
   };
 
@@ -50,12 +50,12 @@ export default function TrashManager() {
     try {
       const response = await fetch(`/api/songs/${encodeURIComponent(song.id)}`, { method: 'DELETE', headers: { Accept: 'application/json', 'X-Confirm-Delete': deletePhrase } });
       const data = await readJsonRecord(response);
-      if (!response.ok) throw new Error(jsonString(data.error) || 'No pudimos eliminar el himno.');
+      if (!response.ok) throw new Error(jsonString(data.error) || 'No pudimos eliminar la canción.');
       setSongs(current => current.filter(item => item.id !== song.id));
       setPendingDelete(null); setDeletePhrase('');
     } catch (reason) {
       setPendingDelete(null); setDeletePhrase('');
-      setError(reason instanceof Error ? reason.message : 'No pudimos eliminar el himno.');
+      setError(reason instanceof Error ? reason.message : 'No pudimos eliminar la canción.');
     } finally { setBusy(null); }
   };
 
@@ -63,16 +63,16 @@ export default function TrashManager() {
     <header className="trash-header"><div><p className="eyebrow">GESTIÓN EDITORIAL</p><b>Papelera</b></div><Link href="/" className="secondary">← Volver a la biblioteca</Link></header>
     <section className="trash-content">
       <p className="eyebrow">ADMINISTRACIÓN DEL REPERTORIO</p><h1>Papelera</h1>
-      <p>Los himnos enviados aquí dejan de aparecer en la biblioteca. Puedes restaurarlos o eliminarlos definitivamente.</p>
+      <p>Las canciones enviadas aquí dejan de aparecer en la biblioteca. Puedes restaurarlas o eliminarlas definitivamente.</p>
       {error && <div className="form-alert" role="alert"><b>No pudimos completar la acción</b><span>{error}</span></div>}
-      <div className="trash-card">{loading ? <p className="trash-empty">Cargando papelera…</p> : songs.length === 0 ? <div className="trash-empty"><b>La papelera está vacía</b><p>No hay himnos pendientes de restaurar o eliminar.</p></div> : songs.map(song => <article className="trash-row" key={song.id}>
+      <div className="trash-card">{loading ? <p className="trash-empty">Cargando papelera…</p> : songs.length === 0 ? <div className="trash-empty"><b>La papelera está vacía</b><p>No hay canciones pendientes de restaurar o eliminar.</p></div> : songs.map(song => <article className="trash-row" key={song.id}>
         <span className="trash-icon">♲</span>
         <div><h2>{song.title}</h2><p>{song.authors.join(' · ') || '-'}</p><small>Enviado a la papelera {song.deletedAt ? new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(song.deletedAt)) : ''}</small></div>
         <div className="trash-actions"><button className="secondary" disabled={busy === song.id} onClick={() => restore(song)}>Restaurar</button>{canDelete && <button className="danger-button" disabled={busy === song.id} onClick={() => { setPendingDelete(song); setDeletePhrase(''); }}>Eliminar definitivamente</button>}</div>
       </article>)}</div>
       <p className="trash-note">Eliminar definitivamente retira la ficha. Los archivos cargados se conservan temporalmente hasta su eliminación segura; esto no constituye un respaldo de la ficha. Google Drive no se modifica.</p>
     </section>
-    <ConfirmationDialog open={pendingDelete !== null} title={`Eliminar definitivamente “${pendingDelete?.title ?? ''}”`} description="Esta acción no se puede deshacer. Se eliminarán los datos del himno. Los archivos cargados se conservarán temporalmente, pendientes de eliminación segura. Los archivos de Google Drive no serán modificados." confirmLabel="Eliminar definitivamente" tone="danger" busy={busy !== null} confirmDisabled={deletePhrase !== 'BORRAR'} onCancel={() => { setPendingDelete(null); setDeletePhrase(''); }} onConfirm={() => void remove()}><DeletePhraseField value={deletePhrase} onChange={setDeletePhrase}/></ConfirmationDialog>
+    <ConfirmationDialog open={pendingDelete !== null} title={`Eliminar definitivamente “${pendingDelete?.title ?? ''}”`} description="Esta acción no se puede deshacer. Se eliminarán los datos de la canción. Los archivos cargados se conservarán temporalmente, pendientes de eliminación segura. Los archivos de Google Drive no serán modificados." confirmLabel="Eliminar definitivamente" tone="danger" busy={busy !== null} confirmDisabled={deletePhrase !== 'BORRAR'} onCancel={() => { setPendingDelete(null); setDeletePhrase(''); }} onConfirm={() => void remove()}><DeletePhraseField value={deletePhrase} onChange={setDeletePhrase}/></ConfirmationDialog>
   </div>;
 }
 

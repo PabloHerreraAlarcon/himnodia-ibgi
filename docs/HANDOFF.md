@@ -17,7 +17,13 @@ Para cualquier agente, sin depender del chat. Leer AGENTS.md completo y PROJECT_
 4. **Nota documental permanente y recursos diversos**:
    - Removida la condición `{selected.history && ...}` en la pestaña «Sobre la alabanza»: el cuadro de advertencia de Nota documental ahora se muestra en todas las alabanzas, incluso si la reseña narrativa aún no ha sido redactada.
    - Actualizado el encabezado de la pestaña de recursos a «Letras, acordes, partituras y audios» y el texto de estado vacío a «esta alabanza».
-5. **Validaciones**:
+5. **Normalización de términos a «canción» para evitar ambigüedad con el tipo himno**:
+   - Botón superior de la biblioteca: `＋ Añadir canción`.
+   - Menú contextual de la ficha: `Editar canción` y `Archivar canción`.
+   - Formulario editorial (`hymn-form.tsx`): `Ficha de la canción`, `Identidad de la canción`, `Nombre de la canción *`, `Publicar canción` y avisos asociados.
+   - Panel de administración (`/admin`): accesos directos y métricas a `Canciones activas`, `Canciones en preparación` y `Canciones conservadas`.
+   - Diálogos y confirmaciones en Borradores, Archivo, Papelera y Calendario actualizados a «canción / canciones».
+6. **Validaciones**:
    - 390 pruebas pasadas sin fallos.
    - `eslint`: 0 errores.
    - `tsc`: 0 errores.
