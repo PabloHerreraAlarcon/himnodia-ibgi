@@ -12,7 +12,7 @@ Para cualquier agente, sin depender del chat. Leer AGENTS.md completo y PROJECT_
    - Removida la insignia redundante "Repertorio pendiente / finalizado" de la cabecera superior.
    - Pruebas 100% aprobadas: 493 pruebas pasadas + typecheck + build exitoso.
 2. **GitHub sincronizado**:
-   - Commit `a81b655` (*style(repertoire): ubicar toast de guardado en esquina inferior derecha*) integrado y pusheado exitosamente a la rama `main` en `github/main`.
+   - Commit `b432f09` (*style(repertoire): eliminar insignia de repertorio pendiente de la cabecera*) integrado y pusheado exitosamente a la rama `main` en `github/main`.
 3. **Respaldo Integral Previo de Producción capturado y verificado**:
    - Archivo: `backups/d1-production-pre-deploy-20260925-212944.sql` (1.28 MB, 5.116 líneas de SQL).
    - Contiene la totalidad de los datos productivos (himnos, usuarios, eventos, asistencias, historial) verificado en local antes de cualquier alteración en la nube.
@@ -24,7 +24,7 @@ Para cualquier agente, sin depender del chat. Leer AGENTS.md completo y PROJECT_
    - Verificación remota: `wrangler d1 migrations list` reporta cero migraciones pendientes. Cero datos perdidos o reescritos.
 5. **Despliegue del Worker en Cloudflare Workers**:
    - Compilación: `vinext build` (Vite 8.2.2) completada exitosamente para las 53 rutas.
-   - Despliegue: `himnodia-ibgi` publicado con éxito (Version ID: `dba14495-29c4-424f-afd6-1fc045ef33f3`).
+   - Despliegue: `himnodia-ibgi` publicado con éxito (Version ID: `8f431930-ab06-463e-a41e-08146de8fdfd`).
    - 11 assets estáticos nuevos/modificados subidos a CDN.
 5. **Smoke Tests de Producción aprobados**:
    - `GET https://ibgi.himnodia.cl/`: HTTP 200 OK.
