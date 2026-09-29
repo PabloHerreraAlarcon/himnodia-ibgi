@@ -10,8 +10,6 @@ import { getAccessContext } from '../permissions';
 import { getUserInitials } from '../../lib/user-profile';
 import UserAdmin, { type ManagedUser } from './user-admin';
 import ActivityLog, { type ActivitySearchParams } from './activity-log';
-import { MobileNavigation } from '../ui/mobile-navigation';
-
 import { ResponsiveSidebar } from '../ui/responsive-sidebar';
 
 export const dynamic = 'force-dynamic';

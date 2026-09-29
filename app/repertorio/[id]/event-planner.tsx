@@ -313,7 +313,7 @@ export default function EventPlanner({
     } finally {
       setLoading(false);
     }
-  }, [eventId]);
+  }, [eventId, setIsDirty]);
 
   const loadSectionPresets = useCallback(async () => {
     if (!canEdit) return;

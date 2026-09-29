@@ -21,6 +21,8 @@ Para cualquier agente, sin depender del chat. Leer AGENTS.md completo y PROJECT_
    - Enlace contextual de edición de alabanza (`SongRow`) configurado con `target="_blank"` para no abandonar la planificación en curso.
    - Acción `Volver a borrador` en el menú de opciones ahora guarda designaciones pendientes antes de cambiar el estado a borrador.
 4. **Validaciones**:
+   - `pnpm run check`: pasando el 100% de la suite CI.
+   - `eslint`: 0 errores, 0 advertencias (`setIsDirty` integrado en deps de `useCallback` y limpieza de import no utilizado en `/admin`).
    - 393 pruebas pasadas con 0 fallos (incluyendo 3 pruebas nuevas de persistencia y publicación en `scripts/designation-editor-save.test.mjs`).
    - `tsc`: 0 errores.
    - `vinext build`: 54 rutas compiladas con éxito.
