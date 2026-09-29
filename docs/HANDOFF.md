@@ -5,7 +5,7 @@ Para cualquier agente, sin depender del chat. Leer AGENTS.md completo y PROJECT_
 ## Estado actual: Despliegue a Producción Completado y Verificado
 
 1. **GitHub sincronizado**:
-   - Commit `7581576` (*fix(repertoire): retirar selector de tipo de registro del modal de nueva actividad*) integrado y pusheado exitosamente a la rama `main` en `github/main`.
+   - Commit `ec3643e` (*feat(repertoire): unificar guardado y finalizacion de asistencia y repertorio en boton unico*) integrado y pusheado exitosamente a la rama `main` en `github/main`.
 2. **Respaldo Integral Previo de Producción capturado y verificado**:
    - Archivo: `backups/d1-production-pre-deploy-20260925-212944.sql` (1.28 MB, 5.116 líneas de SQL).
    - Contiene la totalidad de los datos productivos (himnos, usuarios, eventos, asistencias, historial) verificado en local antes de cualquier alteración en la nube.
@@ -17,11 +17,11 @@ Para cualquier agente, sin depender del chat. Leer AGENTS.md completo y PROJECT_
    - Verificación remota: `wrangler d1 migrations list` reporta cero migraciones pendientes. Cero datos perdidos o reescritos.
 4. **Despliegue del Worker en Cloudflare Workers**:
    - Compilación: `vinext build` (Vite 8.2.2) completada exitosamente para las 53 rutas.
-   - Despliegue: `himnodia-ibgi` publicado con éxito (Version ID: `6c239b2c-d253-441d-8992-97e1184f8c7c`).
-   - 9 assets estáticos nuevos/modificados subidos a CDN.
+   - Despliegue: `himnodia-ibgi` publicado con éxito (Version ID: `eeb1d487-9b5e-41eb-980b-dd28b8db2251`).
+   - 10 assets estáticos nuevos/modificados subidos a CDN.
 5. **Smoke Tests de Producción aprobados**:
-   - `GET https://ibgi.himnodia.cl/`: HTTP 200 (~1.2s).
-   - `GET https://ibgi.himnodia.cl/api/songs`: HTTP 200 (~820ms).
+   - `GET https://ibgi.himnodia.cl/`: HTTP 200 (~1.1s).
+   - `GET https://ibgi.himnodia.cl/api/songs`: HTTP 200 (~800ms).
    - Servidor local en segundo plano: `pnpm dev --port 3000` activo para desarrollo continuo.
 
 ## Siguiente bloque / tareas recomendadas
