@@ -198,13 +198,6 @@ export default function RepertoireCalendar({ canEdit, displayName, role, initial
   </main>;
 }
 
-function isDateInPast(dateKeyStr: string) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const target = parseDateKey(dateKeyStr);
-  return target.getTime() < today.getTime();
-}
-
 function CreateEventDialog({ selectedDate, onClose, onCreated }: { selectedDate: string; onClose: () => void; onCreated: (message: string) => Promise<void> }) {
   const [kind,setKind]=useState<EventKind>('service');
   const [title,setTitle]=useState('Culto general');
@@ -214,7 +207,6 @@ function CreateEventDialog({ selectedDate, onClose, onCreated }: { selectedDate:
   const [location,setLocation]=useState('');
   const [allDay,setAllDay]=useState(false);
   const [inviteAll,setInviteAll]=useState(false);
-  const [isHistoricalRecord, setIsHistoricalRecord] = useState(() => isDateInPast(selectedDate));
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const submitting=useRef(false);
@@ -223,10 +215,6 @@ function CreateEventDialog({ selectedDate, onClose, onCreated }: { selectedDate:
   const dialogRef=useDialogFocus(true,busy,onClose);
 
   const chooseKind=(value:EventKind)=>{setKind(value);setTitle(value==='special'?'':value==='service'?'Culto general':value==='conference'?'Conferencia':'Ensayo musical');setStart(value==='rehearsal'?'18:30':value==='conference'?'09:00':'11:00');setEnd(value==='rehearsal'?'21:00':value==='conference'?'19:00':'13:00');setAllDay(false);setInviteAll(value==='rehearsal');};
-  const onDateChange=(value:string)=>{
-    setDate(value);
-    setIsHistoricalRecord(isDateInPast(value));
-  };
   const submit=async(event:React.FormEvent)=>{
     event.preventDefault();
     if(submitting.current||outcomeLocked.current)return;
@@ -234,7 +222,7 @@ function CreateEventDialog({ selectedDate, onClose, onCreated }: { selectedDate:
     let sent=false,rejected=false,confirmed=false;
     try{
       const startsAt=localDateTime(date,start),endsAt=end?localDateTime(date,end):null;
-      const body=JSON.stringify({kind,title,startsAt:startsAt.toISOString(),endsAt:endsAt?.toISOString(),location,allDay,inviteAll,isHistoricalRecord});
+      const body=JSON.stringify({kind,title,startsAt:startsAt.toISOString(),endsAt:endsAt?.toISOString(),location,allDay,inviteAll});
       const signal=AbortSignal.timeout(20_000);
       sent=true;
       const response=await fetch('/api/repertoire',{method:'POST',headers:{'Content-Type':'application/json'},body,signal});
@@ -257,37 +245,7 @@ function CreateEventDialog({ selectedDate, onClose, onCreated }: { selectedDate:
       <form onSubmit={submit}>
         <label><span>Tipo de actividad</span><select value={kind} onChange={event=>chooseKind(event.target.value as EventKind)}>{EVENT_KINDS.map(value=><option key={value} value={value}>{eventKindLabel(value)}</option>)}</select></label>
         <label><span>Nombre</span><input value={title} placeholder={kind==='special'?'Ej. Aniversario IBGI o encuentro de jóvenes':undefined} maxLength={120} required onChange={event=>setTitle(event.target.value)}/></label>
-        <div className="repertoire-form-row"><label><span>Fecha</span><input type="date" value={date} required onChange={event=>onDateChange(event.target.value)}/></label><label><span>Inicio</span><input type="time" value={start} required onChange={event=>setStart(event.target.value)}/></label><label><span>Término</span><input type="time" value={end} onChange={event=>setEnd(event.target.value)}/></label></div>
-        {isDateInPast(date) && (
-          <div className="repertoire-record-type-box">
-            <span className="repertoire-record-type-title">REGISTRO DE LA ACTIVIDAD</span>
-            <div className="repertoire-radio-group">
-              <label className="repertoire-radio-label">
-                <input
-                  type="radio"
-                  name="recordType"
-                  checked={!isHistoricalRecord}
-                  onChange={() => setIsHistoricalRecord(false)}
-                />
-                <span>Actividad operativa</span>
-              </label>
-              <label className="repertoire-radio-label">
-                <input
-                  type="radio"
-                  name="recordType"
-                  checked={isHistoricalRecord}
-                  onChange={() => setIsHistoricalRecord(true)}
-                />
-                <span><strong>Registro histórico</strong></span>
-              </label>
-            </div>
-            <p className="repertoire-record-type-hint">
-              {isHistoricalRecord
-                ? 'Registro histórico: reconstruye una actividad realizada anteriormente y permite utilizar integrantes que pertenecían anteriormente al ministerio.'
-                : 'Actividad operativa habitual. No incluye integrantes históricos en las opciones de designación.'}
-            </p>
-          </div>
-        )}
+        <div className="repertoire-form-row"><label><span>Fecha</span><input type="date" value={date} required onChange={event=>setDate(event.target.value)}/></label><label><span>Inicio</span><input type="time" value={start} required onChange={event=>setStart(event.target.value)}/></label><label><span>Término</span><input type="time" value={end} onChange={event=>setEnd(event.target.value)}/></label></div>
         <label><span>Lugar <small>Opcional</small></span><input value={location} maxLength={160} onChange={event=>setLocation(event.target.value)}/></label>
         {(kind==='conference'||kind==='special')&&<label className="repertoire-check"><input type="checkbox" checked={allDay} onChange={event=>setAllDay(event.target.checked)}/><span>Evento de jornada completa</span></label>}
         {kind==='rehearsal'&&<label className="repertoire-check"><input type="checkbox" checked={inviteAll} onChange={event=>setInviteAll(event.target.checked)}/><span>Convocar inicialmente a todo el equipo</span></label>}
