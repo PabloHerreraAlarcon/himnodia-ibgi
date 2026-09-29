@@ -15,6 +15,11 @@ Para cualquier agente, sin depender del chat. Leer AGENTS.md completo y PROJECT_
    - 396 pruebas unitarias pasadas con 0 fallos (`scripts/unclosed-events-notice.test.mjs` incluida).
    - `typecheck` y `lint`: 0 errores.
    - `build`: 54 rutas generadas en 1.7s.
+5. **Despliegue a Producción (Cloudflare Workers)**:
+   - Git commit: `2e931fc` (`feat(statistics): mostrar aviso sobrio en resumen y actividades sin cerrar en 2 columnas`).
+   - GitHub: rama `main` sincronizada con remoto `github`.
+   - Worker publicado con éxito (Version ID: `648d30b2-c5fa-41ad-880f-cb87c491af93`).
+   - Smoke test: `GET https://ibgi.himnodia.cl/` -> HTTP 200 OK.
 
 
 1. **Persistencia obligatoria de designaciones antes de publicar (`event-planner.tsx`)**:
