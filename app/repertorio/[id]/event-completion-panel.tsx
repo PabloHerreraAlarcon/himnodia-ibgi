@@ -30,6 +30,11 @@ export function EventCompletionPanel({ ref, eventId, attendanceReady, onStatusCh
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(''), 4500);
+    return () => clearTimeout(timer);
+  }, [notice]);
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
   useEffect(() => onLoadingChange(loading), [loading, onLoadingChange]);
   useEffect(() => onBusyChange(busy), [busy, onBusyChange]);
@@ -93,7 +98,7 @@ export function EventCompletionPanel({ ref, eventId, attendanceReady, onStatusCh
       const body = await readJsonRecord(response);
       if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos guardar el resultado de las alabanzas.');
       setDirty(false);
-      setNotice(jsonString(body.message) || 'Resultado guardado.');
+      if (!savingAll) setNotice(jsonString(body.message) || 'Resultado guardado.');
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'No pudimos guardar el resultado de las alabanzas.');
       throw saveError;

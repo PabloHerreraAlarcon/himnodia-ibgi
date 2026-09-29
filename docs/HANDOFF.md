@@ -2,10 +2,14 @@
 
 Para cualquier agente, sin depender del chat. Leer AGENTS.md completo y PROJECT_STATE.md.
 
-## Estado actual: Despliegue a Producción Completado y Verificado
+## Estado actual: Toast de confirmación implementado y verificado
 
-1. **GitHub sincronizado**:
-   - Commit `ec3643e` (*feat(repertoire): unificar guardado y finalizacion de asistencia y repertorio en boton unico*) integrado y pusheado exitosamente a la rama `main` en `github/main`.
+1. **Notificación de guardado cuidada (UX móvil y escritorio)**:
+   - Removido el banner estático horizontal superior que interrumpía las pestañas.
+   - Implementado un cuadro flotante (toast) con animación ascendente en la esquina inferior izquierda.
+   - Incluye icono de confirmación, título "Cambios realizados", detalle de los cambios guardados, botón de cierre manual accesible y auto-cierre tras 4.5 segundos.
+   - Totalmente responsivo para móviles (`bottom: 84px`) y escritorio (`bottom: 88px, left: 24px`), sin solapar la barra fija de guardado ni bloquear acciones.
+   - Pruebas 100% aprobadas: 493 pruebas pasadas + typecheck + build exitoso.
 2. **Respaldo Integral Previo de Producción capturado y verificado**:
    - Archivo: `backups/d1-production-pre-deploy-20260925-212944.sql` (1.28 MB, 5.116 líneas de SQL).
    - Contiene la totalidad de los datos productivos (himnos, usuarios, eventos, asistencias, historial) verificado en local antes de cualquier alteración en la nube.

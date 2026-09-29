@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Clock3, RotateCcw, Save, Search, ShieldCheck, UserMinus, UsersRound } from 'lucide-react';
+import { Check, Clock3, RotateCcw, Save, Search, ShieldCheck, UserMinus, UsersRound, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AttendanceStatus } from '../../../lib/attendance';
 import { jsonString, readJsonRecord } from '../../../lib/http-json';
@@ -58,6 +58,14 @@ export function AttendancePanel({ eventId, eventStatus, initialView = 'attendanc
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty, songsDirty]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => {
+      setNotice('');
+    }, 4500);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -163,7 +171,25 @@ export function AttendancePanel({ eventId, eventStatus, initialView = 'attendanc
     <button type="button" className={view === 'songs' ? styles.activeView : ''} onClick={() => setView('songs')}><Check size={15}/><span><b>Alabanzas del culto</b><small>Confirmar lo interpretado</small></span></button>
   </nav>
   {error && <div className={styles.error} role="alert">{error}</div>}
-  {notice && <div className={styles.notice} role="status">{notice}</div>}
+  {notice && (
+    <div className={styles.toast} role="status" aria-live="polite">
+      <span className={styles.toastIcon} aria-hidden="true">
+        <Check size={16} strokeWidth={2.6} />
+      </span>
+      <div className={styles.toastContent}>
+        <p className={styles.toastTitle}>Cambios realizados</p>
+        <p className={styles.toastSubtitle}>{notice}</p>
+      </div>
+      <button
+        type="button"
+        className={styles.toastClose}
+        onClick={() => setNotice('')}
+        aria-label="Cerrar notificación"
+      >
+        <X size={15} />
+      </button>
+    </div>
+  )}
   <div className={styles.panel} hidden={view !== 'attendance'}><section className={styles.page} aria-labelledby="attendance-title">
     <header className={styles.heading}>
       <div><p className="eyebrow">EQUIPO DE ALABANZA</p><h2 id="attendance-title">Asistencia</h2><p>Registra únicamente a los integrantes musicales de Himnodia.</p></div>
