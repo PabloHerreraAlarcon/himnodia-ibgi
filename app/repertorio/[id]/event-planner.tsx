@@ -212,6 +212,19 @@ export default function EventPlanner({
   // Share view state
   const [nameMode, setNameMode] = useState<'short' | 'full'>('short');
   const [historicalModalOpen, setHistoricalModalOpen] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
+  const [leaveConfirmationOpen, setLeaveConfirmationOpen] = useState(false);
+
+  useEffect(() => {
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (isDirty) {
+        event.preventDefault();
+        event.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
 
   const isStepCompleted = (tab: PlannerTab) => {
     if (tab === 'program') return (data?.songs.length ?? 0) > 0;
@@ -235,6 +248,9 @@ export default function EventPlanner({
         throw new Error('Respuesta incompleta de la actividad.');
       }
       setData(payload);
+      if (!designationsInitializedRef.current) {
+        setIsDirty(false);
+      }
 
       if (!designationsInitializedRef.current) {
         setAssignmentMode(payload.event.assignmentMode || 'fixed');
@@ -474,25 +490,48 @@ export default function EventPlanner({
     }
   };
 
-  const changeStatus = async (action: 'publish' | 'draft') => {
+  const revertToDraft = async () => {
+    if (typeof loading !== 'undefined' && loading) return;
+    if (!data) return;
     setBusy(true);
     setError('');
     try {
+      if (isDirty) {
+        const payload = {
+          designationRevision: data.designationRevision,
+          assignmentMode,
+          baseAssignments: Object.entries(baseAssignments).map(([role, userId]) => ({ role, userId })),
+          songDesignations: Object.entries(songDesignations).map(([idStr, desig]) => ({
+            eventSongId: Number(idStr),
+            voiceCount: desig.voiceCount,
+            overrideInstruments: desig.overrideInstruments,
+            voices: desig.voices,
+            instruments: desig.instruments,
+          })),
+          seatingAssignments: (typeof seatingInitializedRef !== 'undefined' && !seatingInitializedRef.current) ? undefined : seatingAssignments,
+        };
+        const desigResponse = await fetch(`/api/repertoire/${eventId}/designations`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const desigBody = await readJsonRecord(desigResponse);
+        if (!desigResponse.ok) throw new Error(jsonString(desigBody.error) || 'No pudimos guardar los cambios.');
+      }
       const response = await fetch(`/api/repertoire/${eventId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ action: 'draft' }),
       });
       const body = await readJsonRecord(response);
-      if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos cambiar el estado.');
-      if (action === 'publish' && data) {
-        router.push(`/repertorio?date=${eventDateKey(data.event.startsAt)}&published=${eventId}`);
-        return;
-      }
-      setNotice(jsonString(body.message) || 'Estado actualizado.');
+      if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos cambiar a borrador.');
+      designationsInitializedRef.current = false;
+      seatingInitializedRef.current = false;
+      setIsDirty(false);
+      setNotice(jsonString(body.message) || 'Actividad cambiada a borrador.');
       await load();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No pudimos cambiar el estado.');
+      setError(reason instanceof Error ? reason.message : 'No pudimos cambiar a borrador.');
     } finally {
       setBusy(false);
     }
@@ -628,9 +667,13 @@ export default function EventPlanner({
     moveToIndex(key, destination);
   };
 
-  const saveAllAndExit = async () => {
+  const saveAllAndExit = async (options?: { publishAfter?: boolean }) => {
     if (typeof loading !== 'undefined' && loading) return;
     if (!data) return;
+    if (options?.publishAfter && (!data.songs || data.songs.length === 0)) {
+      setError('Añade al menos una alabanza al programa antes de publicar.');
+      return;
+    }
     if (typeof designationsInitializedRef !== 'undefined' && !designationsInitializedRef.current) {
       setError('La información de las designaciones aún no se ha cargado por completo. Espera un momento antes de guardar.');
       return;
@@ -648,7 +691,7 @@ export default function EventPlanner({
     try {
       const payload = {
         designationRevision: data.designationRevision,
-        assignmentMode,
+        assignmentMode: typeof assignmentMode !== 'undefined' ? assignmentMode : 'fixed',
         baseAssignments: Object.entries(baseAssignments).map(([role, userId]) => ({ role, userId })),
         songDesignations: Object.entries(songDesignations).map(([idStr, desig]) => ({
           eventSongId: Number(idStr),
@@ -668,11 +711,29 @@ export default function EventPlanner({
       const body = await readJsonRecord(response);
       if (!response.ok) throw new Error(jsonString(body.error) || 'No pudimos guardar los cambios.');
 
+      if (options?.publishAfter) {
+        const publishResponse = await fetch(`/api/repertoire/${eventId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'publish' }),
+        });
+        const publishBody = await readJsonRecord(publishResponse);
+        if (!publishResponse.ok) throw new Error(jsonString(publishBody.error) || 'No pudimos publicar el repertorio.');
+        if (typeof setIsDirty !== 'undefined') setIsDirty(false);
+        router.push(`/repertorio?date=${eventDateKey(data.event.startsAt)}&published=${eventId}`);
+        return;
+      }
+
+      if (typeof setIsDirty !== 'undefined') setIsDirty(false);
       router.push(`/repertorio?date=${eventDateKey(data!.event.startsAt)}&saved=${eventId}`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No pudimos guardar los cambios.');
       setBusy(false);
     }
+  };
+
+  const publishAllAndExit = async () => {
+    await saveAllAndExit({ publishAfter: true });
   };
 
   const handleSelectSongForDesignation = (songId: number) => {
@@ -683,6 +744,7 @@ export default function EventPlanner({
   };
 
   const handleUpdateSongVoicesCount = (songId: number, count: number) => {
+    setIsDirty(true);
     const safeCount = Math.max(1, Math.min(4, count));
     setSongDesignations(prev => {
       const current = prev[songId] || { voiceCount: DEFAULT_VOICE_COUNT, overrideInstruments: false, voices: {}, instruments: {} };
@@ -694,6 +756,7 @@ export default function EventPlanner({
   };
 
   const handleUpdateSongVoiceMember = (songId: number, role: VoiceRole, userId: string) => {
+    setIsDirty(true);
     setSongDesignations(prev => {
       const current = prev[songId] || { voiceCount: DEFAULT_VOICE_COUNT, overrideInstruments: false, voices: {}, instruments: {} };
       return {
@@ -710,6 +773,7 @@ export default function EventPlanner({
   };
 
   const handleToggleSongInstrumentOverride = (songId: number, enabled: boolean) => {
+    setIsDirty(true);
     setSongDesignations(prev => {
       const current = prev[songId] || { voiceCount: DEFAULT_VOICE_COUNT, overrideInstruments: false, voices: {}, instruments: {} };
       return {
@@ -724,6 +788,7 @@ export default function EventPlanner({
   };
 
   const handleUpdateSongInstrumentMember = (songId: number, role: InstrumentRole, userId: string) => {
+    setIsDirty(true);
     setSongDesignations(prev => {
       const current = prev[songId] || { voiceCount: DEFAULT_VOICE_COUNT, overrideInstruments: false, voices: {}, instruments: {} };
       return {
@@ -753,6 +818,7 @@ export default function EventPlanner({
 
   const handlePasteVoices = (songId: number) => {
     if (!voiceClipboard) return;
+    setIsDirty(true);
     setSongDesignations(prev => {
       const current = prev[songId] || {
         voiceCount: DEFAULT_VOICE_COUNT,
@@ -792,6 +858,7 @@ export default function EventPlanner({
 
   const handlePasteInstruments = (songId: number) => {
     if (!instrumentClipboard) return;
+    setIsDirty(true);
     setSongDesignations(prev => {
       const current = prev[songId] || {
         voiceCount: DEFAULT_VOICE_COUNT,
@@ -901,9 +968,19 @@ export default function EventPlanner({
     <main className="planner-shell">
       {/* Top Header */}
       <header className="planner-header">
-        <AppLink href="/repertorio" className="planner-back">
+        <button
+          type="button"
+          className="planner-back"
+          onClick={() => {
+            if (isDirty) {
+              setLeaveConfirmationOpen(true);
+            } else {
+              router.push('/repertorio');
+            }
+          }}
+        >
           <ArrowLeft size={16} /> Calendario
-        </AppLink>
+        </button>
         <div className="planner-event-heading">
           <p className="eyebrow">{kindLabel(data.event.kind).toUpperCase()}</p>
           <h1>{data.event.title}</h1>
@@ -917,6 +994,7 @@ export default function EventPlanner({
         </div>
         <div className="planner-header-actions">
           <span className={`repertoire-status status-${data.event.status}`}>{statusLabel(data.event.status)}</span>
+          {isDirty && <span className="repertoire-badge-type type-dirty">Cambios sin guardar</span>}
           {data.event.isHistoricalRecord && <span className="repertoire-badge-type type-historical">Histórico</span>}
           {canEdit && (
             <>
@@ -936,19 +1014,40 @@ export default function EventPlanner({
                       {data.event.isHistoricalRecord ? 'Cambiar a operativo' : 'Marcar como histórico'}
                     </button>
                     {data.event.status === 'published' && (
-                      <button type="button" role="menuitem" disabled={busy} onClick={() => { setActionsOpen(false); void changeStatus('draft'); }}>
+                      <button type="button" role="menuitem" disabled={busy} onClick={() => { setActionsOpen(false); void revertToDraft(); }}>
                         Volver a borrador
                       </button>
                     )}
                   </div>
                 )}
               </div>
-              <button className="primary" disabled={busy || loading || !data} onClick={() => void saveAllAndExit()}>
-                <Save size={14} /> Guardar cambios
-              </button>
-              {data.event.status === 'draft' && (
-                <button className="primary planner-publish-action" disabled={busy} onClick={() => void changeStatus('publish')}>
-                  <Send size={14} /> Publicar
+              {data.event.status === 'draft' ? (
+                <>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy || loading || !data}
+                    onClick={() => void saveAllAndExit()}
+                  >
+                    <Save size={14} /> Guardar borrador
+                  </button>
+                  <button
+                    type="button"
+                    className="primary planner-publish-action"
+                    disabled={busy || loading || !data}
+                    onClick={() => void publishAllAndExit()}
+                  >
+                    <Send size={14} /> Publicar repertorio
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy || loading || !data}
+                  onClick={() => void saveAllAndExit()}
+                >
+                  <Save size={14} /> Guardar cambios
                 </button>
               )}
             </>
@@ -1401,6 +1500,7 @@ export default function EventPlanner({
                         onChange={e => {
                           const val = e.target.value;
                           setBaseAssignments(prev => ({ ...prev, [inst.id]: val }));
+                          setIsDirty(true);
                         }}
                       >
                         <option value="">Sin asignar</option>
@@ -1672,8 +1772,14 @@ export default function EventPlanner({
           assignments={seatingAssignments}
           seatCounts={seatingSeatCounts}
           eventContext={data.event}
-          onChange={setSeatingAssignments}
-          onSeatCountsChange={setSeatingSeatCounts}
+          onChange={assignments => {
+            setSeatingAssignments(assignments);
+            setIsDirty(true);
+          }}
+          onSeatCountsChange={counts => {
+            setSeatingSeatCounts(counts);
+            setIsDirty(true);
+          }}
         />
       )}
 
@@ -1928,6 +2034,20 @@ export default function EventPlanner({
         onCancel={() => setHistoricalModalOpen(false)}
         onConfirm={() => void changeHistoricalRecord(!data.event.isHistoricalRecord)}
       />
+      <ConfirmationDialog
+        open={leaveConfirmationOpen}
+        title="¿Salir sin guardar los cambios?"
+        description="Tienes modificaciones sin guardar en las designaciones o la distribución de instrumentistas. Si sales al calendario ahora, se perderán las asignaciones realizadas."
+        confirmLabel="Salir sin guardar"
+        cancelLabel="Permanecer aquí"
+        tone="danger"
+        onConfirm={() => {
+          setIsDirty(false);
+          setLeaveConfirmationOpen(false);
+          router.push('/repertorio');
+        }}
+        onCancel={() => setLeaveConfirmationOpen(false)}
+      />
     </main>
   );
 }
@@ -1982,6 +2102,8 @@ function SongRow({
           href={`/?song=db-${song.songId}#biblioteca`}
           className="planner-song-title-link"
           aria-label={`Ver ficha de ${song.title}`}
+          target="_blank"
+          rel="noopener noreferrer"
         >
           <b>{song.title}</b>
         </AppLink>
@@ -1999,6 +2121,8 @@ function SongRow({
           href={`/hymnos/db-${song.songId}/editar`}
           className="planner-edit-song"
           aria-label={`Editar ficha de ${song.title}`}
+          target="_blank"
+          rel="noopener noreferrer"
         >
           <ExternalLink size={14} />
         </AppLink>

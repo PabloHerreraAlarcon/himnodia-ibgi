@@ -2,16 +2,28 @@
 
 Para cualquier agente, sin depender del chat. Leer AGENTS.md completo y PROJECT_STATE.md.
 
-## Estado actual: Botones 2×2 en calendario, enlaces a alabanzas en repertorio y pestaña «Sobre la alabanza»
+## Estado actual: Corrección crítica de persistencia de designaciones al publicar repertorios
 
-1. **Cuadrícula 2×2 en acciones del calendario (`/repertorio`)**:
-   - Reordenados los botones a una cuadrícula uniforme de 2 filas × 2 columnas:
-     - Fila superior: `[ Ver repertorio ]` y `[ Confirmar asistencia y repertorio ]`.
-     - Fila inferior: `[ Editar contenido ]` y `[ ··· Más acciones ]`.
-   - Soporte automático para expandirse a ancho completo cuando hay un solo botón visible.
-2. **Alabanzas clickeables en repertorios publicados**:
-   - Títulos de canciones en fichas de repertorio y planificador ahora son interactivos y navegan en la misma pestaña hacia `/?song=db-${id}#biblioteca`.
-   - Incorporada la página canónica `app/hymnos/[id]/page.tsx` para redirigir accesos directos a `/hymnos/db-[id]` hacia la biblioteca con la alabanza abierta, eliminando errores 404.
+1. **Persistencia obligatoria de designaciones antes de publicar (`event-planner.tsx`)**:
+   - **Causa raíz del incidente en producción**: El botón `[ Publicar ]` llamaba directamente a `changeStatus('publish')`, ejecutando únicamente `PATCH /api/repertoire/[id]` con `{ action: 'publish' }` y navegando inmediatamente al calendario. Las designaciones instrumentales (base y por canción), las voces y la distribución de puestos permanecían en el estado de React y nunca se guardaban vía `PUT /api/repertoire/[id]/designations`, descartándose en la navegación.
+   - **Solución implementada**: `saveAllAndExit({ publishAfter: true })` ahora guarda secuencialmente todas las designaciones y la distribución antes de invocar la acción de publicar. Si el guardado de designaciones falla por cualquier motivo (ej. conflicto concurrente), el proceso se detiene inmediatamente, reporta el error en pantalla y nunca cambia el estado a publicado ni abandona la página.
+2. **Clarificación y jerarquía visual de botones de cabecera**:
+   - En estado **Borrador (`draft`)**:
+     - Botón secundario: `[ Guardar borrador ]` (persiste designaciones y conserva el culto en borrador).
+     - Botón primario: `[ Publicar repertorio ]` (persiste designaciones y publica el repertorio para todo el equipo).
+   - En estado **Publicado (`published`)**:
+     - Botón único primario: `[ Guardar cambios ]`.
+3. **Protección contra pérdida de datos y estado sucio (`isDirty`)**:
+   - Se rastrean en tiempo real los cambios no guardados en equipo instrumental base, conteo y asignación de voces, excepciones instrumentales, pegado desde portapapeles y distribución en escenario.
+   - Indicador visual `Cambios sin guardar` junto a la etiqueta de estado de la actividad.
+   - Botón `← Calendario` interceptado: si hay cambios pendientes, abre un `ConfirmationDialog` modal advirtiendo del descarte accidental.
+   - Event listener `beforeunload` en el navegador para evitar cierre de pestaña o recarga accidental mientras existan cambios sin guardar.
+   - Enlace contextual de edición de alabanza (`SongRow`) configurado con `target="_blank"` para no abandonar la planificación en curso.
+   - Acción `Volver a borrador` en el menú de opciones ahora guarda designaciones pendientes antes de cambiar el estado a borrador.
+4. **Validaciones**:
+   - 393 pruebas pasadas con 0 fallos (incluyendo 3 pruebas nuevas de persistencia y publicación en `scripts/designation-editor-save.test.mjs`).
+   - `tsc`: 0 errores.
+   - `vinext build`: 54 rutas compiladas con éxito.
 3. **Pestaña y etiqueta «Sobre la alabanza»**:
    - Actualizada la pestaña en la biblioteca (`app/library-client.tsx`) y el formulario (`app/hymnos/nuevo/hymn-form.tsx`) de *«Sobre el himno»* a *«Sobre la alabanza»* para abarcar con precisión canciones de categoría adoración, exaltación e himno.
 4. **Nota documental permanente y recursos diversos**:
