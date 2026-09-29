@@ -14,7 +14,10 @@ Para cualquier agente, sin depender del chat. Leer AGENTS.md completo y PROJECT_
    - Incorporada la página canónica `app/hymnos/[id]/page.tsx` para redirigir accesos directos a `/hymnos/db-[id]` hacia la biblioteca con la alabanza abierta, eliminando errores 404.
 3. **Pestaña y etiqueta «Sobre la alabanza»**:
    - Actualizada la pestaña en la biblioteca (`app/library-client.tsx`) y el formulario (`app/hymnos/nuevo/hymn-form.tsx`) de *«Sobre el himno»* a *«Sobre la alabanza»* para abarcar con precisión canciones de categoría adoración, exaltación e himno.
-4. **Validaciones**:
+4. **Nota documental permanente y recursos diversos**:
+   - Removida la condición `{selected.history && ...}` en la pestaña «Sobre la alabanza»: el cuadro de advertencia de Nota documental ahora se muestra en todas las alabanzas, incluso si la reseña narrativa aún no ha sido redactada.
+   - Actualizado el encabezado de la pestaña de recursos a «Letras, acordes, partituras y audios» y el texto de estado vacío a «esta alabanza».
+5. **Validaciones**:
    - 390 pruebas pasadas sin fallos.
    - `eslint`: 0 errores.
    - `tsc`: 0 errores.
