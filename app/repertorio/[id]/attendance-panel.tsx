@@ -50,6 +50,7 @@ export function AttendancePanel({ eventId, eventStatus, initialView = 'attendanc
   const [songsDirty, setSongsDirty] = useState(false);
   const [songsLoading, setSongsLoading] = useState(true);
   const [completionBusy, setCompletionBusy] = useState(false);
+  const [songsReady, setSongsReady] = useState(false);
 
   useEffect(() => {
     if (!dirty && !songsDirty) return;
@@ -133,6 +134,14 @@ export function AttendancePanel({ eventId, eventStatus, initialView = 'attendanc
       }
       try { await completionRef.current.save(); }
       catch (reason) { throw new Error(`La asistencia no se ha perdido. No se pudo guardar el repertorio: ${reason instanceof Error ? reason.message : 'inténtalo nuevamente.'}`); }
+      if (completionRef.current.canFinalize?.()) {
+        try {
+          await completionRef.current.finalize?.();
+        } catch (finalizeReason) {
+          setError(`Asistencia y alabanzas guardadas. No se pudo finalizar el repertorio: ${finalizeReason instanceof Error ? finalizeReason.message : 'inténtalo nuevamente.'}`);
+          return true;
+        }
+      }
       setNotice('Cambios de asistencia y repertorio guardados.');
       return true;
     } catch (saveError) {
@@ -189,8 +198,8 @@ export function AttendancePanel({ eventId, eventStatus, initialView = 'attendanc
 
     <footer className={styles.footer}><p>{eventStatus === 'cancelled' ? 'No se registra asistencia en una actividad cancelada.' : counts.pending > 0 ? `${counts.pending} ${counts.pending === 1 ? 'integrante pendiente' : 'integrantes pendientes'} de confirmar.` : 'Todo el equipo tiene un estado seleccionado.'}</p></footer>
   </section></div>
-  <div className={styles.panel} hidden={view !== 'songs'}><EventCompletionPanel ref={completionRef} eventId={eventId} attendanceReady={attendanceReady} onStatusChange={onStatusChange} onDirtyChange={setSongsDirty} onLoadingChange={setSongsLoading} onBusyChange={setCompletionBusy} savingAll={saving} onSaveAll={saveAll}/></div>
-  <section className={`${styles.page} ${styles.saveBar}`}><footer className={styles.footer}><p>{dirty || songsDirty ? 'Hay cambios sin guardar. Puedes cambiar de pestaña sin perderlos.' : 'No hay cambios pendientes de guardar.'}</p><button className="primary" type="button" disabled={locked || songsLoading || (!dirty && !songsDirty)} onClick={() => void saveAll()}><Save size={15}/>{saving ? 'Guardando…' : 'Guardar asistencia y repertorio'}</button></footer></section></>;
+  <div className={styles.panel} hidden={view !== 'songs'}><EventCompletionPanel ref={completionRef} eventId={eventId} attendanceReady={attendanceReady} onStatusChange={onStatusChange} onDirtyChange={setSongsDirty} onLoadingChange={setSongsLoading} onBusyChange={setCompletionBusy} onReadyChange={setSongsReady} savingAll={saving} onSaveAll={saveAll}/></div>
+  <section className={`${styles.page} ${styles.saveBar}`}><footer className={styles.footer}><p>{dirty || songsDirty ? 'Hay cambios sin guardar. Puedes cambiar de pestaña sin perderlos.' : eventStatus === 'published' && songsReady ? 'Alabanzas confirmadas. Listo para guardar y finalizar.' : 'No hay cambios pendientes de guardar.'}</p><button className="primary" type="button" disabled={locked || songsLoading || (!dirty && !songsDirty && (!songsReady || eventStatus !== 'published'))} onClick={() => void saveAll()}><Save size={15}/>{saving ? 'Guardando…' : 'Guardar asistencia y repertorio'}</button></footer></section></>;
 }
 
 function initials(member: AttendanceMember) {
