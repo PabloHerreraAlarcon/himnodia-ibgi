@@ -2,17 +2,23 @@
 
 Para cualquier agente, sin depender del chat. Leer AGENTS.md completo y PROJECT_STATE.md.
 
-## Estado actual: Toast de confirmación implementado y verificado
+## Estado actual: Botones 2×2 en calendario, enlaces a alabanzas en repertorio y pestaña «Sobre la alabanza»
 
-1. **Notificación de guardado cuidada (UX móvil y escritorio)**:
-   - Removido el banner estático horizontal superior que interrumpía las pestañas.
-   - Implementado un cuadro flotante (toast) con animación ascendente en la esquina inferior derecha.
-   - Incluye icono de confirmación, título "Cambios realizados", detalle de los cambios guardados, botón de cierre manual accesible y auto-cierre tras 4.5 segundos.
-   - Totalmente responsivo para móviles (`bottom: 84px`) y escritorio (`bottom: 88px, right: 24px`), sin solapar la barra fija de guardado ni bloquear acciones.
-   - Removida la insignia redundante "Repertorio pendiente / finalizado" de la cabecera superior.
-   - Pruebas 100% aprobadas: 493 pruebas pasadas + typecheck + build exitoso.
-2. **GitHub sincronizado**:
-   - Commit `b432f09` (*style(repertoire): eliminar insignia de repertorio pendiente de la cabecera*) integrado y pusheado exitosamente a la rama `main` en `github/main`.
+1. **Cuadrícula 2×2 en acciones del calendario (`/repertorio`)**:
+   - Reordenados los botones a una cuadrícula uniforme de 2 filas × 2 columnas:
+     - Fila superior: `[ Ver repertorio ]` y `[ Confirmar asistencia y repertorio ]`.
+     - Fila inferior: `[ Editar contenido ]` y `[ ··· Más acciones ]`.
+   - Soporte automático para expandirse a ancho completo cuando hay un solo botón visible.
+2. **Alabanzas clickeables en repertorios publicados**:
+   - Títulos de canciones en fichas de repertorio y planificador ahora son interactivos y navegan en la misma pestaña hacia `/?song=db-${id}#biblioteca`.
+   - Incorporada la página canónica `app/hymnos/[id]/page.tsx` para redirigir accesos directos a `/hymnos/db-[id]` hacia la biblioteca con la alabanza abierta, eliminando errores 404.
+3. **Pestaña y etiqueta «Sobre la alabanza»**:
+   - Actualizada la pestaña en la biblioteca (`app/library-client.tsx`) y el formulario (`app/hymnos/nuevo/hymn-form.tsx`) de *«Sobre el himno»* a *«Sobre la alabanza»* para abarcar con precisión canciones de categoría adoración, exaltación e himno.
+4. **Validaciones**:
+   - 390 pruebas pasadas sin fallos.
+   - `eslint`: 0 errores.
+   - `tsc`: 0 errores.
+   - `vinext build`: 54 rutas compiladas con éxito.
 3. **Respaldo Integral Previo de Producción capturado y verificado**:
    - Archivo: `backups/d1-production-pre-deploy-20260925-212944.sql` (1.28 MB, 5.116 líneas de SQL).
    - Contiene la totalidad de los datos productivos (himnos, usuarios, eventos, asistencias, historial) verificado en local antes de cualquier alteración en la nube.

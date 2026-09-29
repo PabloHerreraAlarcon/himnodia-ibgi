@@ -1979,7 +1979,7 @@ function SongRow({
       <span className="planner-song-order">{String(index + 1).padStart(2, '0')}</span>
       <div>
         <AppLink
-          href={`/hymnos/db-${song.songId}`}
+          href={`/?song=db-${song.songId}#biblioteca`}
           className="planner-song-title-link"
           aria-label={`Ver ficha de ${song.title}`}
         >
@@ -2127,7 +2127,17 @@ export function RepertoirePreviewCard({
                 </div>
               ) : (
                 <div className={`repertoire-share-song tone-${songIndex++ % 2}`} key={programItemKey(item)}>
-                  {shareSongLabel(item.value)}
+                  {item.value.songId ? (
+                    <AppLink
+                      href={`/?song=db-${item.value.songId}#biblioteca`}
+                      className="repertoire-share-song-link"
+                      title={`Ver alabanza ${item.value.title}`}
+                    >
+                      {shareSongLabel(item.value)}
+                    </AppLink>
+                  ) : (
+                    shareSongLabel(item.value)
+                  )}
                 </div>
               ),
             )
@@ -2223,7 +2233,17 @@ export function DesignationsPreviewCard({
                 return (
                   <div className={`hm-sheet-row-group${rowToneClass}`} key={`song-${item.id}`}>
                     <div className="hm-left">
-                      <strong>{fullTitle}</strong>
+                      {songData?.songId ? (
+                        <AppLink
+                          href={`/?song=db-${songData.songId}#biblioteca`}
+                          className="hm-sheet-song-link"
+                          title={`Ver alabanza ${item.title}`}
+                        >
+                          <strong>{fullTitle}</strong>
+                        </AppLink>
+                      ) : (
+                        <strong>{fullTitle}</strong>
+                      )}
                     </div>
                     {instRoles.map(inst => {
                       const uid = resolveDesignationInstrumentUserId(songData, baseAssignments, inst);
@@ -2305,7 +2325,17 @@ export function HimnodiaShareCard({ event, items, minimal = false }: { event: Ev
               <div className="himnodia-share-song" key={programItemKey(item)}>
                 <span>{String(++hymnNumber).padStart(2, '0')}</span>
                 <div>
-                  <b>{item.value.title}</b>
+                  {item.value.songId ? (
+                    <AppLink
+                      href={`/?song=db-${item.value.songId}#biblioteca`}
+                      className="himnodia-share-song-link"
+                      title={`Ver alabanza ${item.value.title}`}
+                    >
+                      <b>{item.value.title}</b>
+                    </AppLink>
+                  ) : (
+                    <b>{item.value.title}</b>
+                  )}
                   <small>{item.value.instrumentation || 'Instrumentistas'}</small>
                 </div>
                 <em>{item.value.musicalKey ? formatMusicalKey(item.value.musicalKey) : '—'}</em>
