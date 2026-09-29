@@ -15,7 +15,8 @@ const hooks = registerHooks({
       const source = specifier === 'react' ? `const h=globalThis[Symbol.for('usageEffects')]; export const useEffect=f=>h.effects.push(f); export const useMemo=f=>f(); export const useState=v=>[v,x=>h.writes.push(x)];`
         : specifier === 'react/jsx-runtime' ? 'export const jsx=()=>null; export const jsxs=jsx; export const Fragment="fragment";'
         : specifier.includes('module.css') ? 'export default {};'
-        : specifier === 'lucide-react' ? 'export const CalendarDays=null,CircleAlert=null,Music2=null,RotateCcw=null,Search=null;'
+        : specifier === 'lucide-react' ? 'export const ArrowRight=null,CalendarDays=null,ChevronDown=null,CircleAlert=null,Music2=null,RotateCcw=null,Search=null;'
+        : specifier.includes('unclosed-events-notice') ? 'export const UnclosedEventsPanel=()=>null; export const UnclosedEventsNotice=()=>null;'
         : specifier.includes('song-usage-timeline') ? 'export const SongUsageTimeline=()=>null;'
         : specifier.includes('ministry-statistics') ? 'export const getRotationTier=()=>"low";'
         : specifier.includes('event-kinds') ? 'export const eventKindLabel=x=>x;'

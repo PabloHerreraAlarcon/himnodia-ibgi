@@ -4,16 +4,18 @@ import type { SongUsageItem } from '../../lib/song-usage-transport';
 import type { SongUsageAggregate } from '../../lib/song-usage-aggregate';
 import { getRotationTier } from '../../lib/ministry-statistics';
 import { SongUsageTimeline } from './song-usage-timeline';
-import { CalendarDays, CircleAlert, Music2, RotateCcw, Search } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, CalendarDays, CircleAlert, Music2, RotateCcw, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import styles from './statistics.module.css';
+import type { UnclosedEventItem } from '../../lib/unclosed-events';
 
 
 type Period = '12m' | '6m' | 'year' | 'all';
 type Rotation = 'all' | 'frequent' | 'regular' | 'low' | 'stale' | 'unconfirmed';
 type Ordering = 'performed' | 'recent' | 'stale' | 'alphabetical';
 
-export function SongUsageExplorer({ songs, asOf }: { songs: (Pick<SongUsageItem, 'songId' | 'title' | 'author' | 'category' | 'theme'> & {editorialState?:string})[]; asOf: string }) {
+export function SongUsageExplorer({ songs, asOf, unclosedEvents = [] }: { songs: (Pick<SongUsageItem, 'songId' | 'title' | 'author' | 'category' | 'theme'> & {editorialState?:string})[]; asOf: string; unclosedEvents?: UnclosedEventItem[] }) {
   const [query, setQuery] = useState('');
   const [period, setPeriod] = useState<Period>('12m');
   const [eventKind, setEventKind] = useState('all');
@@ -97,6 +99,17 @@ export function SongUsageExplorer({ songs, asOf }: { songs: (Pick<SongUsageItem,
   return <>
     <section className={styles.usageHeading}>
       <div><p className="eyebrow">TRAZABILIDAD MUSICAL</p><h2>Uso de alabanzas</h2><p>Distingue lo programado de lo que el equipo confirmó que realmente se interpretó.</p></div>
+      {unclosedEvents.length > 0 && (
+        <Link
+          href="/estadisticas?vista=events"
+          className={styles.unclosedTrigger}
+          title="Hay actividades pasadas pendientes de confirmación. Ver en Actividades"
+        >
+          <span className={styles.unclosedDot} />
+          <span>{unclosedEvents.length === 1 ? '1 culto sin cerrar' : `${unclosedEvents.length} cultos sin cerrar`}</span>
+          <ArrowRight size={13} />
+        </Link>
+      )}
       <label><span>PERÍODO</span><select value={period} onChange={event => setPeriod(event.target.value as Period)}><option value="12m">Últimos 12 meses</option><option value="6m">Últimos 6 meses</option><option value="year">Año actual</option><option value="all">Todo el historial</option></select></label>
     </section>
 

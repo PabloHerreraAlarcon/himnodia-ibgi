@@ -1,7 +1,7 @@
 import { RECENT_EVENT_STATISTICS_SQL, type RecentEventStatistics } from '../../lib/recent-event-statistics';
 import { SONG_USAGE_CATALOG_SQL } from '../../lib/song-usage-scope';
 import { TEAM_STATISTICS_SQL, teamMembersFromTotals, type TeamTotals } from '../../lib/team-statistics';
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lte, ne, sql } from 'drizzle-orm';
 import { ArrowRight, BarChart3, BookOpen, CalendarCheck2, CheckCircle2, Disc3, Info, Music2, UsersRound } from 'lucide-react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -10,10 +10,11 @@ import { getDb } from '../../db';
 import { eventAttendance, eventSongOutcomes, eventSongs, ministryEvents, songs, users } from '../../db/schema';
 import { getEditorialCounts } from '../../lib/editorial-counts';
 import { RECENT_EVENTS_LIMIT, buildMinistryStatistics, computeCoverageAndRotation } from '../../lib/ministry-statistics';
-import { repertoireEventMonthKey, repertoireEventPath } from '../../lib/repertoire-paths';
+import { repertoireEventMonthKey, repertoireEventPath, repertoireEventSlug } from '../../lib/repertoire-paths';
 import { getAccessContext } from '../permissions';
 import { ResponsiveSidebar } from '../ui/responsive-sidebar';
 import { SongUsageExplorer } from './song-usage-explorer';
+import { UnclosedAlertBanner, UnclosedEventsCard, type UnclosedEventItem } from './unclosed-events-notice';
 import styles from './statistics.module.css';
 import {
   CatalogCoverageCard,
@@ -113,6 +114,40 @@ async function loadCoverageAndRotation(db: ReturnType<typeof getDb>): Promise<Co
   );
 }
 
+async function loadUnclosedPastEvents(db: ReturnType<typeof getDb>): Promise<UnclosedEventItem[]> {
+  const now = new Date();
+  const rows = await db.select({
+    id: ministryEvents.id,
+    title: ministryEvents.title,
+    kind: ministryEvents.kind,
+    status: ministryEvents.status,
+    startsAt: ministryEvents.startsAt,
+    songCount: sql<number>`count(${eventSongs.id})`,
+  })
+    .from(ministryEvents)
+    .leftJoin(eventSongs, eq(ministryEvents.id, eventSongs.eventId))
+    .where(and(
+      ne(ministryEvents.kind, 'rehearsal'),
+      ne(ministryEvents.status, 'completed'),
+      ne(ministryEvents.status, 'cancelled'),
+      lte(ministryEvents.startsAt, now),
+    ))
+    .groupBy(ministryEvents.id, ministryEvents.title, ministryEvents.kind, ministryEvents.status, ministryEvents.startsAt)
+    .orderBy(desc(ministryEvents.startsAt))
+    .limit(20)
+    .all();
+
+  return rows.map(row => ({
+    id: row.id,
+    slug: repertoireEventSlug({ id: row.id, startsAt: row.startsAt }),
+    title: row.title,
+    kind: row.kind,
+    status: row.status as 'published' | 'draft',
+    startsAt: row.startsAt.toISOString(),
+    songCount: Number(row.songCount ?? 0),
+  }));
+}
+
 export default async function StatisticsPage({ searchParams }: { searchParams: Promise<{ vista?: string }> }) {
   const access = await getAccessContext();
   if (!access.user) redirect('/login?next=%2Festadisticas');
@@ -123,9 +158,10 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
   const countsPromise = getEditorialCounts(access);
 
   if (view === 'songs') {
-    const [counts, catalogRows] = await Promise.all([
+    const [counts, catalogRows, unclosedEvents] = await Promise.all([
       countsPromise,
       db.all<{songId:number;title:string;author:string;category:string;theme:string|null;editorialState:string}>(sql.raw(SONG_USAGE_CATALOG_SQL)),
+      loadUnclosedPastEvents(db),
     ]);
 
     return (
@@ -140,7 +176,7 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
             <Link href="/estadisticas?vista=events">Actividades</Link>
           </nav>
           <div className={styles.content}>
-            <SongUsageExplorer songs={catalogRows} asOf={new Date().toISOString()}/>
+            <SongUsageExplorer songs={catalogRows} asOf={new Date().toISOString()} unclosedEvents={unclosedEvents}/>
           </div>
         </section>
       </main>
@@ -160,6 +196,7 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
       monthlyEventsAndPerformancesRows,
       topSongsRows,
       recentEventsRows,
+      unclosedEvents,
     ] = await Promise.all([
       countsPromise,
       loadCoverageAndRotation(db),
@@ -203,6 +240,7 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
           .all();
       })(),
       db.all<RecentEventStatistics>(sql.raw(RECENT_EVENT_STATISTICS_SQL)),
+      loadUnclosedPastEvents(db),
     ]);
 
     const totalActive = Number(coverageAndRotationRow?.total_active ?? 0);
@@ -247,6 +285,7 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
             <Link href="/estadisticas?vista=events">Actividades</Link>
           </nav>
           <div className={styles.content}>
+            <UnclosedAlertBanner events={unclosedEvents} />
             {totalFinishedEvents === 0 ? (
               <div className={styles.empty}><span><BarChart3 size={25}/></span><h2>Los indicadores comenzarán con el primer cierre</h2><p>Cuando una actividad tenga su asistencia y alabanzas confirmadas, sus resultados aparecerán aquí. Los programas publicados pero aún no realizados no alteran las cifras.</p><Link href="/repertorio">Ir al repertorio</Link></div>
             ) : (
@@ -402,11 +441,12 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
     .from(ministryEvents)
     .where(and(eq(ministryEvents.status, 'completed'), ne(ministryEvents.kind, 'rehearsal')))
     .orderBy(desc(ministryEvents.startsAt));
-  const [counts, eventRows, teamTotals] = await Promise.all([
+  const [counts, eventRows, teamTotals, unclosedEvents] = await Promise.all([
     countsPromise,
     // Team aggregates the full history without materializing its event IDs.
     view === 'events' ? eventQuery.limit(RECENT_EVENTS_LIMIT).all() : Promise.resolve([]),
     view === 'team' ? db.all<TeamTotals>(sql.raw(TEAM_STATISTICS_SQL)) : Promise.resolve([]),
+    loadUnclosedPastEvents(db),
   ]);
 
   const eventIds = eventRows.map(event => event.id);
@@ -446,7 +486,7 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
       </nav>
       <div className={styles.content}>
         {view === 'team' && <TeamView statistics={statistics}/>}
-        {view === 'events' && <EventsView statistics={statistics}/>}
+        {view === 'events' && <EventsView statistics={statistics} unclosedEvents={unclosedEvents}/>}
       </div>
     </section>
   </main>;
@@ -459,13 +499,46 @@ function TeamView({ statistics }: { statistics: MinistryStatistics }) {
   return <section className={`${styles.card} ${styles.team}`}><header><div><p className="eyebrow">EQUIPO MUSICAL</p><h2>Participación por integrante</h2><p>Este detalle es privado para coordinación y administración.</p></div><span>{statistics.members.length} integrantes</span></header><div className={styles.teamTable}><div className={styles.tableHead}><span>Integrante</span><span>Presente</span><span>Atrasos</span><span>Ausente</span><span>Justificado</span><span>Participación</span></div>{statistics.members.map(member => <div className={styles.tableRow} key={member.userId}><b>{member.name}</b><span>{member.present}</span><span>{member.late}</span><span>{member.absent}</span><span>{member.excused}</span><strong>{member.rate === null ? '—' : `${member.rate}%`}</strong></div>)}</div></section>;
 }
 
-function EventsView({ statistics }: { statistics: MinistryStatistics }) {
-  if (statistics.recentEvents.length === 0) return <SectionEmpty icon={<CalendarCheck2 size={23}/>} title="Aún no hay actividades finalizadas" copy="Los cultos, conferencias y actividades especiales aparecerán aquí cuando coordinación confirme sus resultados."/>;
-  return <div className={styles.eventsPage}><RecentEventsCard statistics={statistics}/></div>;
+function EventsView({ statistics, unclosedEvents }: { statistics: MinistryStatistics; unclosedEvents: UnclosedEventItem[] }) {
+  if (statistics.recentEvents.length === 0 && unclosedEvents.length === 0) {
+    return <SectionEmpty icon={<CalendarCheck2 size={23}/>} title="Aún no hay actividades registradas" copy="Los cultos, conferencias y actividades especiales aparecerán aquí cuando coordinación confirme sus resultados."/>;
+  }
+  return (
+    <div className={styles.eventsLayout}>
+      <RecentEventsCard statistics={statistics}/>
+      <UnclosedEventsCard events={unclosedEvents}/>
+    </div>
+  );
 }
 
 function RecentEventsCard({ statistics }: { statistics: MinistryStatistics }) {
-  return <section className={styles.card}><header><div><p className="eyebrow">HISTORIAL RECIENTE</p><h2>Últimas actividades</h2></div></header><div className={styles.eventList}>{statistics.recentEvents.map(event => <Link key={event.id} href={repertoireEventPath(event)}><span><CheckCircle2 size={16}/></span><div><b>{event.title}</b><small>{formatDate(event.startsAt)} · {event.performed} alabanzas</small></div><strong>{event.present} presentes</strong></Link>)}</div></section>;
+  const count = statistics.recentEvents.length;
+  return (
+    <section className={styles.card}>
+      <header>
+        <div>
+          <p className="eyebrow">HISTORIAL RECIENTE</p>
+          <h2>Últimas actividades</h2>
+          <p className={styles.cardHeaderSub}>Cultos con asistencia y repertorio confirmados.</p>
+        </div>
+        <span className={styles.standardHeaderBadge}>
+          {count} {count === 1 ? 'finalizada' : 'finalizadas'}
+        </span>
+      </header>
+      <div className={styles.eventList}>
+        {statistics.recentEvents.map(event => (
+          <Link key={event.id} href={repertoireEventPath(event)}>
+            <span><CheckCircle2 size={16}/></span>
+            <div>
+              <b>{event.title}</b>
+              <small>{formatDate(event.startsAt)} · {event.performed} alabanzas</small>
+            </div>
+            <strong>{event.present} presentes</strong>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 function SectionEmpty({ icon, title, copy }: { icon: ReactNode; title: string; copy: string }) {

@@ -2,7 +2,20 @@
 
 Para cualquier agente, sin depender del chat. Leer AGENTS.md completo y PROJECT_STATE.md.
 
-## Estado actual: Corrección crítica de persistencia de designaciones al publicar repertorios
+## Estado actual: Distribución en 2 columnas en Actividades y aviso sobrio en Resumen
+
+1. **Aviso sobrio en Resumen (`UnclosedAlertBanner`)**:
+   - En la pestaña `Resumen`, se reemplazó el listado intrusivo por un banner compacto y limpio que avisa si existen actividades pasadas sin cerrar y enlaza directamente con `[ Ver en Actividades → ]`.
+2. **Pestaña Actividades en dos columnas (`EventsView`)**:
+   - **Columna izquierda (`RecentEventsCard`)**: Historial de cultos cerrados con título, fecha, cantidad de alabanzas y número de presentes. Cabecera con etiqueta de conteo `X finalizadas`.
+   - **Columna derecha (`UnclosedEventsCard`)**: Actividades pasadas sin confirmación real. Cabecera con conteo `X pendientes`. Cada fila cuenta con ícono circular ámbar (`Clock`), fecha y alabanzas en una sola línea, etiqueta de estado (`Publicado` / `Borrador`) y botón de acción fijo verde Himnodia `Confirmar →` (enlace directo a `/repertorio/[fecha-id]/confirmar`).
+3. **Pestaña Alabanzas (`SongUsageExplorer`)**:
+   - Pastilla de aviso discreta en la cabecera que enlaza a la pestaña Actividades.
+4. **Validaciones**:
+   - 396 pruebas unitarias pasadas con 0 fallos (`scripts/unclosed-events-notice.test.mjs` incluida).
+   - `typecheck` y `lint`: 0 errores.
+   - `build`: 54 rutas generadas en 1.7s.
+
 
 1. **Persistencia obligatoria de designaciones antes de publicar (`event-planner.tsx`)**:
    - **Causa raíz del incidente en producción**: El botón `[ Publicar ]` llamaba directamente a `changeStatus('publish')`, ejecutando únicamente `PATCH /api/repertoire/[id]` con `{ action: 'publish' }` y navegando inmediatamente al calendario. Las designaciones instrumentales (base y por canción), las voces y la distribución de puestos permanecían en el estado de React y nunca se guardaban vía `PUT /api/repertoire/[id]/designations`, descartándose en la navegación.
