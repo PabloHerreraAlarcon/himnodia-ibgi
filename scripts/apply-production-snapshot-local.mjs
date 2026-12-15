@@ -46,25 +46,23 @@ const sqlContent = fs.readFileSync(snapshotPath, 'utf8');
 tempDb.exec(sqlContent);
 console.log('  SQL ejecutado exitosamente.');
 
-console.log('[3/5] Verificando y preservando cuentas de administración local...');
-// Asegurar admin primario
-const adminPrimary = tempDb.prepare("SELECT * FROM users WHERE email = 'pablo.herrera.alarcon@hotmail.es';").get();
-if (adminPrimary) {
-  tempDb.prepare("UPDATE users SET role = 'admin', status = 'active', auth_subject = '371db40e-59cd-4143-9431-82bcf22996a2' WHERE email = 'pablo.herrera.alarcon@hotmail.es';").run();
-  console.log('  Admin primario (pablo.herrera.alarcon@hotmail.es) verificado y activo.');
-}
-
-// Asegurar admin secundario inacapmail para pruebas locales si existe en Supabase local
-const adminSec = tempDb.prepare("SELECT * FROM users WHERE email = 'pablo.herrera65@inacapmail.cl';").get();
-if (!adminSec) {
-  tempDb.prepare(`
-    INSERT INTO users (id, email, first_name, last_name, status, role, created_at, auth_subject, musical_status)
-    VALUES ('user_local_dev_inacap', 'pablo.herrera65@inacapmail.cl', 'Pablo', 'Herrera', 'active', 'admin', strftime('%s','now'), 'df5c7c50-09d4-4fb8-aabb-9c3e755a4246', 'active');
-  `).run();
-  console.log('  Admin secundario (pablo.herrera65@inacapmail.cl) registrado para desarrollo local.');
+console.log('[3/5] Verificando cuentas de administración local (opcional vía variables de entorno)...');
+const devAdminEmail = process.env.LOCAL_DEV_ADMIN_EMAIL?.trim().toLowerCase();
+const devAdminAuthSubject = process.env.LOCAL_DEV_ADMIN_AUTH_SUBJECT?.trim();
+if (devAdminEmail && devAdminAuthSubject) {
+  const existingAdmin = tempDb.prepare('SELECT id FROM users WHERE lower(trim(email)) = ?;').get(devAdminEmail);
+  if (existingAdmin) {
+    tempDb.prepare("UPDATE users SET role = 'admin', status = 'active', auth_subject = ? WHERE lower(trim(email)) = ?;").run(devAdminAuthSubject, devAdminEmail);
+    console.log('  Cuenta admin local verificada y activada.');
+  } else {
+    tempDb.prepare(`
+      INSERT INTO users (id, email, first_name, last_name, status, role, created_at, auth_subject, musical_status)
+      VALUES ('user_local_dev_admin', ?, 'Admin', 'Local', 'active', 'admin', strftime('%s','now'), ?, 'active');
+    `).run(devAdminEmail, devAdminAuthSubject);
+    console.log('  Cuenta admin local registrada para desarrollo.');
+  }
 } else {
-  tempDb.prepare("UPDATE users SET role = 'admin', status = 'active', auth_subject = 'df5c7c50-09d4-4fb8-aabb-9c3e755a4246' WHERE email = 'pablo.herrera65@inacapmail.cl';").run();
-  console.log('  Admin secundario (pablo.herrera65@inacapmail.cl) verificado y activo.');
+  console.log('  Omitido (define LOCAL_DEV_ADMIN_EMAIL y LOCAL_DEV_ADMIN_AUTH_SUBJECT si necesitas forzar un admin local).');
 }
 
 tempDb.close();

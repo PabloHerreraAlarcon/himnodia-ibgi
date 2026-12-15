@@ -47,8 +47,8 @@ test('calcula iniciales robustas sin duplicar palabras ni usar email erróneamen
   assert.equal(getUserInitials('Álvaro', 'Éxodo'), 'ÁÉ');
 
   // Fallback seguro cuando llega un correo o prefijo de correo sin nombres
-  assert.equal(getUserInitials('equipodealabanza.ibgi@gmail.com'), 'E');
-  assert.equal(getUserInitials('equipodealabanza.ibgi'), 'E');
+  assert.equal(getUserInitials('equipo@ejemplo.cl'), 'E');
+  assert.equal(getUserInitials('equipo.ejemplo'), 'E');
 
   // Fallback vacío
   assert.equal(getUserInitials(''), 'IB');
@@ -56,13 +56,13 @@ test('calcula iniciales robustas sin duplicar palabras ni usar email erróneamen
 });
 
 test('construye la identidad autenticada unificada priorizando D1 sobre metadatos externos', () => {
-  // Caso David Navarro: correo institucional equipo de alabanza, pero miembro D1 canónico David Navarro
+  // Caso integrante D1 con correo genérico externo
   const identity = buildAuthenticatedUserIdentity({
     id: 'local_member_02_dn',
     firstName: 'David',
     lastName: 'Navarro',
-    displayName: 'equipodealabanza.ibgi',
-    email: 'equipodealabanza.ibgi@gmail.com',
+    displayName: 'equipo.ejemplo',
+    email: 'equipo@ejemplo.cl',
     role: 'coordinator',
   });
 
@@ -79,12 +79,12 @@ test('construye la identidad autenticada unificada priorizando D1 sobre metadato
     id: 'auth_user_123',
     firstName: '',
     lastName: '',
-    displayName: 'equipodealabanza.ibgi',
-    email: 'equipodealabanza.ibgi@gmail.com',
+    displayName: 'equipo.ejemplo',
+    email: 'equipo@ejemplo.cl',
     role: null,
   });
 
-  assert.equal(fallbackIdentity.displayName, 'equipodealabanza.ibgi');
+  assert.equal(fallbackIdentity.displayName, 'equipo.ejemplo');
   assert.equal(fallbackIdentity.initials, 'E');
   assert.equal(fallbackIdentity.role, null);
 });

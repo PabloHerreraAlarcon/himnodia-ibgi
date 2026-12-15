@@ -2,7 +2,7 @@
 
 **Fecha de ejecución:** 02 de septiembre de 2026
 **Entorno de base de datos:** Cloudflare D1 (`himnodia-ibgi-production`)
-**Fuente canónica de imágenes:** `C:\Users\pablo\OneDrive - INACAP\Documentos\Trabajos\IBGI\Equipo de Alabanza\Historial de canciones imagenes`
+**Fuente canónica de imágenes:** archivo histórico local de imágenes de repertorios del ministerio de música (almacenamiento privado fuera del repositorio).
 
 ---
 

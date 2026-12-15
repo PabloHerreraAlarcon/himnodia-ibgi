@@ -10,7 +10,7 @@ Trabajo exclusivamente local. No producción, Cloudflare, copia de base producti
 
 ## Checkout
 
-- Canónico: `C:\Users\pablo\Documents\Codex\2026-08-21\referenced-chatgpt-conversation-this-is-an\Himnodia-IBGI`.
+- Canónico: raíz del repositorio `PabloHerreraAlarcon/himnodia-ibgi`.
 - Rama observada main; HEAD 3a8286d. Numerosos cambios sin commit. Verificar Git al retomar y preservarlos.
 - Stack: TypeScript/React, Vinext/Vite, Drizzle, Cloudflare D1/R2. Consultar package.json/configuración real antes de ejecutar herramientas.
 

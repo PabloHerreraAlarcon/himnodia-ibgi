@@ -72,7 +72,7 @@ El control de acceso está centralizado en `app/permissions.ts` mediante `getAcc
 
 ### 6. Protecciones de esquema, dependencias y respaldos (BDR)
 - **Bloqueo DDL en producción**: `ensureCatalogSchema()` (`db/ensure-schema.ts`) retorna inmediatamente si la migración vigente está registrada y rechaza cualquier reconstrucción de tablas o carga de semillas fuera de `NODE_ENV=development`. Los backfills históricos requieren `ALLOW_RUNTIME_DATA_MAINTENANCE=true` explícito.
-- **Dependencias y runtime**: `next@16.3.6` (0 vulnerabilidades críticas). En producción, la aplicación se ejecuta en V8 isolates de Cloudflare Workers (`nodejs_compat`), sin exponer un servidor Node.js ni el endpoint de optimización AVIF.
+- **Dependencias y runtime**: `next@16.5.1` (0 vulnerabilidades críticas). En producción, la aplicación se ejecuta en V8 isolates de Cloudflare Workers (`nodejs_compat`), sin exponer un servidor Node.js ni el endpoint de optimización AVIF.
 - **Respaldos verificables (BDR)**: el workflow `.github/workflows/bdr-production-manual.yml` separa estrictamente credenciales (`CLOUDFLARE_D1_TOKEN` solo para exportación de lectura y credenciales R2 aisladas para escritura inmutable `If-None-Match: *` en `himnodia-bdr-backups`), verifica integridad con 9 pruebas de *Quick Restore* en SQLite aislado y revalida SHA-256 tras la subida.
 
 ### 7. Registro de eventos en `audit_log`

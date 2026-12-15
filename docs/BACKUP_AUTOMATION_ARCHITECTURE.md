@@ -6,7 +6,7 @@ Este documento constituye el **Registro de Decisión Arquitectónica (ADR)** con
 
 - **Fase:** HAL-BDR-01C.1 (Architecture Hardening)
 - **Naturaleza:** Análisis comparativo, diseño arquitectónico normativo y recomendación técnica. **No implementa código, infraestructura ni automatizaciones activas.**
-- **Documento Normativo Padre:** [`docs/BACKUP_AND_DISASTER_RECOVERY.md`](file:///c:/Users/pablo/Documents/Codex/2026-08-21/referenced-chatgpt-conversation-this-is-an/Himnodia-IBGI/docs/BACKUP_AND_DISASTER_RECOVERY.md)
+- **Documento Normativo Padre:** [`docs/BACKUP_AND_DISASTER_RECOVERY.md`](BACKUP_AND_DISASTER_RECOVERY.md)
 - **Hito Previo:** HAL-BDR-01A (Exportación manual real de producción verificada: `himnodia-production-2026-09-03T18-31-45Z.sql`, 1.12 MB, SHA-256 verificado, 24/24 tablas coincidentes).
 
 ---

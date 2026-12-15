@@ -4,7 +4,7 @@
 
 Este documento establece la **política operativa, arquitectónica y normativa de Respaldo y Recuperación ante Desastres (Backup & Disaster Recovery - BDR)** de la plataforma Himnodia.
 
-Su alcance abarca la totalidad de los datos relacionales, recursos editoriales, metadatos históricos, bitácoras de auditoría y configuraciones operativas del ministerio musical de la Iglesia Bautista Gracia Independiente (IBGI), así como los lineamientos fundacionales para su evolución futura hacia un modelo multitenant (SaaS) para múltiples congregaciones.
+Su alcance abarca la totalidad de los datos relacionales, recursos editoriales, metadatos históricos, bitácoras de auditoría y configuraciones operativas del ministerio musical (IBGI), así como los lineamientos fundacionales para su evolución futura hacia un modelo multitenant (SaaS) para múltiples congregaciones.
 
 ---
 
@@ -504,7 +504,7 @@ En caso de contingencia mayor, corrupción de datos o desastre operativo, se eje
 ## 23. Decisión Arquitectónica de Automatización (HAL-BDR-01C.1)
 
 La evaluación técnica comparativa formal fue consolidada en el documento arquitectónico complementario:
-**[`docs/BACKUP_AUTOMATION_ARCHITECTURE.md`](file:///c:/Users/pablo/Documents/Codex/2026-08-21/referenced-chatgpt-conversation-this-is-an/Himnodia-IBGI/docs/BACKUP_AUTOMATION_ARCHITECTURE.md)**
+**[`docs/BACKUP_AUTOMATION_ARCHITECTURE.md`](BACKUP_AUTOMATION_ARCHITECTURE.md)**
 
 ### Resumen de la Decisión por Etapas:
 1. **Himnodia Actual (IBGI - Etapa A):**

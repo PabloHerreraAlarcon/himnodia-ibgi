@@ -13,7 +13,7 @@
 ## 1. Qué es este proyecto
 
 Himnodia IBGI es una plataforma interna para la gestión del repertorio,
-himnología y recursos musicales de la Iglesia Bautista Gracia Independiente.
+himnología y recursos musicales del ministerio de música.
 
 El sistema está pensado principalmente para músicos, directores,
 instrumentistas, cantantes y administradores del ministerio de música.

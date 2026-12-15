@@ -28,6 +28,7 @@ yarn-error.log*
 
 # local environment
 .env*
+!.env.example
 
 # deployment and generated files
 .vercel
@@ -46,4 +47,5 @@ seed-catalog-local.sql
 
 seed-catalog-production.sql
 operational-sync-*.sql
+/scripts/data/drive_catalog_import.sql
 

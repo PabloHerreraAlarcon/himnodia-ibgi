@@ -26,7 +26,7 @@ export function userDisplayName(firstName: string, lastName: string) {
  * - Si existen nombre y apellido: primera letra de firstName + primera letra de lastName (ej. 'David', 'Navarro' -> 'DN').
  * - Si solo existe nombre (o una sola palabra): primera letra (ej. 'David' -> 'D', nunca 'DD').
  * - Si es nombre completo en un solo string: primera letra de la primera palabra + primera letra de la última (ej. 'David Navarro' -> 'DN').
- * - Si es correo: primera letra del usuario antes de @ (ej. 'equipodealabanza.ibgi@gmail.com' -> 'E', nunca 'EE').
+ * - Si es correo: primera letra del usuario antes de @ (ej. 'equipo@ejemplo.cl' -> 'E', nunca 'EE').
  * - Normaliza mayúsculas en español de Chile, espacios múltiples y acentos.
  * - Fallback: 'IB'.
  */

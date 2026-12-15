@@ -164,7 +164,7 @@ La vista para compartir ofrece Verde (predeterminado), Claro y Tradicional. El c
 
 ## Objetivo
 
-Himnodia IBGI es la plataforma interna para centralizar el catálogo himnológico, letras, información histórica, tonalidades y recursos musicales utilizados por la Iglesia Bautista Gracia Independiente (IBGI).
+Himnodia IBGI es la plataforma interna para centralizar el catálogo himnológico, letras, información histórica, tonalidades y recursos musicales del ministerio de música (IBGI).
 
 ---
 
