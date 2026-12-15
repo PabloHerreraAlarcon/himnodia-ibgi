@@ -1,8 +1,8 @@
 # Himnodia IBGI
 
-Plataforma web *edge-native* y *mobile-first* para la gestión del repertorio congregacional, himnología, planificación de cultos, designaciones musicales, asistencia del equipo y estadísticas del ministerio de música de la **Iglesia Bautista Gracia Independiente (IBGI)**.
+Plataforma web *edge-native* y *mobile-first* para la gestión del repertorio congregacional, himnología, planificación de cultos, designaciones musicales, asistencia del equipo y estadísticas del ministerio de música.
 
-Construida sobre una base de código reutilizable con proyección evolutiva hacia **Himnodia SaaS** (con IBGI como primera iglesia en producción en `https://ibgi.himnodia.cl`).
+Construida sobre una base de código reutilizable con proyección evolutiva hacia **Himnodia SaaS** (con **IBGI** como primera instalación en producción).
 
 ---
 
