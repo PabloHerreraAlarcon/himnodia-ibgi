@@ -1,0 +1,66 @@
+/*
+ * Himnodia IBGI — Bloque 7: Lenguaje visual unificado para pantallas de acceso (/login, /activar-cuenta, /recuperar-contrasena, /actualizar-contrasena)
+ * Construido sobre tokens de ui-core y la paleta editorial verde bosque de Himnodia (estándar MSC).
+ */
+
+.login-shell {
+  background: radial-gradient(circle at 50% 0%, #ffffff 0%, var(--h-surface-app) 62%, #eceee8 100%);
+  color: var(--h-ink);
+  font-family: var(--h-font-ui);
+}
+
+.login-card.auth-card {
+  background: var(--h-surface-card);
+  border: 1px solid var(--h-line-soft);
+  border-top: 3px solid var(--h-brand);
+  border-radius: var(--h-radius-lg);
+  box-shadow: var(--ui-shadow-xl, var(--h-shadow-md));
+}
+
+.login-card.auth-card h1 {
+  font-family: var(--h-font-ui);
+  font-weight: 700;
+  letter-spacing: -0.028em;
+  color: var(--h-ink);
+}
+
+.login-card.auth-card > p:not(.eyebrow) {
+  font-family: var(--h-font-ui);
+  color: var(--h-ink-soft);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.auth-alert-box {
+  text-align: left;
+  margin-bottom: 16px;
+}
+
+.auth-form input {
+  border: 1px solid var(--h-line);
+  border-radius: 8px;
+  background: var(--h-surface-card);
+  color: var(--h-ink);
+  font-family: var(--h-font-ui);
+  transition: border-color var(--h-duration-fast) ease, box-shadow var(--h-duration-fast) ease;
+}
+
+.auth-form input:focus-visible {
+  border-color: var(--h-brand);
+  outline: none;
+  box-shadow: var(--h-ring);
+}
+
+.auth-submit-btn {
+  margin-top: 8px;
+}
+
+.auth-links a {
+  color: var(--h-brand);
+  font-weight: 550;
+}
+
+.auth-links a:hover {
+  color: var(--h-brand-hover);
+  text-decoration: underline;
+}

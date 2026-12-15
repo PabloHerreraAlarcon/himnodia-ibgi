@@ -1,5 +1,6 @@
 import { AppLink as Link } from '../ui/app-link';
 import { getAuthUser, getSupabaseConfig, safeReturnPath } from '../auth/server';
+import { Alert, Button } from '../../lib/ui-core';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,14 +15,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <p className="eyebrow">HIMNODIA IBGI</p>
     <h1>Iniciar sesión</h1>
     <p>Accede al repertorio y a los recursos privados de tu equipo de alabanza.</p>
-    {user?<Link className="primary login-button" href={returnTo}>Continuar como {user.displayName}</Link>:<>
-      {error&&<div className="auth-alert" role="alert">{error}</div>}
-      {!getSupabaseConfig()&&<div className="auth-alert" role="alert">El acceso todavía no está conectado. Inténtalo nuevamente en unos minutos.</div>}
+    {user?<Button block className="auth-submit-btn" href={returnTo}>Continuar como {user.displayName}</Button>:<>
+      {error&&<Alert className="auth-alert-box" tone="danger">{error}</Alert>}
+      {!getSupabaseConfig()&&<Alert className="auth-alert-box" tone="warning">El acceso todavía no está conectado. Inténtalo nuevamente en unos minutos.</Alert>}
       <form className="auth-form" action="/auth/login" method="post">
         <input type="hidden" name="return_to" value={returnTo}/>
         <label><span>Correo electrónico</span><input name="email" type="email" autoComplete="email" inputMode="email" required maxLength={254}/></label>
         <label><span>Contraseña</span><input name="password" type="password" autoComplete="current-password" required maxLength={200}/></label>
-        <button className="primary login-button" type="submit">Iniciar sesión</button>
+        <Button block className="auth-submit-btn" type="submit">Iniciar sesión</Button>
       </form>
       <div className="auth-links"><Link href="/recuperar-contrasena">¿Olvidaste tu contraseña?</Link><Link href="/activar-cuenta">Activar una invitación</Link></div>
     </>}

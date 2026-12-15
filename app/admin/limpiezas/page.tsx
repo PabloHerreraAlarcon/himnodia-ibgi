@@ -8,6 +8,7 @@ import { ensureCatalogSchema } from '../../../db/ensure-schema';
 import { listCleanupReview } from '../../../lib/cleanup-review';
 import { ResponsiveSidebar } from '../../ui/responsive-sidebar';
 import { getUserInitials } from '../../../lib/user-profile';
+import { Badge, Button, EmptyState } from '../../../lib/ui-core';
 
 export const dynamic = 'force-dynamic';
 
@@ -114,42 +115,35 @@ export default async function CleanupPage({ searchParams }: { searchParams: Prom
         </section>
 
         {review.jobs.length === 0 ? (
-          <section className="admin-card" style={{ textAlign: 'center', padding: '52px 24px' }}>
-            <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '22px', marginBottom: '8px', color: 'var(--ink)' }}>
-              Sin registros pendientes en esta página
-            </h2>
-            <p style={{ color: 'var(--muted)', fontSize: '13px', maxWidth: '520px', margin: '0 auto', lineHeight: 1.55 }}>
+          <section className="admin-card">
+            <EmptyState icon="shield" title="Sin registros pendientes en esta página">
               No hay manifiestos de conservación en la página actual. Esto no constituye un inventario completo de almacenamiento externo.
-            </p>
+            </EmptyState>
           </section>
         ) : (
           review.jobs.map((job, index) => {
             let statusBadge = 'Antigüedad desconocida (conservación garantizada)';
-            let statusBg = 'var(--olive-soft)';
-            let statusColor = 'var(--olive-dark)';
+            let statusTone: 'neutral' | 'danger' | 'info' | 'success' = 'neutral';
             if (!job.valid) {
               statusBadge = 'Manifiesto no interpretable (no intervenir)';
-              statusBg = '#faece7';
-              statusColor = '#94432c';
+              statusTone = 'danger';
             } else if (job.retentionStatus === 'in_retention') {
               statusBadge = `En retención obligatoria (restan ${job.daysRemaining ?? 'varios'} días para revisión)`;
-              statusBg = '#eef3eb';
-              statusColor = '#3f5634';
+              statusTone = 'info';
             } else if (job.retentionStatus === 'review_eligible') {
               statusBadge = 'Elegible para revisión (+30 días cumplidos sin borrado automático)';
-              statusBg = '#edf1e8';
-              statusColor = '#2d4722';
+              statusTone = 'success';
             }
 
             return (
               <section className="admin-card" key={job.id}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
                   <p className="eyebrow" style={{ margin: 0 }}>REGISTRO {index + 1}</p>
-                  <span style={{ fontSize: '11px', fontWeight: 700, padding: '4px 10px', borderRadius: '999px', background: statusBg, color: statusColor }}>
+                  <Badge tone={statusTone} size="sm" dot>
                     {statusBadge}
-                  </span>
+                  </Badge>
                 </div>
-                <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '20px', margin: '0 0 6px', color: 'var(--ink)' }}>{job.origin}</h2>
+                <h2 style={{ fontSize: '18px', fontWeight: 650, margin: '0 0 6px', color: 'var(--h-ink)' }}>{job.origin}</h2>
                 <p style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--muted)' }}>
                   {job.valid
                     ? `${job.files} archivos registrados · ${job.protectedFiles} protegidos por referencias vivas o avatares.`
@@ -168,13 +162,10 @@ export default async function CleanupPage({ searchParams }: { searchParams: Prom
           })
         )}
 
-        <nav aria-label="Páginas de limpiezas" style={{ marginTop: '20px', display: 'flex', gap: '12px', alignItems: 'center', fontSize: '12.5px' }}>
-          <Link href="/admin/limpiezas" style={{ color: 'var(--olive-dark)', fontWeight: 650, textDecoration: 'none' }}>Primera página</Link>
+        <nav aria-label="Páginas de limpiezas" style={{ marginTop: '20px', display: 'flex', gap: '10px', alignItems: 'center' }}>
+          <Button size="sm" variant="outlined" href="/admin/limpiezas">Primera página</Button>
           {review.nextCursor && (
-            <>
-              <span style={{ color: 'var(--line)' }}>·</span>
-              <Link href={`/admin/limpiezas?after=${encodeURIComponent(review.nextCursor)}`} style={{ color: 'var(--olive-dark)', fontWeight: 650, textDecoration: 'none' }}>Siguientes registros →</Link>
-            </>
+            <Button size="sm" variant="outlined" iconEnd="chevron-right" href={`/admin/limpiezas?after=${encodeURIComponent(review.nextCursor)}`}>Siguientes registros</Button>
           )}
         </nav>
       </div>
