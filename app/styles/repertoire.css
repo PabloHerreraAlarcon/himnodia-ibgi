@@ -1,0 +1,280 @@
+/*
+ * Himnodia IBGI — Bloque 4: Lenguaje visual unificado para Repertorio (/repertorio, /repertorio/[id], /confirmar)
+ * Construido sobre tokens de ui-core y la paleta editorial verde bosque de Himnodia (estándar MSC).
+ */
+
+/* 1. Shell y cabecera del calendario anual */
+.repertoire-shell {
+  background: var(--h-surface-app);
+  color: var(--h-ink);
+  font-family: var(--h-font-ui);
+}
+
+.repertoire-main {
+  width: 100%;
+  min-width: 0;
+}
+
+.repertoire-header {
+  border-bottom: 1px solid var(--h-line-soft);
+  padding-bottom: 18px;
+}
+
+.repertoire-header h1 {
+  font-family: var(--h-font-ui);
+  font-weight: 700;
+  letter-spacing: -0.028em;
+  color: var(--h-ink);
+}
+
+.repertoire-header .eyebrow {
+  color: var(--h-ink-muted);
+  font-weight: 650;
+  letter-spacing: 0.12em;
+}
+
+.repertoire-header > div > p:last-child {
+  color: var(--h-ink-soft);
+  font-size: 13.5px;
+}
+
+/* 2. Barra de meses estilo segmentado limpio */
+.repertoire-month-bar {
+  background: var(--h-surface-card);
+  border: 1px solid var(--h-line-soft);
+  border-radius: var(--h-radius-md);
+  box-shadow: var(--h-shadow-xs);
+  padding: 6px;
+}
+
+.repertoire-arrow {
+  border: 1px solid transparent;
+  border-radius: var(--h-radius-sm);
+  color: var(--h-ink-soft);
+  background: transparent;
+  transition: background var(--h-duration-fast) ease, color var(--h-duration-fast) ease;
+}
+
+.repertoire-arrow:hover {
+  background: var(--h-surface-subtle);
+  color: var(--h-ink);
+}
+
+.repertoire-months button {
+  font-family: var(--h-font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--h-ink-soft);
+  border-radius: var(--h-radius-sm);
+  transition: background var(--h-duration-fast) ease, color var(--h-duration-fast) ease;
+}
+
+.repertoire-months button:hover {
+  background: var(--h-surface-subtle);
+  color: var(--h-ink);
+}
+
+.repertoire-months button.active {
+  background: var(--h-brand);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: var(--h-shadow-xs);
+}
+
+/* Alertas ui-core en calendario */
+.repertoire-alert {
+  margin-bottom: 14px;
+}
+
+/* 3. Panel del calendario mensual y panel lateral del día */
+.repertoire-calendar-panel,
+.repertoire-day-panel {
+  background: var(--h-surface-card);
+  border: 1px solid var(--h-line-soft);
+  border-radius: var(--h-radius-lg);
+  box-shadow: var(--h-shadow-sm);
+}
+
+.repertoire-calendar-heading h2,
+.repertoire-day-heading h2 {
+  font-family: var(--h-font-ui);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--h-ink);
+}
+
+.repertoire-weekday {
+  color: var(--h-ink-muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.repertoire-day {
+  border-color: var(--h-line-soft);
+  border-radius: var(--h-radius-sm);
+  background: var(--h-surface-card);
+  transition: border-color var(--h-duration-fast) ease, background var(--h-duration-fast) ease, box-shadow var(--h-duration-fast) ease;
+}
+
+.repertoire-day:hover {
+  border-color: var(--h-line);
+  background: var(--h-surface-subtle);
+}
+
+.repertoire-day.selected {
+  border-color: var(--h-brand);
+  background: color-mix(in srgb, var(--h-brand-soft) 55%, var(--h-surface-card));
+  box-shadow: inset 0 0 0 1px var(--h-brand);
+}
+
+.repertoire-day.selected > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  background: var(--h-brand);
+  color: #ffffff;
+  font-weight: 650;
+  border-radius: var(--h-radius-full);
+}
+
+/* 4. Tarjetas de actividades del día */
+.repertoire-event {
+  background: var(--h-surface-card);
+  border: 1px solid var(--h-line-soft);
+  border-radius: var(--h-radius-md);
+  box-shadow: var(--h-shadow-xs);
+  transition: border-color var(--h-duration-fast) ease, box-shadow var(--h-duration-fast) ease;
+}
+
+.repertoire-event:hover {
+  border-color: var(--h-line);
+  box-shadow: var(--h-shadow-sm);
+}
+
+.repertoire-event-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.repertoire-event-kind {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--h-ink-muted);
+  margin-right: auto;
+}
+
+.repertoire-event h3 {
+  font-family: var(--h-font-ui);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--h-ink);
+}
+
+.repertoire-event dl {
+  border-top: 1px solid var(--h-line-soft);
+  border-bottom: 1px solid var(--h-line-soft);
+}
+
+.repertoire-event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 5. Planificador de evento (/repertorio/[id] y /ver) */
+.planner-shell,
+.repertoire-viewer-shell {
+  background: var(--h-surface-app);
+  color: var(--h-ink);
+  font-family: var(--h-font-ui);
+}
+
+.planner-header {
+  background: var(--h-surface-card);
+  border-bottom: 1px solid var(--h-line-soft);
+  box-shadow: var(--h-shadow-xs);
+}
+
+.planner-event-heading h1 {
+  font-family: var(--h-font-ui);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--h-ink);
+}
+
+.planner-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.planner-tabs {
+  background: var(--h-surface-card);
+  border-bottom: 1px solid var(--h-line-soft);
+}
+
+.planner-tabs button {
+  font-family: var(--h-font-ui);
+  font-weight: 550;
+  color: var(--h-ink-soft);
+}
+
+.planner-tabs button.active,
+.planner-tabs button[aria-selected='true'] {
+  color: var(--h-brand);
+  border-bottom-color: var(--h-brand);
+  font-weight: 650;
+}
+
+.planner-section-card,
+.planner-card,
+.repertoire-viewer-card {
+  background: var(--h-surface-card);
+  border: 1px solid var(--h-line-soft);
+  border-radius: var(--h-radius-lg);
+  box-shadow: var(--h-shadow-sm);
+}
+
+.planner-more-button {
+  min-width: 36px;
+  min-height: 36px;
+  border: 1px solid var(--h-line);
+  border-radius: var(--h-radius-sm);
+  background: var(--h-surface-card);
+  color: var(--h-ink-soft);
+}
+
+.planner-more-button:hover {
+  background: var(--h-surface-subtle);
+  color: var(--h-ink);
+}
+
+.planner-more-menu {
+  background: var(--h-surface-card);
+  border: 1px solid var(--h-line);
+  border-radius: var(--h-radius-md);
+  box-shadow: var(--ui-shadow-lg, var(--h-shadow-md));
+}
+
+/* 6. Móvil 390px: controles cómodos y sin desbordamiento */
+@media (max-width: 640px) {
+  .repertoire-event-actions > * {
+    flex: 1 1 auto;
+  }
+
+  .planner-header-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}

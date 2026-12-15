@@ -20,7 +20,6 @@ import {
   Plus,
   Printer,
   Save,
-  Send,
   Trash2,
   Type,
   Users,
@@ -28,6 +27,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { jsonString, readJsonRecord } from '../../../lib/http-json';
+import { Badge, Button } from '../../../lib/ui-core';
 import { downloadRepertoireImage } from '../../../lib/repertoire-canvas';
 import {
   INSTRUMENT_ROLES,
@@ -968,8 +968,10 @@ export default function EventPlanner({
     <main className="planner-shell">
       {/* Top Header */}
       <header className="planner-header">
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
+          icon="arrow-left"
           className="planner-back"
           onClick={() => {
             if (isDirty) {
@@ -979,8 +981,8 @@ export default function EventPlanner({
             }
           }}
         >
-          <ArrowLeft size={16} /> Calendario
-        </button>
+          Calendario
+        </Button>
         <div className="planner-event-heading">
           <p className="eyebrow">{kindLabel(data.event.kind).toUpperCase()}</p>
           <h1>{data.event.title}</h1>
@@ -993,9 +995,11 @@ export default function EventPlanner({
           </p>
         </div>
         <div className="planner-header-actions">
-          <span className={`repertoire-status status-${data.event.status}`}>{statusLabel(data.event.status)}</span>
-          {isDirty && <span className="repertoire-badge-type type-dirty">Cambios sin guardar</span>}
-          {data.event.isHistoricalRecord && <span className="repertoire-badge-type type-historical">Histórico</span>}
+          <Badge tone={data.event.status === 'published' ? 'success' : data.event.status === 'completed' ? 'info' : data.event.status === 'cancelled' ? 'danger' : 'neutral'} size="sm" dot>
+            {statusLabel(data.event.status)}
+          </Badge>
+          {isDirty && <Badge tone="warning" size="sm" dot>Cambios sin guardar</Badge>}
+          {data.event.isHistoricalRecord && <Badge tone="neutral" size="sm">Histórico</Badge>}
           {canEdit && (
             <>
               <div className="planner-more-wrap" ref={actionsRef}>
@@ -1023,32 +1027,34 @@ export default function EventPlanner({
               </div>
               {data.event.status === 'draft' ? (
                 <>
-                  <button
-                    type="button"
-                    className="secondary"
+                  <Button
+                    variant="outlined"
+                    size="sm"
+                    icon="check"
                     disabled={busy || loading || !data}
                     onClick={() => void saveAllAndExit()}
                   >
-                    <Save size={14} /> Guardar borrador
-                  </button>
-                  <button
-                    type="button"
-                    className="primary planner-publish-action"
+                    Guardar borrador
+                  </Button>
+                  <Button
+                    size="sm"
+                    icon="send"
+                    className="planner-publish-action"
                     disabled={busy || loading || !data}
                     onClick={() => void publishAllAndExit()}
                   >
-                    <Send size={14} /> Publicar repertorio
-                  </button>
+                    Publicar repertorio
+                  </Button>
                 </>
               ) : (
-                <button
-                  type="button"
-                  className="primary"
+                <Button
+                  size="sm"
+                  icon="check"
                   disabled={busy || loading || !data}
                   onClick={() => void saveAllAndExit()}
                 >
-                  <Save size={14} /> Guardar cambios
-                </button>
+                  Guardar cambios
+                </Button>
               )}
             </>
           )}

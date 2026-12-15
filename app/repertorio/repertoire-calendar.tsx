@@ -1,12 +1,12 @@
 'use client';
 
 import { type EventKind, EVENT_KINDS, eventKindLabel } from '../../lib/event-kinds';
-import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Church, Clock3, Copy, MapPin, MoreHorizontal, Music2, Plus, Trash2, UsersRound, X } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Church, Clock3, Copy, MapPin, MoreHorizontal, Music2, Trash2, UsersRound, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { readJsonRecord, jsonString } from '../../lib/http-json';
 import { repertoireEventPath } from '../../lib/repertoire-paths';
-import { AppLink } from '../ui/app-link';
+import { Alert, Badge, Button, EmptyState } from '../../lib/ui-core';
 import { ConfirmationDialog, useDialogFocus } from '../ui/confirmation-dialog';
 import { ResponsiveSidebar } from '../ui/responsive-sidebar';
 import { EventDetailsDialog } from './event-details-dialog';
@@ -156,7 +156,7 @@ export default function RepertoireCalendar({ canEdit, displayName, role, initial
     <section className="repertoire-main">
       <header className="repertoire-header">
         <div><p className="eyebrow">PLANIFICACIÓN MUSICAL</p><h1>Repertorio {cursor.getFullYear()}</h1><p>Actividades del ministerio de música.</p></div>
-        {canEdit&&<button className="primary repertoire-create" onClick={()=>setCreateOpen(true)}><Plus size={16}/> Crear actividad</button>}
+        {canEdit&&<Button icon="plus" size="sm" onClick={()=>setCreateOpen(true)}>Crear actividad</Button>}
       </header>
 
       <div className="repertoire-month-bar">
@@ -165,8 +165,8 @@ export default function RepertoireCalendar({ canEdit, displayName, role, initial
         <button className="repertoire-arrow" aria-label="Mes siguiente" onClick={()=>moveMonth(1)}><ChevronRight size={17}/></button>
       </div>
 
-      {notice&&<div className="repertoire-notice" role="status">{notice}<button aria-label="Cerrar aviso" onClick={()=>setNotice('')}>×</button></div>}
-      {error&&<div className="repertoire-error" role="alert">{error}<button onClick={()=>void loadEvents()}>Reintentar</button></div>}
+      {notice&&<Alert className="repertoire-alert" tone="success" onClose={()=>setNotice('')}>{notice}</Alert>}
+      {error&&<Alert className="repertoire-alert" tone="danger" actions={<Button size="sm" variant="outlined" onClick={()=>void loadEvents()}>Reintentar</Button>}>{error}</Alert>}
 
       <div className="repertoire-workspace">
         <section className="repertoire-calendar-panel" aria-busy={loading}>
@@ -185,7 +185,7 @@ export default function RepertoireCalendar({ canEdit, displayName, role, initial
 
         <aside className="repertoire-day-panel">
           <div className="repertoire-day-heading"><p className="eyebrow">FECHA SELECCIONADA</p><h2>{formatSelectedDate(selectedDate)}</h2></div>
-{loading?<p className="repertoire-empty">Cargando actividades…</p>:selectedEvents.length===0?<div className="repertoire-empty"><CalendarDays size={24}/><b>No hay actividades</b><p>Esta fecha todavía está libre.</p>{canEdit&&<button className="secondary" onClick={()=>setCreateOpen(true)}>Crear aquí</button>}</div>:<div className="repertoire-event-list">{selectedEvents.map(event=><article key={event.id} className={`repertoire-event event-${event.kind}`}><div className="repertoire-event-top"><span>{kindLabel(event.kind)}</span>{event.isHistoricalRecord&&<span className="repertoire-badge-historical">Histórico</span>}<small className={`repertoire-status status-${event.status}`}>{statusLabel(event.status)}</small></div><h3>{event.title}</h3><p><Clock3 size={13}/>{formatEventRange(event)}</p>{event.location&&<p><MapPin size={13}/>{event.location}</p>}<dl><div><dt>Canciones</dt><dd>{event.songCount}</dd></div><div><dt>Secciones</dt><dd>{event.sectionCount}</dd></div></dl><div className="repertoire-event-actions">{['published','completed'].includes(event.status)&&<AppLink className="primary repertoire-view-link" href={repertoireEventPath(event,true)}>Ver repertorio</AppLink>}{canEdit&&event.kind!=='rehearsal'&&['published','completed'].includes(event.status)&&<AppLink className="secondary repertoire-confirm-link" href={`${repertoireEventPath(event)}/confirmar`}><CheckCircle2 size={14}/>{event.status==='completed'?'Revisar asistencia y repertorio':'Confirmar asistencia y repertorio'}</AppLink>}{canEdit&&(hasEventPassed(event)?<button className="secondary repertoire-prepare-link" type="button" onClick={()=>setPastEditEvent(event)}>{event.status==='draft'?'Preparar contenido':'Editar contenido'}</button>:<AppLink className="secondary repertoire-prepare-link" href={repertoireEventPath(event)}>{event.status==='draft'?'Preparar contenido':'Editar contenido'}</AppLink>)}{canEdit&&<div className="repertoire-more-actions"><button className="secondary repertoire-more-trigger" aria-expanded={actionsEventId===event.id} aria-label={`Más acciones para ${event.title}`} onClick={()=>setActionsEventId(actionsEventId===event.id?null:event.id)}><MoreHorizontal size={17}/> Más acciones</button>{actionsEventId===event.id&&<div className="repertoire-more-menu"><button onClick={click=>{click.currentTarget.closest('.repertoire-more-actions')?.querySelector<HTMLButtonElement>('.repertoire-more-trigger')?.focus();setActionsEventId(null);setDetailsEvent(event)}}><CalendarDays size={14}/> Editar horario y lugar</button><button onClick={()=>{setActionsEventId(null);openDuplicate(event)}}><Copy size={14}/> Duplicar</button><button className="danger" onClick={()=>{setActionsEventId(null);setRemoveEvent(event);setDeletePhrase('')}}><Trash2 size={14}/> Eliminar</button></div>}</div>}</div></article>)}</div>}
+{loading?<p className="repertoire-empty">Cargando actividades…</p>:selectedEvents.length===0?<EmptyState icon="calendar" title="No hay actividades" action={canEdit?<Button size="sm" variant="outlined" icon="plus" onClick={()=>setCreateOpen(true)}>Crear aquí</Button>:undefined}>Esta fecha todavía está libre.</EmptyState>:<div className="repertoire-event-list">{selectedEvents.map(event=><article key={event.id} className={`repertoire-event event-${event.kind}`}><div className="repertoire-event-top"><span className="repertoire-event-kind">{kindLabel(event.kind)}</span>{event.isHistoricalRecord&&<Badge tone="neutral" size="sm">Histórico</Badge>}<Badge tone={statusTone(event.status)} size="sm" dot>{statusLabel(event.status)}</Badge></div><h3>{event.title}</h3><p><Clock3 size={13}/>{formatEventRange(event)}</p>{event.location&&<p><MapPin size={13}/>{event.location}</p>}<dl><div><dt>Canciones</dt><dd>{event.songCount}</dd></div><div><dt>Secciones</dt><dd>{event.sectionCount}</dd></div></dl><div className="repertoire-event-actions">{['published','completed'].includes(event.status)&&<Button size="sm" href={repertoireEventPath(event,true)}>Ver repertorio</Button>}{canEdit&&event.kind!=='rehearsal'&&['published','completed'].includes(event.status)&&<Button size="sm" variant="outlined" icon="check-circle" href={`${repertoireEventPath(event)}/confirmar`}>{event.status==='completed'?'Revisar asistencia y repertorio':'Confirmar asistencia y repertorio'}</Button>}{canEdit&&(hasEventPassed(event)?<Button size="sm" variant="outlined" onClick={()=>setPastEditEvent(event)}>{event.status==='draft'?'Preparar contenido':'Editar contenido'}</Button>:<Button size="sm" variant="outlined" href={repertoireEventPath(event)}>{event.status==='draft'?'Preparar contenido':'Editar contenido'}</Button>)}{canEdit&&<div className="repertoire-more-actions"><button className="secondary repertoire-more-trigger" aria-expanded={actionsEventId===event.id} aria-label={`Más acciones para ${event.title}`} onClick={()=>setActionsEventId(actionsEventId===event.id?null:event.id)}><MoreHorizontal size={17}/> Más acciones</button>{actionsEventId===event.id&&<div className="repertoire-more-menu"><button onClick={click=>{click.currentTarget.closest('.repertoire-more-actions')?.querySelector<HTMLButtonElement>('.repertoire-more-trigger')?.focus();setActionsEventId(null);setDetailsEvent(event)}}><CalendarDays size={14}/> Editar horario y lugar</button><button onClick={()=>{setActionsEventId(null);openDuplicate(event)}}><Copy size={14}/> Duplicar</button><button className="danger" onClick={()=>{setActionsEventId(null);setRemoveEvent(event);setDeletePhrase('')}}><Trash2 size={14}/> Eliminar</button></div>}</div>}</div></article>)}</div>}
         </aside>
       </div>
     </section>
@@ -271,4 +271,5 @@ function formatEventRange(event:CalendarEvent){const start=formatTime(event.star
 function hasEventPassed(event:CalendarEvent){return new Date(event.endsAt??event.startsAt).getTime()<Date.now();}
 function kindLabel(kind:EventKind){return eventKindLabel(kind);}
 function statusLabel(status:EventStatus){return status==='draft'?'Borrador':status==='published'?'Publicado':status==='cancelled'?'Cancelado':'Realizado';}
+function statusTone(status:EventStatus):'neutral'|'success'|'danger'|'info'{return status==='published'?'success':status==='completed'?'info':status==='cancelled'?'danger':'neutral';}
 function DeletePhraseField({value,onChange}:{value:string;onChange:(value:string)=>void}){return <label className="repertoire-confirm-field"><span>Escribe BORRAR para confirmar</span><input value={value} autoComplete="off" spellCheck={false} onChange={event=>onChange(event.target.value)} placeholder="BORRAR"/></label>;}

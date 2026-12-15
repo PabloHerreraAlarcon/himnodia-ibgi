@@ -6,6 +6,7 @@ import './styles/himnodia-palette.css';
 import './styles/shell-menu.css';
 import './styles/catalog.css';
 import './styles/modals.css';
+import './styles/repertoire.css';
 import { RecoveryBridge } from './auth/recovery-bridge';
 import { HimnodiaUiProvider } from './ui/himnodia-ui-provider';
 const geist=Geist({variable:'--font-sans',subsets:['latin']}); const lora=Lora({variable:'--font-serif',subsets:['latin']});
