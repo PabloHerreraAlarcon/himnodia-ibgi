@@ -1,9 +1,10 @@
 'use client';
 
-import { Camera, Check, KeyRound, Trash2, UserRound } from 'lucide-react';
+import { KeyRound, UserRound } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { jsonString, readJsonRecord } from '../../lib/http-json';
 import { optimizeProfileImage } from '../../lib/profile-image-client';
+import { Alert, Badge, Button } from '../../lib/ui-core';
 import { ageFromBirthDate, formatBirthDate, userDisplayName, userInitials } from '../../lib/user-profile';
 import styles from './profile.module.css';
 
@@ -107,12 +108,12 @@ export default function ProfileEditor({ profile }: ProfileEditorProps) {
       <div className={styles.identityCopy}>
         <div className={styles.nameLine}>
           <h2 id="profile-name">{displayName}</h2>
-          {profile.musicalCode&&<span className={styles.musicalCode} title="Nomenclatura musical">{profile.musicalCode}</span>}
+          {profile.musicalCode&&<Badge tone="neutral" size="sm" title="Nomenclatura musical">{profile.musicalCode}</Badge>}
         </div>
-        <span className={styles.rolePill}><i aria-hidden="true"/>{profile.roleLabel}</span>
+        <Badge tone="brand" size="sm" dot>{profile.roleLabel}</Badge>
         <div className={styles.photoActions}>
-          <button type="button" className="primary" disabled={busy} onClick={()=>inputRef.current?.click()}><Camera size={15}/> Cambiar foto</button>
-          <button type="button" className="secondary" disabled={busy||avatarMissing} onClick={removePhoto}><Trash2 size={14}/> Quitar</button>
+          <Button size="sm" icon="upload" disabled={busy} onClick={()=>inputRef.current?.click()}>Cambiar foto</Button>
+          <Button size="sm" variant="outlined" icon="trash" disabled={busy||avatarMissing} onClick={removePhoto}>Quitar</Button>
         </div>
         <small>JPG, PNG o WebP · Recorte cuadrado y conversión automática a WebP.</small>
       </div>
@@ -130,8 +131,8 @@ export default function ProfileEditor({ profile }: ProfileEditorProps) {
       <button type="button" className={tab==='security'?styles.active:''} onClick={()=>setTab('security')}><KeyRound size={16}/> Seguridad</button>
     </nav>
 
-    {error&&<div className={styles.error} role="alert">{error}</div>}
-    {notice&&<div className={styles.notice} role="status"><Check size={15}/>{notice}</div>}
+    {error&&<Alert className="profile-alert" tone="danger" onClose={()=>setError('')}>{error}</Alert>}
+    {notice&&<Alert className="profile-alert" tone="success" onClose={()=>setNotice('')}>{notice}</Alert>}
 
     {tab==='personal'?<form className={styles.panel} onSubmit={saveProfile}>
       <div className={styles.panelHeading}><div><p className="eyebrow">INFORMACIÓN PERSONAL</p><h2>Datos de tu cuenta</h2></div><p>Estos datos identifican tu perfil dentro del equipo de alabanza.</p></div>
@@ -141,10 +142,10 @@ export default function ProfileEditor({ profile }: ProfileEditorProps) {
         <label><span>Fecha de nacimiento <small>Opcional</small></span><input value={birthDate} onChange={event=>setBirthDate(event.target.value)} type="date" autoComplete="bday"/></label>
         <label><span>Correo electrónico</span><input value={profile.email} readOnly aria-readonly="true"/></label>
       </div>
-      <div className={styles.formFooter}><p>El correo y el rol solo pueden ser administrados desde Usuarios y roles.</p><button className="primary" disabled={busy} type="submit">{busy?'Guardando…':'Guardar cambios'}</button></div>
+      <div className={styles.formFooter}><p>El correo y el rol solo pueden ser administrados desde Usuarios y roles.</p><Button size="sm" loading={busy} type="submit">{busy?'Guardando…':'Guardar cambios'}</Button></div>
     </form>:<section className={styles.panel}>
       <div className={styles.panelHeading}><div><p className="eyebrow">ACCESO SEGURO</p><h2>Contraseña y sesión</h2></div><p>La contraseña se administra de forma segura mediante el servicio de autenticación.</p></div>
-      <article className={styles.securityRow}><div><KeyRound size={19}/><span><b>Cambiar contraseña</b><small>Recibirás un enlace seguro en {profile.email}.</small></span></div><a className="secondary" href="/recuperar-contrasena">Solicitar enlace</a></article>
+      <article className={styles.securityRow}><div><KeyRound size={19}/><span><b>Cambiar contraseña</b><small>Recibirás un enlace seguro en {profile.email}.</small></span></div><Button size="sm" variant="outlined" href="/recuperar-contrasena">Solicitar enlace</Button></article>
     </section>}
   </div>;
 }

@@ -1,0 +1,170 @@
+/*
+ * Himnodia IBGI — Bloque 5: Lenguaje visual unificado para /admin, /perfil y /estadisticas
+ * Construido sobre tokens de ui-core y la paleta editorial verde bosque de Himnodia (estándar MSC).
+ */
+
+/* 1. Administración (/admin y /admin/limpiezas) */
+.admin-page-shell,
+.admin-workspace {
+  background: var(--h-surface-app);
+  color: var(--h-ink);
+  font-family: var(--h-font-ui);
+}
+
+.admin-header {
+  border-bottom: 1px solid var(--h-line-soft);
+  padding-bottom: 18px;
+}
+
+.admin-header h1 {
+  font-family: var(--h-font-ui);
+  font-weight: 700;
+  letter-spacing: -0.028em;
+  color: var(--h-ink);
+}
+
+.admin-header .eyebrow {
+  color: var(--h-ink-muted);
+  font-weight: 650;
+  letter-spacing: 0.12em;
+}
+
+.signed-user {
+  border: 1px solid var(--h-line-soft);
+  background: var(--h-surface-card);
+  box-shadow: var(--h-shadow-xs);
+}
+
+.stat-grid article,
+.admin-card,
+.security-card,
+.security-controls article,
+.activity-stats article,
+.activity-card {
+  background: var(--h-surface-card);
+  border: 1px solid var(--h-line-soft);
+  border-radius: var(--h-radius-lg);
+  box-shadow: var(--h-shadow-sm);
+}
+
+.stat-grid small,
+.activity-stats small {
+  color: var(--h-ink-muted);
+  font-weight: 650;
+  letter-spacing: 0.1em;
+}
+
+.stat-grid strong,
+.activity-stats strong {
+  font-family: var(--h-font-ui);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--h-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.card-title h2,
+.admin-overview h2,
+.security-controls h2,
+.activity-intro h2,
+.musical-profile-editor h3 {
+  font-family: var(--h-font-ui);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--h-ink);
+}
+
+.admin-shortcuts a {
+  background: var(--h-surface-subtle);
+  border: 1px solid var(--h-line-soft);
+  border-radius: var(--h-radius-md);
+  transition: border-color var(--h-duration-fast) ease, background var(--h-duration-fast) ease, box-shadow var(--h-duration-fast) ease;
+}
+
+.admin-shortcuts a:hover {
+  border-color: var(--h-line);
+  background: var(--h-surface-card);
+  box-shadow: var(--h-shadow-xs);
+}
+
+.admin-shortcuts b {
+  font-family: var(--h-font-ui);
+  font-weight: 650;
+  font-size: 15px;
+  color: var(--h-ink);
+}
+
+.admin-alert {
+  margin-bottom: 16px;
+}
+
+.user-table {
+  border-top: 1px solid var(--h-line-soft);
+}
+
+.user-head {
+  color: var(--h-ink-muted);
+  font-weight: 650;
+  letter-spacing: 0.08em;
+}
+
+.user-row {
+  border-bottom: 1px solid var(--h-line-soft);
+}
+
+.role-pill,
+.status-select,
+.invite-form input,
+.invite-form select,
+.musical-profile-editor select,
+.musical-profile-editor input[type='text'],
+.musical-profile-editor input:not([type]) {
+  border: 1px solid var(--h-line);
+  border-radius: 8px;
+  background: var(--h-surface-card);
+  color: var(--h-ink);
+  font-family: var(--h-font-ui);
+  transition: border-color var(--h-duration-fast) ease, box-shadow var(--h-duration-fast) ease;
+}
+
+.role-pill:focus-visible,
+.status-select:focus-visible,
+.invite-form input:focus-visible,
+.invite-form select:focus-visible,
+.musical-profile-editor select:focus-visible,
+.musical-profile-editor input:focus-visible {
+  border-color: var(--h-brand);
+  outline: none;
+  box-shadow: var(--h-ring);
+}
+
+.invite-form,
+.musical-profile-editor {
+  background: var(--h-surface-subtle);
+  border: 1px solid var(--h-line-soft);
+  border-radius: var(--h-radius-md);
+}
+
+/* 2. Indicadores / Estadísticas (/estadisticas) */
+.stats-alert-banner {
+  margin-bottom: 18px;
+}
+
+/* 3. Perfil (/perfil) */
+.profile-alert {
+  margin-bottom: 14px;
+}
+
+/* 4. Móvil 390px: accesibilidad táctil y cero desbordamiento */
+@media (max-width: 640px) {
+  .card-title {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .admin-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+}
