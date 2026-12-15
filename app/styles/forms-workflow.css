@@ -1,0 +1,179 @@
+/*
+ * Himnodia IBGI — Bloque 6: Lenguaje visual unificado para Borradores, Archivo, Papelera y Formulario de canciones
+ * Construido sobre tokens de ui-core y la paleta editorial verde bosque de Himnodia (estándar MSC).
+ */
+
+/* 1. Borradores, Archivo y Papelera */
+.trash-shell,
+.lifecycle-shell {
+  background: var(--h-surface-app);
+  color: var(--h-ink);
+  font-family: var(--h-font-ui);
+}
+
+.trash-header {
+  background: var(--h-surface-card);
+  border-bottom: 1px solid var(--h-line-soft);
+  box-shadow: var(--h-shadow-xs);
+}
+
+.trash-content h1,
+.lifecycle-content h1 {
+  font-family: var(--h-font-ui);
+  font-weight: 700;
+  letter-spacing: -0.028em;
+  color: var(--h-ink);
+}
+
+.trash-card {
+  background: var(--h-surface-card);
+  border: 1px solid var(--h-line-soft);
+  border-radius: var(--h-radius-lg);
+  box-shadow: var(--h-shadow-sm);
+}
+
+.trash-row {
+  border-bottom: 1px solid var(--h-line-soft);
+}
+
+.trash-row h2 {
+  font-family: var(--h-font-ui);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--h-ink);
+}
+
+.trash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lifecycle-alert {
+  margin-bottom: 16px;
+}
+
+.lifecycle-search input {
+  border: 1px solid var(--h-line);
+  border-radius: 8px;
+  background: var(--h-surface-card);
+  color: var(--h-ink);
+  font-family: var(--h-font-ui);
+  transition: border-color var(--h-duration-fast) ease, box-shadow var(--h-duration-fast) ease;
+}
+
+.lifecycle-search input:focus-visible {
+  border-color: var(--h-brand);
+  outline: none;
+  box-shadow: var(--h-ring);
+}
+
+/* 2. Formulario de creación y edición de canciones (/hymnos/nuevo y /editar) */
+.composer-shell {
+  background: var(--h-surface-app);
+  color: var(--h-ink);
+  font-family: var(--h-font-ui);
+}
+
+.composer-header {
+  background: var(--h-surface-card);
+  border-bottom: 1px solid var(--h-line-soft);
+  box-shadow: var(--h-shadow-xs);
+}
+
+.composer-guide h1,
+.composer-title h2,
+.section-heading h3 {
+  font-family: var(--h-font-ui);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--h-ink);
+}
+
+.composer-guide > p:not(.eyebrow) {
+  font-family: var(--h-font-ui);
+  color: var(--h-ink-soft);
+  font-size: 14px;
+}
+
+.form-section {
+  background: var(--h-surface-card);
+  border: 1px solid var(--h-line-soft);
+  border-radius: var(--h-radius-lg);
+  box-shadow: var(--h-shadow-sm);
+}
+
+.section-heading {
+  border-bottom: 1px solid var(--h-line-soft);
+}
+
+.section-heading > span {
+  background: var(--h-brand-soft);
+  color: var(--h-brand);
+}
+
+.field input,
+.field select,
+.field textarea,
+.upload-list input,
+.upload-list select,
+.drive-link-list input,
+.drive-link-list select,
+.tag-editor {
+  border: 1px solid var(--h-line);
+  border-radius: 8px;
+  background: var(--h-surface-card);
+  color: var(--h-ink);
+  font-family: var(--h-font-ui);
+  transition: border-color var(--h-duration-fast) ease, box-shadow var(--h-duration-fast) ease;
+}
+
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible,
+.upload-list input:focus-visible,
+.upload-list select:focus-visible,
+.drive-link-list input:focus-visible,
+.drive-link-list select:focus-visible,
+.tag-editor:focus-within {
+  border-color: var(--h-brand);
+  outline: none;
+  box-shadow: var(--h-ring);
+}
+
+.security-note,
+.drive-link-area {
+  background: var(--h-brand-soft);
+  border: 1px solid color-mix(in srgb, var(--h-brand) 18%, var(--h-line-soft));
+  border-radius: var(--h-radius-md);
+}
+
+.form-actions {
+  background: color-mix(in srgb, var(--h-surface-app) 94%, transparent);
+  border-top: 1px solid var(--h-line-soft);
+}
+
+.composer-alert {
+  margin-bottom: 16px;
+}
+
+.composer-saved-card {
+  max-width: 600px;
+  margin: 48px auto;
+  display: grid;
+  gap: 16px;
+}
+
+/* 3. Móvil 390px */
+@media (max-width: 640px) {
+  .trash-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .form-actions {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}
