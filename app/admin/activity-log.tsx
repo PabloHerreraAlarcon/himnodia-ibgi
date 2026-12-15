@@ -2,6 +2,7 @@ import { and, count, countDistinct, desc, eq, inArray, isNotNull, ne, sql, type 
 import { getDb } from '../../db';
 import { auditLog, users } from '../../db/schema';
 import { auditActionsForCategory, auditCategories, describeAudit, roleLabel, type AuditCategory } from '../../lib/audit';
+import { Badge, Button, EmptyState } from '../../lib/ui-core';
 
 const PAGE_SIZE = 50;
 const ranges = [
@@ -64,7 +65,7 @@ export default async function ActivityLog({ params, actors }: { params: Activity
     <section className="activity-card">
       <div className="activity-intro">
         <div><p className="eyebrow">TRAZABILIDAD</p><h2>Historial de acciones</h2><p>Consulta cambios relevantes sin exponer contraseñas, sesiones ni contenido privado.</p></div>
-        <span className="activity-total">{total} {total === 1 ? 'registro' : 'registros'}</span>
+        <Badge tone="neutral" size="sm">{total} {total === 1 ? 'registro' : 'registros'}</Badge>
       </div>
 
       <form className="activity-filters" method="get" action="/admin">
@@ -72,8 +73,8 @@ export default async function ActivityLog({ params, actors }: { params: Activity
         <label><span>Periodo</span><select name="range" defaultValue={range}>{ranges.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
         <label><span>Área</span><select name="category" defaultValue={category}>{auditCategories.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
         <label><span>Persona</span><select name="actor" defaultValue={actor}><option value="all">Todas las personas</option>{actors.map(option => <option key={option.id} value={option.id}>{option.firstName} {option.lastName}</option>)}</select></label>
-        <button type="submit">Aplicar filtros</button>
-        {(range !== '7d' || category !== 'all' || actor !== 'all') && <a href="/admin?section=activity">Limpiar</a>}
+        <Button size="sm" type="submit">Aplicar filtros</Button>
+        {(range !== '7d' || category !== 'all' || actor !== 'all') && <Button size="sm" variant="ghost" href="/admin?section=activity">Limpiar</Button>}
       </form>
 
       {visibleRows.length ? <div className="activity-timeline">
@@ -90,12 +91,12 @@ export default async function ActivityLog({ params, actors }: { params: Activity
             </div>
           </article>;
         })}
-      </div> : <div className="activity-empty"><span>◎</span><h3>No hay actividad para estos filtros</h3><p>Prueba con otro periodo, área o integrante.</p></div>}
+      </div> : <EmptyState icon="history" title="No hay actividad para estos filtros">Prueba con otro periodo, área o integrante.</EmptyState>}
 
       {totalPages > 1 && <nav className="activity-pagination" aria-label="Páginas del registro">
-        {currentPage > 1 ? <a href={pageHref(params, currentPage - 1)}>← Anterior</a> : <span/>}
+        {currentPage > 1 ? <Button size="sm" variant="outlined" icon="chevron-left" href={pageHref(params, currentPage - 1)}>Anterior</Button> : <span/>}
         <small>Página {currentPage} de {totalPages}</small>
-        {currentPage < totalPages ? <a href={pageHref(params, currentPage + 1)}>Siguiente →</a> : <span/>}
+        {currentPage < totalPages ? <Button size="sm" variant="outlined" iconEnd="chevron-right" href={pageHref(params, currentPage + 1)}>Siguiente</Button> : <span/>}
       </nav>}
     </section>
   </section>;
