@@ -2,6 +2,7 @@
 
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Tooltip } from '../../lib/ui-core';
 import { PrimaryNavigation } from './primary-navigation';
 import { SidebarProfile } from './sidebar-profile';
 import { AppLink } from './app-link';
@@ -86,25 +87,20 @@ export function ResponsiveSidebar({
   return <>
     <aside className={`sidebar responsive-sidebar ${expanded ? 'is-expanded' : 'is-collapsed'} ${className}`.trim()}>
       <div className="responsive-sidebar-header">
-        <AppLink href="/" className="responsive-sidebar-brand" aria-label="IBGI, volver a la biblioteca" onClick={onLibraryClick}>
-          <img className="responsive-sidebar-brand-full" src="/brand/ibgi.svg" alt="IBGI"/>
-          <img className="responsive-sidebar-brand-mark" src="/brand/sgv.svg" alt="" aria-hidden="true"/>
+        <AppLink href="/" className="responsive-sidebar-brand" aria-label="Himnodia IBGI, volver a la biblioteca" onClick={onLibraryClick}>
+          <img className="responsive-sidebar-brand-mark" src="/brand/sgv.svg" alt="IBGI"/>
+          <span className="responsive-sidebar-brand-copy">
+            <span className="responsive-sidebar-brand-name">Himnodia</span>
+            <span className="responsive-sidebar-brand-sub">IBGI · Repertorio</span>
+          </span>
         </AppLink>
-        <button
-          type="button"
-          className="responsive-sidebar-toggle"
-          aria-label={expanded ? 'Reducir menú lateral' : 'Expandir menú lateral'}
-          aria-expanded={expanded}
-          onClick={() => setExpanded(value => !value)}
-        >
-          {expanded ? <PanelLeftClose size={18}/> : <PanelLeftOpen size={18}/>}
-        </button>
       </div>
       <PrimaryNavigation
         active={active}
         signedIn={signedIn}
         canEdit={canEdit}
         isAdmin={isAdmin}
+        collapsed={!expanded}
         drafts={drafts}
         archived={archived}
         withNotes={withNotes}
@@ -117,7 +113,20 @@ export function ResponsiveSidebar({
         statisticsActive={returnTo.startsWith('/estadisticas')}
         adminSection={computedAdminSection}
       />
-      <SidebarProfile signedIn={signedIn} displayName={displayName} role={role} returnTo={returnTo} photoUrl={photoUrl}/>
+      <div className="responsive-sidebar-utility">
+        <Tooltip content={expanded ? 'Reducir menú' : 'Expandir menú'} side="right" describes={false}>
+          <button
+            type="button"
+            className="responsive-sidebar-toggle"
+            aria-label={expanded ? 'Reducir menú lateral' : 'Expandir menú lateral'}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(value => !value)}
+          >
+            {expanded ? <PanelLeftClose size={16}/> : <PanelLeftOpen size={16}/>}
+          </button>
+        </Tooltip>
+      </div>
+      <SidebarProfile signedIn={signedIn} collapsed={!expanded} displayName={displayName} role={role} returnTo={returnTo} photoUrl={photoUrl}/>
     </aside>
     <button
       type="button"
