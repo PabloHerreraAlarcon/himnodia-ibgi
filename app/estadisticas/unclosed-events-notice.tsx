@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { CalendarClock, Clock, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, Clock } from 'lucide-react';
+import { Alert, Badge, Button, EmptyState } from '../../lib/ui-core';
 import styles from './statistics.module.css';
 import {
   type UnclosedEventItem,
@@ -19,23 +20,18 @@ export function UnclosedAlertBanner({ events }: { events: UnclosedEventItem[] })
 
   const count = events.length;
   return (
-    <aside className={styles.unclosedAlertBanner} aria-label="Aviso de actividades pendientes de confirmación">
-      <div className={styles.unclosedAlertContent}>
-        <span className={styles.unclosedAlertIcon}>
-          <CalendarClock size={16} />
-        </span>
-        <p>
-          <strong>
-            {count === 1 ? 'Hay 1 actividad pasada sin cerrar.' : `Hay ${count} actividades pasadas sin cerrar.`}
-          </strong>{' '}
-          Sus alabanzas no se reflejan en los indicadores hasta confirmar asistencia y repertorio.
-        </p>
-      </div>
-      <Link href="/estadisticas?vista=events" className={styles.unclosedAlertAction}>
-        <span>Ver en Actividades</span>
-        <ArrowRight size={13} />
-      </Link>
-    </aside>
+    <Alert
+      className="stats-alert-banner"
+      tone="warning"
+      title={count === 1 ? 'Hay 1 actividad pasada sin cerrar.' : `Hay ${count} actividades pasadas sin cerrar.`}
+      actions={
+        <Button size="sm" variant="outlined" iconEnd="arrow-right" href="/estadisticas?vista=events">
+          Ver en Actividades
+        </Button>
+      }
+    >
+      Sus alabanzas no se reflejan en los indicadores hasta confirmar asistencia y repertorio.
+    </Alert>
   );
 }
 
@@ -52,15 +48,11 @@ export function UnclosedEventsCard({ events }: { events: UnclosedEventItem[] }) 
             <h2>Actividades sin cerrar</h2>
             <p className={styles.cardHeaderSub}>Todas las actividades anteriores han sido confirmadas.</p>
           </div>
-          <span className={styles.unclosedAllClearBadge}>Al día</span>
+          <Badge tone="success" size="sm" dot>Al día</Badge>
         </header>
-        <div className={styles.unclosedEmptyState}>
-          <span className={styles.emptyStateIcon}>
-            <CheckCircle2 size={24} />
-          </span>
-          <b>No hay actividades pendientes de cierre</b>
-          <p>Todos los cultos anteriores cuentan con asistencia y alabanzas confirmadas en los indicadores.</p>
-        </div>
+        <EmptyState icon="check-circle" title="No hay actividades pendientes de cierre">
+          Todos los cultos anteriores cuentan con asistencia y alabanzas confirmadas en los indicadores.
+        </EmptyState>
       </section>
     );
   }
@@ -75,9 +67,9 @@ export function UnclosedEventsCard({ events }: { events: UnclosedEventItem[] }) 
           <h2>Actividades sin cerrar</h2>
           <p className={styles.cardHeaderSub}>Ocurrieron pero aún no se confirma su asistencia y repertorio.</p>
         </div>
-        <span className={styles.unclosedPendingCountBadge}>
+        <Badge tone="warning" size="sm" dot>
           {count} {count === 1 ? 'pendiente' : 'pendientes'}
-        </span>
+        </Badge>
       </header>
       <div className={styles.eventList}>
         {events.map(evt => {
@@ -95,9 +87,9 @@ export function UnclosedEventsCard({ events }: { events: UnclosedEventItem[] }) 
                 </small>
               </div>
               <div className={styles.unclosedCardActionCol}>
-                <span className={isPublished ? styles.statusPillPublished : styles.statusPillDraft}>
+                <Badge tone={isPublished ? 'success' : 'neutral'} size="sm" dot>
                   {isPublished ? 'Publicado' : 'Borrador'}
-                </span>
+                </Badge>
                 <span className={isPublished ? styles.actionBtnConfirm : styles.actionBtnDraft}>
                   {isPublished ? 'Confirmar' : 'Completar'}
                   <ArrowRight size={13} />
