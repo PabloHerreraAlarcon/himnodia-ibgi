@@ -1,0 +1,428 @@
+/*
+ * Himnodia IBGI — Bloque 2: Catálogo y Ficha del Himno sobre tokens ui-core
+ * Diseño editorial limpio, verde bosque oscuro + blanco puro + papel cálido.
+ */
+
+/* 1. Topbar alineada exactamente con la altura del header del sidebar (78px) */
+.topbar {
+  min-height: 78px;
+  padding: 16px clamp(20px, 3vw, 40px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--h-space-4);
+  background: var(--h-surface-card);
+  border-bottom: 1px solid var(--h-line-soft);
+}
+
+.topbar .eyebrow {
+  margin: 0 0 2px;
+  color: var(--h-ink-muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+}
+
+.topbar h1 {
+  font-size: clamp(22px, 2.2vw, 26px);
+  line-height: 1.15;
+  color: var(--h-ink);
+}
+
+/* 2. Grid del catálogo y altura exacta bajo topbar */
+.content-grid.fixed-grid {
+  min-height: calc(100dvh - 78px);
+}
+
+/* 3. Panel izquierdo: listado y filtros */
+.fixed-grid .library-panel {
+  background: var(--h-surface-page);
+  padding: 20px clamp(14px, 1.8vw, 22px) 28px;
+}
+
+.library-search .search {
+  width: 100%;
+  height: 40px;
+  margin-bottom: 12px;
+  padding: 0 12px;
+  border: 1px solid var(--h-line);
+  border-radius: var(--h-radius-md);
+  background: var(--h-surface-card);
+  box-shadow: none;
+  transition:
+    border-color var(--h-duration-fast) ease,
+    box-shadow var(--h-duration-fast) ease;
+}
+
+.library-search .search:focus-within {
+  border-color: var(--h-brand);
+  box-shadow: var(--h-ring);
+}
+
+.library-search .search input {
+  font-size: 13px;
+  color: var(--h-ink);
+}
+
+.library-search .search input::placeholder {
+  color: var(--h-ink-muted);
+}
+
+.library-search .search kbd {
+  font-size: 10.5px;
+  font-family: var(--h-font-ui);
+  color: var(--h-ink-muted);
+  background: var(--h-surface-subtle);
+  border: 1px solid var(--h-line);
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+
+/* Filtros de categoría */
+.filter-row {
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.filter {
+  min-height: 32px;
+  padding: 5px 11px;
+  border: 1px solid var(--h-line);
+  border-radius: 8px;
+  background: var(--h-surface-card);
+  color: var(--h-ink-soft);
+  font-size: 12.5px;
+  font-weight: 550;
+  transition:
+    background var(--h-duration-fast) ease,
+    border-color var(--h-duration-fast) ease,
+    color var(--h-duration-fast) ease;
+}
+
+.filter:hover {
+  background: var(--h-surface-hover);
+  border-color: var(--h-line-strong);
+  color: var(--h-ink);
+}
+
+.filter.active {
+  background: var(--h-brand);
+  border-color: var(--h-brand);
+  color: var(--h-ink-on-brand);
+  font-weight: 600;
+}
+
+.filter.active:hover {
+  background: var(--h-brand-hover);
+  border-color: var(--h-brand-hover);
+  color: var(--h-ink-on-brand);
+}
+
+.filter:focus-visible {
+  outline: 2px solid var(--h-brand);
+  outline-offset: 1px;
+}
+
+.library-results-count {
+  margin: 2px 2px 10px;
+  color: var(--h-ink-muted);
+  font-size: 11.5px;
+  font-weight: 550;
+}
+
+/* Filas de canciones: sin saltos de margen, acento lateral verde al seleccionar */
+.song-list {
+  display: grid;
+  gap: 3px;
+  border-top: 0;
+}
+
+.fixed-grid .song-row {
+  width: 100%;
+  margin: 0;
+  padding: 11px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--h-radius-md);
+  background: transparent;
+  transition:
+    background var(--h-duration-fast) ease,
+    border-color var(--h-duration-fast) ease;
+}
+
+.fixed-grid .song-row:hover {
+  margin: 0;
+  width: 100%;
+  padding: 11px 12px;
+  background: var(--h-surface-hover);
+  border-color: transparent;
+}
+
+.fixed-grid .song-row.selected {
+  margin: 0;
+  width: 100%;
+  padding: 11px 12px;
+  background: var(--h-surface-card);
+  border-color: var(--h-brand-border);
+  box-shadow: inset 3px 0 0 var(--h-brand), var(--h-shadow-xs);
+}
+
+.song-index {
+  color: var(--h-ink-muted);
+  font-family: var(--h-font-ui);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.song-row.selected .song-index {
+  color: var(--h-brand);
+}
+
+.song-main b {
+  color: var(--h-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.song-row.selected .song-main b {
+  color: var(--h-brand);
+}
+
+.song-main small {
+  color: var(--h-ink-muted);
+  font-size: 11.5px;
+  margin-top: 2px;
+}
+
+.chevron {
+  color: var(--h-ink-muted);
+  font-size: 16px;
+}
+
+/* Paginación del listado */
+.desktop-song-pagination,
+.mobile-song-pagination {
+  margin-top: 14px;
+}
+
+/* 4. Divisor central sobrio */
+.catalog-splitter {
+  background: linear-gradient(
+    90deg,
+    transparent 6px,
+    var(--h-line-soft) 6px,
+    var(--h-line-soft) 7px,
+    transparent 7px
+  );
+}
+
+.catalog-splitter > span {
+  width: 20px;
+  height: 44px;
+  border: 1px solid var(--h-line);
+  background: var(--h-surface-card);
+  color: var(--h-ink-muted);
+  box-shadow: var(--h-shadow-xs);
+  opacity: 0.65;
+}
+
+.catalog-splitter:hover > span,
+.catalog-splitter:focus-visible > span,
+.resizable-catalog-grid.is-resizing .catalog-splitter > span {
+  opacity: 1;
+  border-color: var(--h-brand-border);
+  background: var(--h-brand-soft);
+  color: var(--h-brand);
+}
+
+/* 5. Panel derecho: ficha del himno */
+.detail-panel {
+  background: var(--h-surface-card);
+  padding: 28px clamp(24px, 3vw, 40px) 32px;
+}
+
+.detail-heading {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+}
+
+.hymn-logo {
+  width: 38px;
+  height: 38px;
+}
+
+.detail-heading .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  color: var(--h-ink-muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+}
+
+.detail-heading h2 {
+  font-size: clamp(22px, 2.2vw, 26px);
+  line-height: 1.15;
+  color: var(--h-ink);
+}
+
+.detail-heading > div > p:last-child {
+  margin: 4px 0 0;
+  color: var(--h-ink-muted);
+  font-size: 13px;
+}
+
+/* Faja de datos musicales (Tonalidad, Compás, Tempo, Año) */
+.facts {
+  margin: 20px 0 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--h-line-soft);
+  border-radius: var(--h-radius-md);
+  background: var(--h-surface-page);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.facts span + span {
+  border-left: 1px solid var(--h-line);
+  padding-left: 14px;
+}
+
+.facts small {
+  color: var(--h-ink-muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+}
+
+.facts b {
+  color: var(--h-ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+/* Identidad editorial */
+.hymn-identity {
+  margin: 0;
+  border: 1px solid var(--h-line-soft);
+  border-radius: var(--h-radius-md);
+  background: var(--h-surface-card);
+}
+
+.hymn-identity > div {
+  padding: 10px 14px;
+}
+
+.hymn-identity dt {
+  color: var(--h-ink-muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+}
+
+.hymn-identity dd {
+  color: var(--h-ink);
+  font-size: 12.5px;
+  font-weight: 550;
+}
+
+/* Chips de clasificación y temáticas */
+.classification-row {
+  padding: 14px 2px 4px;
+}
+
+.theme-block button,
+.participation-chip {
+  min-height: 26px;
+  padding: 4px 10px;
+  border: 1px solid var(--h-brand-border);
+  border-radius: var(--h-radius-full);
+  background: var(--h-brand-soft);
+  color: var(--h-brand);
+  font-size: 11.5px;
+  font-weight: 550;
+}
+
+.theme-block button:hover {
+  background: var(--h-brand-soft-hover);
+  border-color: var(--h-brand-mid);
+}
+
+/* Pestañas de la ficha */
+.tabs {
+  margin-top: 18px;
+  padding: 4px;
+  border: 1px solid var(--h-line-soft);
+  border-radius: var(--h-radius-md);
+  background: var(--h-surface-page);
+}
+
+.tabs button {
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 7px;
+  color: var(--h-ink-soft);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.tabs button:hover {
+  background: var(--h-surface-hover);
+  color: var(--h-ink);
+}
+
+.tabs button.active {
+  background: var(--h-surface-card);
+  border-color: var(--h-line);
+  color: var(--h-brand);
+  font-weight: 650;
+  box-shadow: var(--h-shadow-xs);
+}
+
+/* Letras en Lora serif: claras, sobrias y con aire */
+.lyrics {
+  padding: 24px 4px 16px;
+}
+
+.lyrics .section-label {
+  color: var(--h-ink-muted);
+  font-family: var(--h-font-ui);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.lyrics p {
+  color: var(--h-ink);
+  font-family: var(--h-font-lyrics);
+  font-size: 15.5px;
+  line-height: 1.7;
+}
+
+/* Alertas de feedback en el catálogo */
+.catalog-inline-alert {
+  margin-bottom: 14px;
+}
+
+.catalog-undo-banner {
+  margin: 12px clamp(20px, 3vw, 40px) 0;
+}
+
+@media (max-width: 720px) {
+  .topbar {
+    min-height: auto;
+    padding: 16px;
+  }
+
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 0;
+  }
+
+  .facts span:nth-child(3) {
+    border-left: 0;
+    padding-left: 0;
+  }
+}
