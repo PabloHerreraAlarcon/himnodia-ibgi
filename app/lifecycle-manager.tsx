@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { AppLink as Link } from './ui/app-link';
 import { isJsonRecord, jsonString, readJsonRecord } from '../lib/http-json';
+import { Alert, Badge, Button, EmptyState } from '../lib/ui-core';
 import { ConfirmationDialog } from './ui/confirmation-dialog';
 import { matchesSearchText } from '../lib/search';
 
@@ -64,17 +64,17 @@ export default function LifecycleManager({state}:{state:'draft'|'archived'}){
   };
 
   return <div className="trash-shell lifecycle-shell">
-    <header className="trash-header"><div><p className="eyebrow">GESTIÓN EDITORIAL</p><b>{archived?'Archivo':'Borradores'}</b></div><Link href="/" className="secondary">← Volver a la biblioteca</Link></header>
-    {undo&&<div className="action-toast lifecycle-toast" role="status"><span>{undo.message}</span><button disabled={Boolean(busy)} onClick={undoStatus}>Deshacer</button><button aria-label="Cerrar mensaje" onClick={()=>setUndo(null)}>×</button></div>}
+    <header className="trash-header"><div><p className="eyebrow">GESTIÓN EDITORIAL</p><b>{archived?'Archivo':'Borradores'}</b></div><Button size="sm" variant="outlined" icon="arrow-left" href="/">Volver a la biblioteca</Button></header>
+    {undo&&<Alert className="lifecycle-alert" tone="success" title={undo.message} onClose={()=>setUndo(null)} actions={<Button size="sm" variant="outlined" loading={Boolean(busy)} onClick={undoStatus}>Deshacer</Button>} />}
     <section className="trash-content lifecycle-content">
       <p className="eyebrow">ADMINISTRACIÓN DEL REPERTORIO</p><h1>{archived?'Archivo':'Borradores'}</h1>
       <p>{archived?'Canciones conservadas fuera del repertorio activo. Puedes editarlas o restaurarlas cuando vuelvan a utilizarse.':'Canciones en preparación que todavía no aparecen en la biblioteca principal.'}</p>
-      {error&&<div className="form-alert" role="alert"><b>No pudimos completar la acción</b><span>{error}</span></div>}
-      <div className="lifecycle-toolbar"><label className="lifecycle-search"><span>Buscar</span><input value={query} onChange={event=>setQuery(event.target.value)} placeholder="Buscar por título o autor…"/></label><span className="lifecycle-total">{songs.length} {songs.length===1?'canción':'canciones'}</span></div>
-      <div className="trash-card">{loading?<p className="trash-empty">Cargando…</p>:filtered.length===0?<div className="trash-empty"><b>{query?'No encontramos resultados':archived?'El archivo está vacío':'No hay borradores'}</b><p>{query?'Prueba con otra búsqueda.':archived?'Las canciones que archives aparecerán aquí.':'Crea una canción y elige “Guardar borrador”.'}</p></div>:filtered.map(song=><article className="trash-row" key={song.id}>
+      {error&&<Alert className="lifecycle-alert" tone="danger" title="No pudimos completar la acción" onClose={()=>setError('')}>{error}</Alert>}
+      <div className="lifecycle-toolbar"><label className="lifecycle-search"><span>Buscar</span><input value={query} onChange={event=>setQuery(event.target.value)} placeholder="Buscar por título o autor…"/></label><Badge tone="neutral" size="sm">{songs.length} {songs.length===1?'canción':'canciones'}</Badge></div>
+      <div className="trash-card">{loading?<p className="trash-empty">Cargando…</p>:filtered.length===0?<EmptyState icon="document" title={query?'No encontramos resultados':archived?'El archivo está vacío':'No hay borradores'}>{query?'Prueba con otra búsqueda.':archived?'Las canciones que archives aparecerán aquí.':'Crea una canción y elige “Guardar borrador”.'}</EmptyState>:filtered.map(song=><article className="trash-row" key={song.id}>
         <span className="trash-icon">{archived?'▤':'✎'}</span>
-        <div className="lifecycle-song-info"><span className={`state-badge ${archived?'state-archived':'state-draft'}`}>{archived?'Archivado':'Borrador'}</span><h2>{song.title}</h2><p>{song.authors.join(' · ')||'Autoría pendiente'}</p><small>{archived&&song.archivedAt?`Archivado ${formatDate(song.archivedAt)}`:`Actualizado ${formatDate(song.updatedAt??song.createdAt)}`}{archived&&song.archiveReason?` · ${song.archiveReason}`:''}</small>{!archived&&<MissingData song={song}/>}</div>
-        <div className="trash-actions"><Link className="secondary lifecycle-link" href={`/hymnos/${encodeURIComponent(song.id)}/editar`}>Editar</Link><button className="primary" disabled={busy===song.id} onClick={()=>setPending({song,kind:'status'})}>{archived?'Restaurar':'Publicar'}</button><button className="danger-button" disabled={busy===song.id} onClick={()=>{setPending({song,kind:'trash'});setTrashPhrase('');}}>Papelera</button></div>
+        <div className="lifecycle-song-info"><Badge tone={archived?'neutral':'warning'} size="sm" dot>{archived?'Archivado':'Borrador'}</Badge><h2>{song.title}</h2><p>{song.authors.join(' · ')||'Autoría pendiente'}</p><small>{archived&&song.archivedAt?`Archivado ${formatDate(song.archivedAt)}`:`Actualizado ${formatDate(song.updatedAt??song.createdAt)}`}{archived&&song.archiveReason?` · ${song.archiveReason}`:''}</small>{!archived&&<MissingData song={song}/>}</div>
+        <div className="trash-actions"><Button size="sm" variant="outlined" icon="edit" href={`/hymnos/${encodeURIComponent(song.id)}/editar`}>Editar</Button><Button size="sm" loading={busy===song.id} onClick={()=>setPending({song,kind:'status'})}>{archived?'Restaurar':'Publicar'}</Button><Button size="sm" variant="destructive" icon="trash" disabled={busy===song.id} onClick={()=>{setPending({song,kind:'trash'});setTrashPhrase('');}}>Papelera</Button></div>
       </article>)}</div>
       <p className="trash-note">Solo administradores y coordinadores pueden acceder a esta sección. Todas las transiciones quedan registradas.</p>
     </section>
