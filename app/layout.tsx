@@ -1,7 +1,11 @@
 import type { Metadata } from 'next';
 import { Geist, Lora } from 'next/font/google';
 import './globals.css';
+import './styles/tokens.css';
+import './styles/himnodia-palette.css';
+import './styles/shell-menu.css';
 import { RecoveryBridge } from './auth/recovery-bridge';
+import { HimnodiaUiProvider } from './ui/himnodia-ui-provider';
 const geist=Geist({variable:'--font-sans',subsets:['latin']}); const lora=Lora({variable:'--font-serif',subsets:['latin']});
 export const metadata:Metadata={
   metadataBase:new URL(process.env.NEXT_PUBLIC_SITE_URL??'http://localhost:3000'),
@@ -10,4 +14,19 @@ export const metadata:Metadata={
   openGraph:{title:'Himnodia IBGI',description:'Repertorio congregacional',images:['/og.png']},
   twitter:{card:'summary_large_image',title:'Himnodia IBGI',description:'Repertorio congregacional',images:['/og.png']},
 };
-export default function RootLayout({children}:Readonly<{children:React.ReactNode}>){return <html lang="es"><body className={`${geist.variable} ${lora.variable}`}><RecoveryBridge />{children}</body></html>}
+export default function RootLayout({children}:Readonly<{children:React.ReactNode}>){
+  return (
+    <html lang="es">
+      <head>
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+        <script src="/catalog-split-init.js" />
+      </head>
+      <body className={`${geist.variable} ${lora.variable}`}>
+        <HimnodiaUiProvider>
+          <RecoveryBridge />
+          {children}
+        </HimnodiaUiProvider>
+      </body>
+    </html>
+  );
+}

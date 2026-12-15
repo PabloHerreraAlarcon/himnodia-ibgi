@@ -1,0 +1,82 @@
+/*
+ * Himnodia IBGI — Identidad visual sobre #lib/ui-core (patrón palette.css de MSC)
+ *
+ * Como los tokens de `lib/ui-core` viven dentro de `@layer ui.tokens`, estas declaraciones
+ * sin layer ganan en cascada limpiamente sin `!important` ni guerras de especificidad.
+ *
+ * Paleta Himnodia:
+ *   Marca principal : #35422d (verde bosque oscuro — contraste AAA > 10:1 con blanco)
+ *   Marca hover     : #283321
+ *   Marca suave     : #eef2ea
+ *   Acento reverente: #b89b61 (dorado sutil, usado con moderación)
+ *   Superficies     : #f7f7f4 (papel editorial) / #ffffff (blanco puro)
+ *   Tinta           : #1e231c (carbón) / #676f64 (muted AA)
+ */
+
+:root {
+  /* Tipografía de la librería ui-core: Geist para UI, Lora reservada a letras */
+  --ui-font-body: var(--font-sans), system-ui, -apple-system, sans-serif;
+  --ui-font-heading: var(--font-sans), system-ui, -apple-system, sans-serif;
+
+  /* Color principal de la app en ui-core */
+  --ui-accent-default: #35422d;
+  --ui-color-primary: #35422d;
+  --ui-color-primary-fill: #35422d;
+  --ui-color-primary-foreground: #ffffff;
+  --ui-color-accent: #b89b61;
+  --ui-color-accent-foreground: #1e231c;
+  --ui-color-control-checked: #35422d;
+  --ui-color-control-checked-foreground: #ffffff;
+  --ui-color-link: #35422d;
+  --ui-color-ring: #35422d;
+
+  /* Superficies y tintas en modo claro */
+  &:not([data-theme='dark'], [data-contrast='more']) {
+    --ui-color-page: #f7f7f4;
+    --ui-color-background: #ffffff;
+    --ui-color-card: #ffffff;
+    --ui-color-popover: #ffffff;
+    --ui-color-surface-2: #f2f3ef;
+    --ui-color-muted: #f2f3ef;
+    --ui-color-hover: #eceee8;
+    --ui-color-line: #e4e6df;
+    --ui-color-line-soft: #eff1ec;
+    --ui-color-border: #d9ddd3;
+    --ui-color-foreground: #1e231c;
+    --ui-color-foreground-soft: #4a5247;
+    --ui-color-foreground-faint: #676f64;
+    --ui-color-heading: #1e231c;
+    --ui-color-muted-foreground: #676f64;
+
+    /* Semánticos armónicos con verde bosque */
+    --ui-color-success-strong: #2f6b47;
+    --ui-color-success-subtle: #edf6f0;
+    --ui-color-success-text: #2f6b47;
+    --ui-color-warning-strong: #8f6318;
+    --ui-color-warning-subtle: #fbf5e7;
+    --ui-color-warning-text: #8f6318;
+    --ui-color-danger-strong: #9e2a2b;
+    --ui-color-danger-subtle: #fdf0ef;
+    --ui-color-danger-text: #9e2a2b;
+    --ui-color-destructive: #9e2a2b;
+    --ui-color-destructive-fill: #9e2a2b;
+  }
+}
+
+/* Tooltips sólidos y nítidos de ui-core (patrón MSC) */
+[popover][aria-hidden='true'] {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+
+  & > span {
+    padding: var(--ui-space-4) var(--ui-space-8);
+    color: #ffffff;
+    font-weight: 500;
+    background-color: var(--h-ink);
+    border: 1px solid color-mix(in srgb, #ffffff 14%, transparent);
+    border-radius: var(--ui-radius-base);
+    backdrop-filter: none;
+  }
+}

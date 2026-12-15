@@ -1,0 +1,552 @@
+/*
+ * Himnodia IBGI — Renovación Fase 1: Tipografía UI (Geist) + Shell y Menú Lateral (proporciones MSC)
+ * Superficie blanco puro con línea superior verde bosque (3px), emblema compacto + texto,
+ * ítems de 36px con pastilla activa unificada, toggle discreto abajo y perfil en una sola línea.
+ */
+
+/* 1. Tipografía: Geist para títulos y UI; Lora serif reservada exclusivamente para letras de himnos */
+body {
+  background: var(--h-surface-page);
+  color: var(--h-ink);
+  font-family: var(--h-font-ui);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+.song-main b,
+.stat-grid strong,
+.admin-shortcuts b,
+.security-card h3,
+.activity-stats strong,
+.activity-entry h3,
+.repertoire-empty b,
+.section-heading h3,
+.history h3,
+.director-notes h3 {
+  font-family: var(--h-font-ui);
+  letter-spacing: -0.025em;
+}
+
+h1 {
+  font-weight: 650;
+}
+
+h2 {
+  font-weight: 620;
+}
+
+h3 {
+  font-weight: 600;
+}
+
+/* Letras de himnos: Lora serif para lectura poética y reverente */
+.lyrics p {
+  font-family: var(--h-font-lyrics);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+/* Botones primarios y secundarios planos */
+.primary {
+  background: var(--h-brand);
+  color: var(--h-ink-on-brand);
+  border-radius: var(--h-radius-md);
+  box-shadow: none;
+  transition: background var(--h-duration-fast) ease, border-color var(--h-duration-fast) ease;
+}
+
+.primary:hover {
+  background: var(--h-brand-hover);
+}
+
+.primary:focus-visible {
+  outline: 2px solid var(--h-brand);
+  outline-offset: 2px;
+}
+
+.secondary {
+  background: var(--h-surface-card);
+  color: var(--h-ink);
+  border: 1px solid var(--h-line);
+  border-radius: var(--h-radius-md);
+  transition: background var(--h-duration-fast) ease, border-color var(--h-duration-fast) ease;
+}
+
+.secondary:hover {
+  background: var(--h-brand-soft);
+  border-color: var(--h-brand-border);
+  color: var(--h-brand);
+}
+
+.secondary:focus-visible {
+  outline: 2px solid var(--h-brand);
+  outline-offset: 2px;
+}
+
+/* 2. Sidebar estilo editorial MSC: blanco puro, franja superior de marca 3px, sin padding externo */
+.sidebar,
+.responsive-sidebar,
+.repertoire-rail.responsive-sidebar {
+  background: var(--h-surface-card);
+  border-right: 1px solid var(--h-line-soft);
+}
+
+.responsive-sidebar,
+.repertoire-rail.responsive-sidebar {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  transition:
+    width var(--h-duration-normal) ease,
+    box-shadow var(--h-duration-normal) ease;
+}
+
+/* Header de marca compacto (emblema 38px + Himnodia / IBGI · Repertorio) */
+.responsive-sidebar-header {
+  display: flex;
+  align-items: center;
+  min-height: 78px;
+  margin: 0;
+  padding: 16px 20px;
+  border-top: 3px solid var(--h-brand);
+  border-bottom: 1px solid var(--h-line-soft);
+}
+
+.responsive-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.responsive-sidebar-brand-mark {
+  display: block;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  object-fit: contain;
+}
+
+.responsive-sidebar-brand-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.responsive-sidebar-brand-name {
+  color: var(--h-ink);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.responsive-sidebar-brand-sub {
+  color: var(--h-ink-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* 3. Navegación principal: compacta (36px), limpia y pastilla activa unificada */
+.app-primary-nav {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  padding: 16px 12px;
+  overflow-y: auto;
+}
+
+.app-nav-label {
+  margin: 18px 10px 4px;
+  color: var(--h-ink-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.app-nav-label-first {
+  margin-top: 2px;
+}
+
+.app-primary-nav a,
+.app-primary-nav button {
+  min-height: 36px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--h-ink-soft);
+  font-size: 13px;
+  font-weight: 500;
+  gap: 10px;
+  transition:
+    background var(--h-duration-fast) ease,
+    color var(--h-duration-fast) ease;
+}
+
+.app-primary-nav a:hover,
+.app-primary-nav button:hover {
+  background: var(--h-surface-subtle);
+  color: var(--h-ink);
+}
+
+.app-primary-nav a:focus-visible,
+.app-primary-nav button:focus-visible {
+  outline: 2px solid var(--h-brand);
+  outline-offset: 1px;
+}
+
+/* Contenedor padre + flecha de despliegue: pastilla unificada sin corte visual */
+.app-primary-nav > span,
+.app-nav-parent > span {
+  display: grid;
+  min-width: 0;
+}
+
+.app-nav-parent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30px;
+  align-items: center;
+  border-radius: 8px;
+  transition: background var(--h-duration-fast) ease;
+}
+
+.app-nav-parent:hover {
+  background: var(--h-surface-subtle);
+}
+
+.app-nav-parent a:hover,
+.app-nav-parent > .app-nav-disclosure:hover {
+  background: transparent;
+}
+
+.app-nav-disclosure {
+  width: 30px;
+  min-height: 36px !important;
+  padding: 0 !important;
+  justify-content: center;
+  color: var(--h-ink-muted);
+}
+
+/* Estado activo principal: verde bosque oscuro unificado en toda la fila */
+.app-primary-nav > a.active,
+.app-primary-nav > span > a.active,
+.app-nav-parent:has(a.active) {
+  background: var(--h-brand);
+  color: var(--h-ink-on-brand);
+}
+
+.app-primary-nav > a.active:hover,
+.app-primary-nav > span > a.active:hover,
+.app-nav-parent:has(a.active):hover {
+  background: var(--h-brand-hover);
+}
+
+.app-nav-parent a.active {
+  background: transparent;
+  color: var(--h-ink-on-brand);
+  font-weight: 600;
+}
+
+.app-nav-parent:has(a.active) .app-nav-disclosure,
+.app-nav-parent:has(a.active) .app-nav-icon,
+.app-primary-nav > a.active .app-nav-icon,
+.app-primary-nav > span > a.active .app-nav-icon {
+  color: var(--h-ink-on-brand);
+}
+
+.app-primary-nav > a.active,
+.app-primary-nav > span > a.active {
+  font-weight: 600;
+}
+
+/* Submenús desplegables */
+.app-nav-children {
+  display: grid;
+  gap: 2px;
+  margin: 3px 0 6px 14px;
+  padding-left: 10px;
+  border-left: 1.5px solid var(--h-line);
+}
+
+.app-nav-children a,
+.app-nav-children button {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--h-ink-soft);
+  gap: 9px;
+}
+
+.app-nav-children a.active,
+.app-nav-children button.active {
+  background: var(--h-brand-soft);
+  color: var(--h-brand);
+  font-weight: 600;
+}
+
+.app-nav-children a.active:hover,
+.app-nav-children button.active:hover {
+  background: var(--h-brand-soft-hover);
+  color: var(--h-brand);
+}
+
+.app-nav-children small {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: var(--h-radius-full);
+  background: var(--h-surface-subtle);
+  color: var(--h-ink-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.app-nav-children a.active small,
+.app-nav-children button.active small {
+  background: var(--h-surface-card);
+  color: var(--h-brand);
+}
+
+/* 4. Fila utilitaria discreta para el botón de colapsar (abajo a la derecha, igual que MSC) */
+.responsive-sidebar-utility {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 14px;
+}
+
+.responsive-sidebar-toggle {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--h-ink-muted);
+  cursor: pointer;
+  transition: background var(--h-duration-fast) ease, color var(--h-duration-fast) ease;
+}
+
+.responsive-sidebar-toggle:hover {
+  background: var(--h-surface-subtle);
+  color: var(--h-ink);
+}
+
+.responsive-sidebar-toggle:focus-visible {
+  outline: 2px solid var(--h-brand);
+  outline-offset: 2px;
+}
+
+/* 5. Pie del sidebar (perfil en una sola línea limpia, sin caja recargada) */
+.sidebar-profile {
+  margin-top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px max(12px, env(safe-area-inset-bottom));
+  border: 0;
+  border-top: 1px solid var(--h-line-soft);
+  border-radius: 0;
+  background: var(--h-surface-card);
+  box-shadow: none;
+  overflow: visible;
+}
+
+.sidebar-profile-identity {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 4px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  transition: background var(--h-duration-fast) ease;
+}
+
+.sidebar-profile-identity:is(a):hover {
+  background: var(--h-surface-subtle);
+}
+
+.sidebar-profile-avatar {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--h-line);
+  background: var(--h-surface-subtle);
+  color: var(--h-brand);
+  box-shadow: none;
+  font-family: var(--h-font-ui);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.sidebar-profile-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.sidebar-profile-copy > b {
+  color: var(--h-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.sidebar-profile-copy > span {
+  color: var(--h-ink-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+
+.sidebar-profile > form {
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.sidebar-profile-action,
+.sidebar-profile button.sidebar-profile-action {
+  position: relative;
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--h-ink-muted);
+  cursor: pointer;
+  transition: background var(--h-duration-fast) ease, color var(--h-duration-fast) ease;
+}
+
+.sidebar-profile-action:hover,
+.sidebar-profile button.sidebar-profile-action:hover {
+  background: var(--h-surface-subtle);
+  color: var(--h-ink);
+}
+
+/* 6. Estado colapsado (76px) con tooltips sólidos accesibles */
+.responsive-sidebar.is-collapsed {
+  overflow: visible;
+  padding: 0;
+}
+
+.responsive-sidebar.is-collapsed .responsive-sidebar-header {
+  justify-content: center;
+  padding-inline: 10px;
+}
+
+.responsive-sidebar.is-collapsed .responsive-sidebar-brand {
+  justify-content: center;
+  gap: 0;
+}
+
+.responsive-sidebar.is-collapsed .responsive-sidebar-brand-copy {
+  display: none;
+}
+
+.responsive-sidebar.is-collapsed .app-primary-nav {
+  padding-inline: 10px;
+  overflow: visible;
+}
+
+.responsive-sidebar.is-collapsed .app-primary-nav a {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.responsive-sidebar.is-collapsed .app-nav-parent {
+  display: block;
+}
+
+.responsive-sidebar.is-collapsed .app-nav-disclosure,
+.responsive-sidebar.is-collapsed .app-nav-copy,
+.responsive-sidebar.is-collapsed .app-nav-label,
+.responsive-sidebar.is-collapsed .app-nav-children {
+  display: none;
+}
+
+.responsive-sidebar.is-collapsed .responsive-sidebar-utility {
+  justify-content: center;
+  padding-inline: 10px;
+}
+
+.responsive-sidebar.is-collapsed .sidebar-profile {
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 8px max(12px, env(safe-area-inset-bottom));
+}
+
+.responsive-sidebar.is-collapsed .sidebar-profile-identity {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  padding: 4px;
+}
+
+.responsive-sidebar.is-collapsed .sidebar-profile-copy {
+  display: none;
+}
+
+/* 7. Tablet (721px–1280px) y Móvil (<= 720px) */
+@media (min-width: 721px) and (max-width: 1280px) {
+  .responsive-sidebar,
+  .repertoire-rail.responsive-sidebar {
+    background: var(--h-surface-card);
+    border-right: 1px solid var(--h-line-soft);
+    padding: 0;
+  }
+
+  .responsive-sidebar.is-expanded {
+    width: 244px;
+    padding: 0;
+    box-shadow: var(--h-shadow-lg);
+  }
+
+  .responsive-sidebar-backdrop.is-visible {
+    background: color-mix(in srgb, var(--h-ink) 20%, transparent);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+  }
+}
+
+@media (max-width: 720px) {
+  .mobile-nav {
+    border-top: 1px solid var(--h-line);
+    background: color-mix(in srgb, var(--h-surface-card) 94%, transparent);
+    box-shadow: 0 -6px 20px rgba(24, 30, 22, 0.06);
+  }
+
+  .mobile-nav a {
+    color: var(--h-ink-muted);
+    border-radius: 8px;
+    transition: background var(--h-duration-fast) ease, color var(--h-duration-fast) ease;
+  }
+
+  .mobile-nav a.active {
+    background: var(--h-brand-soft);
+    color: var(--h-brand);
+    font-weight: 650;
+  }
+}

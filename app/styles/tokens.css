@@ -1,0 +1,104 @@
+/*
+ * Himnodia IBGI — Design System Tokens (Fase 1)
+ * Paleta editorial sobria: Verde bosque oscuro + Blanco puro + Papel cálido + Tinta carbón.
+ * Ningún componente nuevo debe declarar colores hex, radios o z-index crudos fuera de esta capa.
+ */
+
+:root {
+  /* Marca (Verde bosque oscuro — contraste AAA > 10:1 con texto blanco) */
+  --h-brand: #35422d;
+  --h-brand-hover: #283321;
+  --h-brand-mid: #4e5e43;
+  --h-brand-soft: #eef2ea;
+  --h-brand-soft-hover: #e3eadc;
+  --h-brand-border: #ced8c7;
+  --h-gold: #b89b61;
+  --h-gold-soft: #f7f2e6;
+
+  /* Superficies */
+  --h-surface-page: #f7f7f4;
+  --h-surface-card: #ffffff;
+  --h-surface-subtle: #f2f3ef;
+  --h-surface-hover: #eceee8;
+  --h-line: #e4e6df;
+  --h-line-soft: #eff1ec;
+  --h-line-strong: #cdd3c7;
+
+  /* Tintas (WCAG AA >= 4.5:1 sobre blanco) */
+  --h-ink: #1e231c;
+  --h-ink-soft: #4a5247;
+  --h-ink-muted: #676f64;
+  --h-ink-on-brand: #ffffff;
+
+  /* Estados semánticos */
+  --h-success: #2f6b47;
+  --h-success-soft: #edf6f0;
+  --h-warning: #8f6318;
+  --h-warning-soft: #fbf5e7;
+  --h-danger: #9e2a2b;
+  --h-danger-hover: #822021;
+  --h-danger-soft: #fdf0ef;
+  --h-info: #2d5573;
+  --h-info-soft: #edf4f9;
+
+  /* Tipografía: Geist (sans) para toda la UI; Lora (serif) reservada para letras de himnos */
+  --h-font-ui: var(--font-sans), system-ui, -apple-system, sans-serif;
+  --h-font-lyrics: var(--font-serif), Georgia, serif;
+
+  /* Escala de espaciado */
+  --h-space-1: 4px;
+  --h-space-2: 8px;
+  --h-space-3: 12px;
+  --h-space-4: 16px;
+  --h-space-5: 20px;
+  --h-space-6: 24px;
+  --h-space-8: 32px;
+
+  /* Radios */
+  --h-radius-sm: 6px;
+  --h-radius-md: 10px;
+  --h-radius-lg: 14px;
+  --h-radius-xl: 18px;
+  --h-radius-full: 999px;
+
+  /* Sombras sutiles (evitar elevación pesada; botones primarios planos) */
+  --h-shadow-xs: 0 1px 2px rgba(24, 30, 22, 0.05);
+  --h-shadow-sm: 0 2px 8px rgba(24, 30, 22, 0.06);
+  --h-shadow-md: 0 10px 28px rgba(24, 30, 22, 0.09);
+  --h-shadow-lg: 0 20px 56px rgba(24, 30, 22, 0.14);
+
+  /* Foco accesible */
+  --h-ring-color: color-mix(in srgb, var(--h-brand) 30%, transparent);
+  --h-ring: 0 0 0 3px var(--h-ring-color);
+
+  /* Capas z-index */
+  --h-z-sticky: 10;
+  --h-z-backdrop: 89;
+  --h-z-sidebar: 90;
+  --h-z-tooltip: 110;
+  --h-z-mobile-nav: 120;
+  --h-z-modal: 200;
+
+  /* Duraciones */
+  --h-duration-fast: 140ms;
+  --h-duration-normal: 200ms;
+  --h-duration-slow: 280ms;
+
+  /* Compatibilidad con aliases históricos de globals.css */
+  --ink: var(--h-ink);
+  --muted: var(--h-ink-muted);
+  --line: var(--h-line);
+  --paper: var(--h-surface-page);
+  --olive: var(--h-brand-mid);
+  --olive-dark: var(--h-brand);
+  --olive-soft: var(--h-brand-soft);
+  --gold: var(--h-gold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --h-duration-fast: 0ms;
+    --h-duration-normal: 0ms;
+    --h-duration-slow: 0ms;
+  }
+}

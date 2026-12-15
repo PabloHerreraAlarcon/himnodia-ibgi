@@ -1,10 +1,11 @@
 'use client';
 
-import { Children, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { Children, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GripVertical } from 'lucide-react';
 import { catalogSplitBounds, clampCatalogSplit, defaultCatalogSplit, DESKTOP_CATALOG_SPLIT } from '../../lib/catalog-split';
 
 const storageKey = 'himnodia:catalog-split';
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export function ResizableCatalogGrid({ children }: { children: ReactNode }) {
   const panels = Children.toArray(children);
@@ -16,7 +17,13 @@ export function ResizableCatalogGrid({ children }: { children: ReactNode }) {
   const [dragging, setDragging] = useState(false);
 
   const containerWidth = () => containerRef.current?.getBoundingClientRect().width ?? (typeof window === 'undefined' ? 1440 : window.innerWidth);
-  const applySplit = (value: number) => { splitPercentRef.current = value; setSplitPercent(value); };
+  const applySplit = (value: number) => {
+    splitPercentRef.current = value;
+    if (typeof document !== 'undefined') {
+      document.documentElement.style.setProperty('--catalog-list-width', `${value}%`);
+    }
+    setSplitPercent(value);
+  };
   const persist = (value: number) => { try { window.localStorage.setItem(storageKey, value.toFixed(3)); } catch { /* El ajuste sigue funcionando aunque el navegador bloquee almacenamiento local. */ } };
   const updateFromClientX = (clientX: number) => {
     const rect = containerRef.current?.getBoundingClientRect();
@@ -29,26 +36,30 @@ export function ResizableCatalogGrid({ children }: { children: ReactNode }) {
     persist(value);
   };
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const frame = window.requestAnimationFrame(() => {
-      const width = container.getBoundingClientRect().width || window.innerWidth;
-      let saved = Number.NaN;
-      try { saved = Number(window.localStorage.getItem(storageKey)); } catch { /* Se usa el ancho recomendado. */ }
-      setBounds(catalogSplitBounds(width, window.innerWidth));
-      applySplit(clampCatalogSplit(Number.isFinite(saved) && saved > 0 ? saved : defaultCatalogSplit(window.innerWidth), width, window.innerWidth));
-    });
-    if (typeof ResizeObserver === 'undefined') return () => window.cancelAnimationFrame(frame);
+    const width = container.getBoundingClientRect().width || window.innerWidth;
+    let saved = Number.NaN;
+    try { saved = Number(window.localStorage.getItem(storageKey)); } catch { /* Se usa el ancho recomendado. */ }
+    const initial = clampCatalogSplit(Number.isFinite(saved) && saved > 0 ? saved : defaultCatalogSplit(window.innerWidth), width, window.innerWidth);
+    setBounds(catalogSplitBounds(width, window.innerWidth));
+    if (Math.abs(initial - splitPercentRef.current) > 0.01) {
+      applySplit(initial);
+    }
+    if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(entries => {
       const nextWidth = entries[0]?.contentRect.width;
       if (nextWidth) {
         setBounds(catalogSplitBounds(nextWidth, window.innerWidth));
-        applySplit(clampCatalogSplit(splitPercentRef.current, nextWidth, window.innerWidth));
+        const clamped = clampCatalogSplit(splitPercentRef.current, nextWidth, window.innerWidth);
+        if (Math.abs(clamped - splitPercentRef.current) > 0.01) {
+          applySplit(clamped);
+        }
       }
     });
     observer.observe(container);
-    return () => { window.cancelAnimationFrame(frame); observer.disconnect(); };
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => () => document.body.classList.remove('catalog-resizing'), []);
@@ -84,15 +95,17 @@ export function ResizableCatalogGrid({ children }: { children: ReactNode }) {
     const width = containerWidth();
     const pixels = event.shiftKey ? 24 : 8;
     setSplitPercent(current => {
-      const next = clampCatalogSplit(current + direction * pixels / width * 100, width, window.innerWidth);
-      splitPercentRef.current = next;
-      persist(next);
-      return next;
-    });
-  };
-  const style = { '--catalog-list-width': `${splitPercent}%` } as CSSProperties;
+        const next = clampCatalogSplit(current + direction * pixels / width * 100, width, window.innerWidth);
+        splitPercentRef.current = next;
+        if (typeof document !== 'undefined') {
+          document.documentElement.style.setProperty('--catalog-list-width', `${next}%`);
+        }
+        persist(next);
+        return next;
+      });
+    };
 
-  return <div ref={containerRef} className={`content-grid fixed-grid resizable-catalog-grid${dragging ? ' is-resizing' : ''}`} style={style}>
+  return <div ref={containerRef} className={`content-grid fixed-grid resizable-catalog-grid${dragging ? ' is-resizing' : ''}`}>
     {panels[0]}
     <div
       className="catalog-splitter"
