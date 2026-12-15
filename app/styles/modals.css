@@ -1,0 +1,275 @@
+/*
+ * Himnodia IBGI — Bloque 3: Lenguaje visual unificado para todos los modales (estándar MSC)
+ * Aplica de forma consistente sobre <Dialog> nativo de ui-core, ConfirmationDialog y RepertoireDialog.
+ */
+
+/* 1. Superficie Liquid Glass sobria usando los tokens de material de ui-core */
+dialog > div {
+  background-color: color-mix(
+    in srgb,
+    var(--h-surface-card) var(--ui-material-panel, 88%),
+    transparent
+  );
+  border: 1px solid var(--h-line-soft);
+  border-radius: var(--h-radius-lg);
+  box-shadow: var(--ui-material-edge), var(--ui-shadow-xl);
+  backdrop-filter: var(--ui-material-filter);
+  -webkit-backdrop-filter: var(--ui-material-filter);
+}
+
+dialog > div > h2[id] {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  inline-size: 100%;
+  color: var(--h-ink);
+  font-family: var(--h-font-ui);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+dialog > div > h2[id]::after {
+  display: block;
+  inline-size: 2.5rem;
+  block-size: 3px;
+  background: var(--h-brand);
+  border-radius: var(--h-radius-full);
+  content: '';
+}
+
+dialog > div > button:last-child {
+  background-color: var(--h-surface-card);
+  border: 1px solid var(--h-line);
+  border-radius: 8px;
+  color: var(--h-ink-soft);
+}
+
+dialog > div > button:last-child:hover {
+  background-color: var(--h-surface-subtle);
+  color: var(--h-ink);
+}
+
+/* 2. ConfirmationDialog y RepertoireDialog alineados exactamente al mismo lenguaje */
+.confirm-backdrop,
+.repertoire-dialog-backdrop {
+  background: color-mix(in srgb, var(--h-ink) 38%, transparent);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.confirm-dialog,
+.repertoire-dialog {
+  border: 1px solid var(--h-line);
+  border-radius: var(--h-radius-lg);
+  background: color-mix(
+    in srgb,
+    var(--h-surface-card) var(--ui-material-panel, 94%),
+    transparent
+  );
+  box-shadow: var(--ui-material-edge), var(--ui-shadow-xl);
+  backdrop-filter: var(--ui-material-filter);
+  -webkit-backdrop-filter: var(--ui-material-filter);
+}
+
+.confirm-dialog {
+  padding: 24px;
+}
+
+.confirm-dialog-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--h-radius-md);
+  background: var(--h-brand-soft);
+  color: var(--h-brand);
+}
+
+.confirm-dialog.danger .confirm-dialog-icon {
+  background: var(--h-danger-soft);
+  color: var(--h-danger);
+}
+
+.confirm-dialog-copy .eyebrow,
+.repertoire-dialog .eyebrow {
+  color: var(--h-ink-muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+}
+
+.confirm-dialog-copy h2,
+.repertoire-dialog h2 {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  color: var(--h-ink);
+  font-family: var(--h-font-ui);
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+.confirm-dialog-copy h2::after,
+.repertoire-dialog h2::after {
+  display: block;
+  inline-size: 2.5rem;
+  block-size: 3px;
+  background: var(--h-brand);
+  border-radius: var(--h-radius-full);
+  content: '';
+}
+
+.confirm-dialog.danger .confirm-dialog-copy h2::after {
+  background: var(--h-danger);
+}
+
+.confirm-dialog-copy p:last-child {
+  color: var(--h-ink-soft);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+/* Campos dentro de modales */
+.confirm-field span,
+.repertoire-dialog label > span {
+  color: var(--h-ink-soft);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.confirm-field input,
+.confirm-field textarea,
+.confirm-field select,
+.repertoire-dialog input,
+.repertoire-dialog select,
+.repertoire-dialog textarea {
+  border: 1px solid var(--h-line);
+  border-radius: 8px;
+  background: var(--h-surface-card);
+  color: var(--h-ink);
+  font-family: var(--h-font-ui);
+  font-size: 13px;
+  transition: border-color var(--h-duration-fast) ease, box-shadow var(--h-duration-fast) ease;
+}
+
+.confirm-field input:focus-visible,
+.confirm-field textarea:focus-visible,
+.confirm-field select:focus-visible,
+.repertoire-dialog input:focus-visible,
+.repertoire-dialog select:focus-visible,
+.repertoire-dialog textarea:focus-visible {
+  border-color: var(--h-brand);
+  outline: none;
+  box-shadow: var(--h-ring);
+}
+
+/* Pie de modal: jerarquía limpia Cancelar / Acción principal o destructiva */
+.confirm-dialog footer,
+.repertoire-dialog footer {
+  padding-top: 16px;
+  margin-top: 18px;
+  border-top: 1px solid var(--h-line-soft);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.confirm-dialog .danger-button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--h-radius-md);
+  background: var(--h-danger);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background var(--h-duration-fast) ease;
+}
+
+.confirm-dialog .danger-button:hover:not(:disabled) {
+  background: var(--h-danger-hover);
+}
+
+.confirm-dialog .danger-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 3. Visor integrado de Drive y YouTube dentro de <Dialog size="lg"> de ui-core */
+.himnodia-media-dialog {
+  width: min(960px, 94vw) !important;
+  max-width: 94vw !important;
+}
+
+.himnodia-media-frame {
+  width: 100%;
+  height: min(64vh, 560px);
+  border: 1px solid var(--h-line-soft);
+  border-radius: var(--h-radius-md);
+  overflow: hidden;
+  background: var(--h-surface-subtle);
+}
+
+.himnodia-media-frame iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--h-surface-card);
+}
+
+.himnodia-media-footer {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.himnodia-media-note {
+  color: var(--h-ink-muted);
+  font-size: 12px;
+}
+
+.himnodia-media-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* 4. Móvil 390px: pie siempre visible y cero desbordamiento */
+@media (max-width: 640px) {
+  .confirm-dialog,
+  .repertoire-dialog {
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    padding: 20px 18px;
+  }
+
+  .confirm-dialog footer,
+  .repertoire-dialog footer {
+    position: sticky;
+    bottom: -20px;
+    padding: 14px 0 4px;
+    background: var(--h-surface-card);
+  }
+
+  .himnodia-media-frame {
+    height: 55dvh;
+  }
+
+  .himnodia-media-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .himnodia-media-actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-end;
+  }
+}

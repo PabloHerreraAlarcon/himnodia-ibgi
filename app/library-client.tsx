@@ -6,7 +6,7 @@ import type { CatalogPayload, CatalogResource as Resource, CatalogSong as Song, 
 import { participationOptions } from '../lib/participation';
 import { musicalKeyOptions } from '../lib/musical-keys';
 import { jsonString, readJsonRecord } from '../lib/http-json';
-import { Alert, Badge, Button, DropdownMenu, DropdownMenuItem, DropdownMenuSeparator, EmptyState } from '../lib/ui-core';
+import { Alert, Badge, Button, Dialog, DropdownMenu, DropdownMenuItem, DropdownMenuSeparator, EmptyState } from '../lib/ui-core';
 import { ConfirmationDialog } from './ui/confirmation-dialog';
 import { ResponsiveSidebar } from './ui/responsive-sidebar';
 import { catalogTitleCollator } from '../lib/catalog-order';
@@ -71,7 +71,6 @@ export default function LibraryClient({initialPayload,initialSelectedId,initialL
   const audioRef=useRef<HTMLAudioElement|null>(null);
   const filterPopoverRef=useRef<HTMLDivElement|null>(null);
   const searchRef=useRef<HTMLInputElement|null>(null);
-  const dialogRef=useRef<HTMLElement|null>(null);
   const detailPanelRef=useRef<HTMLElement|null>(null);
   const detailCacheRef=useRef<Map<string,Song>>(new Map(initialPayload.songs.filter(song=>song.detailLoaded).map(song=>[song.id,song])));
   const detailRequestRef=useRef<{id:string;controller:AbortController}|null>(null);
@@ -281,8 +280,6 @@ export default function LibraryClient({initialPayload,initialSelectedId,initialL
 
   useEffect(()=>{const shortcut=(event:KeyboardEvent)=>{if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){event.preventDefault();searchRef.current?.focus();}};window.addEventListener('keydown',shortcut);return()=>window.removeEventListener('keydown',shortcut);},[]);
 
-  useEffect(()=>{if(!previewResource&&!youtubePreviewOpen)return;const previousFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;const dialog=dialogRef.current;window.requestAnimationFrame(()=>dialog?.querySelector<HTMLElement>('[data-dialog-close]')?.focus());const close=(event:KeyboardEvent)=>{if(event.key==='Escape'){setPreviewResource(null);setYoutubePreviewOpen(false);return;}if(event.key==='Tab'&&dialog){const focusable=[...dialog.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),iframe,[tabindex]:not([tabindex="-1"])')];if(!focusable.length)return;const first=focusable[0],last=focusable[focusable.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}};document.body.style.overflow='hidden';window.addEventListener('keydown',close);return()=>{document.body.style.overflow='';window.removeEventListener('keydown',close);previousFocus?.focus();};},[previewResource,youtubePreviewOpen]);
-
   return <main className="app-shell">
     <ResponsiveSidebar active="library" signedIn={viewer.signedIn} canEdit={viewer.canEdit} isAdmin={viewer.isAdmin} drafts={initialPayload.workflow.drafts} archived={initialPayload.workflow.archived} withNotes={initialPayload.workflow.withNotes} requiresAttention={initialPayload.workflow.requiresAttention} trash={initialPayload.workflow.trash} displayName={viewer.displayName} role={viewer.role} returnTo="/" photoUrl={viewer.signedIn ? '/api/profile/avatar' : undefined} onLibraryClick={resetLibrary} leadershipFilter={viewer.canViewDirectorNotes?leadershipFilter:'all'} onLeadershipFilter={viewer.canViewDirectorNotes?applyLeadershipFilter:undefined}/>
     <section className="workspace" id="biblioteca">
@@ -399,8 +396,81 @@ export default function LibraryClient({initialPayload,initialSelectedId,initialL
         </aside>
       </ResizableCatalogGrid>
     </section>
-    {previewResource&&<div className="drive-viewer-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setPreviewResource(null);}}><section ref={dialogRef} className="drive-viewer" role="dialog" aria-modal="true" aria-labelledby="drive-viewer-title"><header><div><span>{previewResource.kind==='AUDIO'?'AUDIO · GOOGLE DRIVE':'PDF · GOOGLE DRIVE'}</span><h2 id="drive-viewer-title">{previewResource.label}</h2></div><div className="drive-viewer-header-actions">{driveDownloadUrl(previewResource.url)&&<a className="drive-download-action" href={driveDownloadUrl(previewResource.url)!} target="_blank" rel="noreferrer" aria-label={`Descargar ${previewResource.label} desde Google Drive`} title="Descargar desde Google Drive"><Download aria-hidden="true" size={18} strokeWidth={2}/></a>}<button data-dialog-close type="button" onClick={()=>setPreviewResource(null)} aria-label="Cerrar visor">×</button></div></header><div className="drive-viewer-frame">{drivePreviewUrl(previewResource.url)?<iframe src={drivePreviewUrl(previewResource.url)!} title={`Vista previa de ${previewResource.label}`} allow="autoplay"/>:<div className="drive-viewer-fallback"><b>No pudimos generar la vista integrada.</b><p>El archivo sigue disponible de forma segura en Google Drive.</p></div>}</div><footer><span>El archivo se reproduce desde Google Drive y no se copia a Himnodia IBGI.</span><div><button type="button" className="secondary" onClick={()=>setPreviewResource(null)}>Cerrar</button>{previewResource.url&&<a className="primary" href={previewResource.url} target="_blank" rel="noreferrer">Abrir en Drive ↗</a>}</div></footer></section></div>}
-    {youtubePreviewOpen&&selected.youtubeUrl&&<div className="drive-viewer-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setYoutubePreviewOpen(false);}}><section ref={dialogRef} className="drive-viewer youtube-viewer" role="dialog" aria-modal="true" aria-labelledby="youtube-viewer-title"><header><div><span>VIDEO · YOUTUBE</span><h2 id="youtube-viewer-title">{selected.title}</h2></div><div className="drive-viewer-header-actions"><button data-dialog-close type="button" onClick={()=>setYoutubePreviewOpen(false)} aria-label="Cerrar video">×</button></div></header><div className="drive-viewer-frame">{youtubeEmbedUrl(selected.youtubeUrl)?<iframe src={youtubeEmbedUrl(selected.youtubeUrl)!} title={`Video de referencia de ${selected.title}`} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen/>:<div className="drive-viewer-fallback"><b>No pudimos generar la reproducción integrada.</b><p>El video sigue disponible directamente en YouTube.</p></div>}</div><footer><span>El video se reproduce desde YouTube sin abandonar la ficha de la canción.</span><div><button type="button" className="secondary" onClick={()=>setYoutubePreviewOpen(false)}>Cerrar</button><a className="primary" href={selected.youtubeUrl} target="_blank" rel="noreferrer">Abrir en YouTube ↗</a></div></footer></section></div>}
+    <Dialog
+      open={Boolean(previewResource)}
+      onOpenChange={open => { if (!open) setPreviewResource(null); }}
+      title={previewResource?.label ?? ''}
+      description={previewResource ? (previewResource.kind === 'AUDIO' ? 'AUDIO · GOOGLE DRIVE' : 'PDF · GOOGLE DRIVE') : undefined}
+      size="lg"
+      className="himnodia-media-dialog"
+      closeLabel="Cerrar visor"
+      footer={previewResource && (
+        <div className="himnodia-media-footer">
+          <span className="himnodia-media-note">El archivo se reproduce desde Google Drive y no se copia a Himnodia IBGI.</span>
+          <div className="himnodia-media-actions">
+            {driveDownloadUrl(previewResource.url) && (
+              <Button size="sm" variant="outlined" icon="download" href={driveDownloadUrl(previewResource.url)!} target="_blank" rel="noreferrer">
+                Descargar
+              </Button>
+            )}
+            <Button size="sm" variant="outlined" onClick={() => setPreviewResource(null)}>
+              Cerrar
+            </Button>
+            {previewResource.url && (
+              <Button size="sm" href={previewResource.url} target="_blank" rel="noreferrer">
+                Abrir en Drive ↗
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+    >
+      {previewResource && (
+        <div className="himnodia-media-frame">
+          {drivePreviewUrl(previewResource.url) ? (
+            <iframe src={drivePreviewUrl(previewResource.url)!} title={`Vista previa de ${previewResource.label}`} allow="autoplay" />
+          ) : (
+            <EmptyState icon="document" title="No pudimos generar la vista integrada.">
+              El archivo sigue disponible de forma segura en Google Drive.
+            </EmptyState>
+          )}
+        </div>
+      )}
+    </Dialog>
+    <Dialog
+      open={Boolean(youtubePreviewOpen && selected.youtubeUrl)}
+      onOpenChange={open => { if (!open) setYoutubePreviewOpen(false); }}
+      title={selected.title}
+      description="VIDEO · YOUTUBE"
+      size="lg"
+      className="himnodia-media-dialog"
+      closeLabel="Cerrar video"
+      footer={selected.youtubeUrl && (
+        <div className="himnodia-media-footer">
+          <span className="himnodia-media-note">El video se reproduce desde YouTube sin abandonar la ficha de la canción.</span>
+          <div className="himnodia-media-actions">
+            <Button size="sm" variant="outlined" onClick={() => setYoutubePreviewOpen(false)}>
+              Cerrar
+            </Button>
+            <Button size="sm" href={selected.youtubeUrl} target="_blank" rel="noreferrer">
+              Abrir en YouTube ↗
+            </Button>
+          </div>
+        </div>
+      )}
+    >
+      {youtubePreviewOpen && selected.youtubeUrl && (
+        <div className="himnodia-media-frame">
+          {youtubeEmbedUrl(selected.youtubeUrl) ? (
+            <iframe src={youtubeEmbedUrl(selected.youtubeUrl)!} title={`Video de referencia de ${selected.title}`} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+          ) : (
+            <EmptyState icon="document" title="No pudimos generar la reproducción integrada.">
+              El video sigue disponible directamente en YouTube.
+            </EmptyState>
+          )}
+        </div>
+      )}
+    </Dialog>
     <ConfirmationDialog open={pendingAction!==null} title={pendingAction==='archive'?`Archivar “${selected.title}”`:`Mover “${selected.title}” a la papelera`} description={pendingAction==='archive'?'La canción dejará de aparecer en la biblioteca pública, pero podrás restaurarla desde el Archivo.':'La canción dejará de aparecer en la biblioteca. Podrás restaurarla posteriormente desde la Papelera.'} confirmLabel={pendingAction==='archive'?'Archivar canción':'Mover a papelera'} tone={pendingAction==='trash'?'danger':'default'} busy={actionBusy} confirmDisabled={pendingAction==='trash'&&trashPhrase!=='BORRAR'} onCancel={()=>{setPendingAction(null);setTrashPhrase('');}} onConfirm={()=>pendingAction==='archive'?void archiveSelected():void trashSelected()}>{pendingAction==='archive'?<label className="confirm-field"><span>Motivo opcional</span><textarea value={archiveReason} maxLength={500} rows={3} onChange={event=>setArchiveReason(event.target.value)} placeholder="Explica brevemente por qué se archiva…"/></label>:pendingAction==='trash'?<label className="confirm-field"><span>Escribe BORRAR para confirmar</span><input value={trashPhrase} autoComplete="off" spellCheck={false} onChange={event=>setTrashPhrase(event.target.value)} placeholder="BORRAR"/></label>:null}</ConfirmationDialog>
   </main>;
 }
